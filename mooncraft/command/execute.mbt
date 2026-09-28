@@ -53,8 +53,9 @@ pub fn execute_command(
       ignore(player.respawn())
       Ok("Respawned")
     }
-    [cmd, ..] => Err("Unknown command: \{cmd}")
-    [] => Err("Command cannot be empty")
+    [cmd, ..] =>
+      Err(Show::to_string(CommandError::UnknownCommand(cmd.to_owned())))
+    [] => Err(Show::to_string(CommandError::EmptyCommand))
   }
 }
 
@@ -62,25 +63,25 @@ pub fn execute_command(
 fn tp_command(
   player : @player.PlayerRuntime,
   s : ParseScope,
-) -> Result[String, String] raise {
+) -> String raise CommandError {
   let x = s.take_double()
   let y = s.take_double()
   let z = s.take_double()
   ignore(player.teleport(x, y, z))
-  Ok("Teleported to \{x}, \{y}, \{z}")
+  "Teleported to \{x}, \{y}, \{z}"
 }
 
 ///|
 fn rd_command(
   chunk : @chunk.ChunkRuntime,
   s : ParseScope,
-) -> Result[String, String] raise {
+) -> String raise CommandError {
   let d = s.take_int(
     min=Some(@chunk.MIN_RENDER_DISTANCE),
     max=Some(@chunk.MAX_RENDER_DISTANCE),
   )
   chunk.set_render_distance(d)
-  Ok("Render distance set to \{d}")
+  "Render distance set to \{d}"
 }
 
 ///|
@@ -89,15 +90,15 @@ fn build_command(
   chunk : @chunk.ChunkRuntime,
   world : @level.World,
   s : ParseScope,
-) -> Result[String, String] raise {
+) -> String raise CommandError {
   guard BuildType::from_name(s.take_string()) is Some(build_type) else {
-    return Err("Invalid building type")
+    raise CommandError::InvalidBuildingType
   }
   let position = player.crosshair_block(
     chunk_size=chunk.chunk_size,
     chunk_map=chunk.chunk_map(),
   )
-  guard position is Some(position) else { Err("No block in sight") }
+  guard position is Some(position) else { raise CommandError::NoBlockInSight }
   let deltas = build_deltas(
     world.seed,
     build_type,
@@ -106,9 +107,9 @@ fn build_command(
     position.z,
   )
   if chunk.apply_block_deltas(deltas) {
-    Ok("Built structure")
+    "Built structure"
   } else {
-    Err("Structure extends into an unloaded chunk")
+    raise CommandError::UnloadedStructure
   }
 }
 
@@ -117,7 +118,7 @@ fn noise_command(
   player : @player.PlayerRuntime,
   chunk : @chunk.ChunkRuntime,
   s : ParseScope,
-) -> Result[String, String] raise {
+) -> String raise CommandError {
   let seed = s.take_uint(default=Some(@env.now().to_uint()))
   let size = s.take_int(
     min=Some(1),
@@ -155,13 +156,11 @@ fn noise_command(
       amplitude,
       soil_depth,
     })
-  guard target is Some(target) else { Err("No block in sight") }
+  guard target is Some(target) else { raise CommandError::NoBlockInSight }
   let deltas = noise_deltas(target)
   if chunk.apply_block_deltas(deltas) {
-    Ok(
-      "\{target.size}x\{target.size} noise terrain placed at (\{target.center_x()}, \{target.position.y}, \{target.center_z()})",
-    )
+    "\{target.size}x\{target.size} noise terrain placed at (\{target.center_x()}, \{target.position.y}, \{target.center_z()})"
   } else {
-    Err("extends into an unloaded chunk")
+    raise CommandError::UnloadedTerrain
   }
 }

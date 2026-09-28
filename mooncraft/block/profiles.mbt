@@ -99,12 +99,13 @@ fn slab_boxes(state : UInt) -> Array[@shape.Box] {
 
 ///|
 fn slab_placement_state(
-  _state : UInt,
+  state : UInt,
   block : Array[Int],
   prev : Array[Int],
   _player_pos : Array[Double],
   click : (Float, Float, Float),
 ) -> UInt {
+  guard state != @genus.SLAB_DOUBLE_STATE else { state }
   @genus.Slab::state_from_placement(block, prev, click)
 }
 
@@ -115,12 +116,13 @@ fn vertical_slab_boxes(state : UInt) -> Array[@shape.Box] {
 
 ///|
 fn vertical_slab_placement_state(
-  _state : UInt,
+  state : UInt,
   block : Array[Int],
   prev : Array[Int],
   _player_pos : Array[Double],
   click : (Float, Float, Float),
 ) -> UInt {
+  guard state != @genus.VERTICAL_SLAB_DOUBLE_STATE else { state }
   @genus.VerticalSlab::state_from_placement(block, prev, click)
 }
 

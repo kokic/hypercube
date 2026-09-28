@@ -37,7 +37,7 @@ Supported play-world names:
 
 ## Code structure
 
-The repository is a MoonBit workspace (`moon.work`) with three modules:
+The repository is a MoonBit workspace (`moon.work`) with four modules:
 
 - `cubical/` (engine): types, math, FFI, camera, shaders, glTF, render models.
 - `mooncraft/` (game core): `chunk/`, `level/`, `player/`, `entity/`, `mob/`,
@@ -45,8 +45,6 @@ The repository is a MoonBit workspace (`moon.work`) with three modules:
 - `browser/` (browser launcher): `client/` assembles the runtime and registers
   the browser APIs, `bridge/` calls back into JS, and `web/` holds the browser
   integration and assets.
-
-MoonBit owns world generation, simulation, mesh preparation, and glTF rendering.
 
 ## Asset Copyright Notice (Minecraft EULA)
 

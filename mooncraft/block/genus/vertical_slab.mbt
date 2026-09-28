@@ -6,20 +6,26 @@ pub type VerticalSlab
 pub const VERTICAL_SLAB_MAX : Float = SLAB_MAX_Y
 
 ///|
+pub const VERTICAL_SLAB_DOUBLE_STATE : UInt = 4
+
+///|
 /// Vertical slab states select which half of the cell the slab occupies:
-/// 0 => -X half, 1 => +X half, 2 => -Z half, 3 => +Z half.
+/// 0 => -X half, 1 => +X half, 2 => -Z half, 3 => +Z half, 4 => double.
 pub fn VerticalSlab::unique_name(base : String, state : UInt) -> String {
   match state {
     1 => "\{base}:x_pos"
     2 => "\{base}:z_neg"
     3 => "\{base}:z_pos"
+    VERTICAL_SLAB_DOUBLE_STATE => "\{base}:double"
     _ => "\{base}"
   }
 }
 
 ///|
 pub fn VerticalSlab::box(state : UInt) -> @shape.Box {
-  match state.reinterpret_as_int() {
+  match state {
+    VERTICAL_SLAB_DOUBLE_STATE =>
+      @shape.Box::{ min: [0.0F, 0.0F, 0.0F], max: [1.0F, 1.0F, 1.0F], }
     1 =>
       @shape.Box::{
         min: [VERTICAL_SLAB_MAX, 0.0F, 0.0F],
@@ -47,7 +53,8 @@ pub fn VerticalSlab::box(state : UInt) -> @shape.Box {
 pub fn VerticalSlab::face_box(
   state : UInt,
 ) -> ((Float, Float, Float), (Float, Float, Float))? {
-  match state.reinterpret_as_int() {
+  match state {
+    VERTICAL_SLAB_DOUBLE_STATE => Some(((0.0F, 0.0F, 0.0F), (1.0F, 1.0F, 1.0F)))
     1 => Some(((VERTICAL_SLAB_MAX, 0.0F, 0.0F), (1.0F, 1.0F, 1.0F)))
     2 => Some(((0.0F, 0.0F, 0.0F), (1.0F, 1.0F, VERTICAL_SLAB_MAX)))
     3 => Some(((0.0F, 0.0F, VERTICAL_SLAB_MAX), (1.0F, 1.0F, 1.0F)))
@@ -65,24 +72,29 @@ fn vertical_slab_face_box(
 
 ///|
 /// The slab sits against the face that was hit: a +X hit occupies the -X half
-/// and so on. Top/bottom placements pick the half from the click quadrant.
+/// and so on. Top/bottom placements use the closest edge, preferring X on ties.
 pub fn VerticalSlab::state_from_placement(
   block : Array[Int],
   prev : Array[Int],
   click : (Float, Float, Float),
 ) -> UInt {
-  match @shape.FaceName::from_adjacent_blocks(block, prev) {
-    Some(@shape.FaceName::PosX) => 0
-    Some(@shape.FaceName::NegX) => 1
-    Some(@shape.FaceName::PosZ) => 2
-    Some(@shape.FaceName::NegZ) => 3
+  guard @shape.FaceName::from_adjacent_blocks(block, prev) is Some(face) else {
+    0
+  }
+  match face {
+    @shape.FaceName::PosX => 0
+    @shape.FaceName::NegX => 1
+    @shape.FaceName::PosZ => 2
+    @shape.FaceName::NegZ => 3
     _ => {
       let (cx, _, cz) = click
-      if cx < 0.5F && cz < 0.5F {
-        0
-      } else if cx >= 0.5F && cz < 0.5F {
-        1
-      } else if cx < 0.5F && cz >= 0.5F {
+      if (cx - 0.5F).abs() >= (cz - 0.5F).abs() {
+        if cx < 0.5F {
+          0
+        } else {
+          1
+        }
+      } else if cz < 0.5F {
         2
       } else {
         3
@@ -99,6 +111,7 @@ pub fn VerticalSlab::uv_rect(
   state : UInt,
   face : @shape.FaceName,
 ) -> (Float, Float, Float, Float) {
+  guard state != VERTICAL_SLAB_DOUBLE_STATE else { (0.0F, 0.0F, 1.0F, 1.0F) }
   match state.reinterpret_as_int() {
     0 | 1 => {
       let start = if state.reinterpret_as_int() == 1 {

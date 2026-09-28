@@ -40,7 +40,11 @@ pub fn apply_use_on_action(
   entity_radius? : Double = 0,
 ) -> Array[String] {
   BlockInteraction::new(
-    chunk_map, size, player_pos~, entity_height~, entity_radius~,
+    chunk_map,
+    size,
+    player_pos~,
+    entity_height~,
+    entity_radius~,
   ).apply_use_on_action(action)
 }
 
@@ -70,9 +74,7 @@ fn BlockInteraction::apply_use_on_action(
     ) => {
       let current = self.block_at(wx, wy, wz)
       guard current is Some(current_id) else { [] }
-      guard !require_above_air || self.is_air_at(wx, wy + 1, wz) else {
-        []
-      }
+      guard !require_above_air || self.is_air_at(wx, wy + 1, wz) else { [] }
       guard block_name_matches(current_id, expected_predicate) else { [] }
       guard resolve_block_internal_id_by_selector(new_predicate) is Some(new_id) else {
         []
@@ -90,34 +92,54 @@ fn BlockInteraction::apply_use_on_action(
       require_air~,
       click~
     ) => {
-      guard !require_air ||
-        self.can_replace_at(place_wx, place_wy, place_wz) else {
-        []
-      }
       guard resolve_block_internal_id(name) is Some(base_id) else { [] }
       let block = [target_wx, target_wy, target_wz]
       let prev = [place_wx, place_wy, place_wz]
-      let placement_state = @block.compute_placement_state(
-        base_id,
-        block,
-        prev,
-        player_pos=self.player_pos,
-        click~,
-      )
-      let raw_id = @schema.decode_block_id(base_id)
-      let internal_id = @schema.encode_variant(raw_id, placement_state)
+      let target_merge = self
+        .block_at(target_wx, target_wy, target_wz)
+        .bind(existing => {
+          @block.merge_slab_on_face(base_id, existing, block, prev)
+        })
+      let (wx, wy, wz, internal_id) = if target_merge is Some(merged) {
+        (target_wx, target_wy, target_wz, merged)
+      } else {
+        let placement_state = @block.compute_placement_state(
+          base_id,
+          block,
+          prev,
+          player_pos=self.player_pos,
+          click~,
+        )
+        let placed = @schema.encode_variant(
+          @schema.decode_block_id(base_id),
+          placement_state,
+        )
+        let adjacent_merge = self
+          .block_at(place_wx, place_wy, place_wz)
+          .bind(existing => @block.merge_slab_halves(placed, existing))
+        let resolved = if adjacent_merge is Some(merged) {
+          merged
+        } else {
+          guard !require_air ||
+            self.can_replace_at(place_wx, place_wy, place_wz) else {
+            return []
+          }
+          placed
+        }
+        (place_wx, place_wy, place_wz, resolved)
+      }
       guard @block.can_place_block(
         internal_id,
         self.player_pos,
         self.entity_height,
         self.entity_radius,
-        place_wx,
-        place_wy,
-        place_wz,
+        wx,
+        wy,
+        wz,
       ) else {
         []
       }
-      self.set_block(place_wx, place_wy, place_wz, internal_id)
+      self.set_block(wx, wy, wz, internal_id)
     }
   }
 }

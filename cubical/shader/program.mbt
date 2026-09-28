@@ -6,6 +6,17 @@ pub suberror ShaderError {
 }
 
 ///|
+pub impl Show for ShaderError with fn to_string(self) {
+  match self {
+    CompileFailed(log) => "shader compile: \{log}"
+    LinkFailed(log) => "program link: \{log}"
+  }
+}
+
+///|
+pub extend ShaderError with Show::{to_string, output}
+
+///|
 /// Compile one stage, releasing it if the driver rejects the source.
 pub fn compile_shader(
   gl : @webgl.WebGLRenderingContext,
@@ -69,8 +80,7 @@ pub fn create_builtin_program(
     _ => abort("unknown shader program: \{name}")
   }
   link_program(gl, vertex, fragment) catch {
-    CompileFailed(log) => throw_program_error("shader compile: \{log}")
-    LinkFailed(log) => throw_program_error("program link: \{log}")
+    error => throw_program_error(Show::to_string(error))
   }
 }
 

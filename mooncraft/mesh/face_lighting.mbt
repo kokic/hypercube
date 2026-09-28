@@ -24,13 +24,10 @@ fn face_lighting(
     same_block_cull: render_block.block.inter_cull &&
     render_block.internal_id == neighbor.internal_id,
   })
-  let boundary_transparent = is_chunk_boundary_face(
+  let boundary_transparent = face.name.touches_chunk_boundary(
       x,
       y,
       z,
-      nx,
-      ny,
-      nz,
       chunk.size,
     ) &&
     !render_block.block.occlusion_cull
@@ -38,7 +35,11 @@ fn face_lighting(
   let light = chunk.light(x + nx, y + ny, z + nz)
   Some({
     color_scale: face_color_scale(light, nx, ny, nz),
-    alpha_scale: if boundary_transparent && !visible { 0.0F } else { 1.0F },
+    alpha_scale: if boundary_transparent && !visible {
+      0.0F
+    } else {
+      1.0F
+    },
   })
 }
 

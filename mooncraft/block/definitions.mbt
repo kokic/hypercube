@@ -174,7 +174,7 @@ pub let blocks : Array[Block] = [
   ),
 
   // Slabs: half blocks reusing their parent block's textures. State 0 is the
-  // bottom half (canonical item variant), state 1 the top half.
+  // bottom half (canonical item variant), state 1 the top half, state 2 double.
   ..create_slab_group("stone_slab", ["stone"]),
   ..create_slab_group("deepslate_slab", ["stone"]),
   ..create_slab_group("oak_slab", ["classic/oak_planks"]),
@@ -335,7 +335,7 @@ fn create_slab(
 ) -> Block {
   Block::unsafe_create_with_specified_id(
     @genus.Slab::unique_name(base, state),
-    occlusion_cull=false,
+    occlusion_cull=state == @genus.SLAB_DOUBLE_STATE,
     state~,
     shape=Shape::Slab,
     category~,
@@ -350,6 +350,7 @@ fn create_slab_group(base : String, faces : FixedArray[String]) -> Array[Block] 
   [
     create_slab(base, 0, faces, id),
     create_slab(base, 1, faces, id, category=@item.None),
+    create_slab(base, @genus.SLAB_DOUBLE_STATE, faces, id, category=@item.None),
   ]
 }
 
@@ -363,7 +364,7 @@ fn create_vertical_slab(
 ) -> Block {
   Block::unsafe_create_with_specified_id(
     @genus.VerticalSlab::unique_name(base, state),
-    occlusion_cull=false,
+    occlusion_cull=state == @genus.VERTICAL_SLAB_DOUBLE_STATE,
     state~,
     shape=Shape::VerticalSlab,
     category~,
@@ -383,6 +384,13 @@ fn create_vertical_slab_group(
     create_vertical_slab(base, 1, faces, id, category=@item.None),
     create_vertical_slab(base, 2, faces, id, category=@item.None),
     create_vertical_slab(base, 3, faces, id, category=@item.None),
+    create_vertical_slab(
+      base,
+      @genus.VERTICAL_SLAB_DOUBLE_STATE,
+      faces,
+      id,
+      category=@item.None,
+    ),
   ]
 }
 

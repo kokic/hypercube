@@ -8,7 +8,7 @@ fn summon_command(
   let usage = "Usage: /summon <entity_type> [animation] [sx] [sy] [sz]"
   parse(tokens, usage, s => {
     guard @entity.MobKind::from_name(s.take_string()) is Some(kind) else {
-      return Err("Entity type must be a supported mob")
+      raise CommandError::UnsupportedMob
     }
     let animation = s.take_string(default=Some("none"))
     let upside_down = animation == "jeb_"
@@ -43,11 +43,11 @@ fn summon_command(
               scale,
             ),
           ) {
-          Ok("Summoned mob")
+          "Summoned mob"
         } else {
-          Err("An entity with that id already exists")
+          raise CommandError::DuplicateEntity
         }
-      None => Err("No block in sight")
+      None => raise CommandError::NoBlockInSight
     }
   })
 }

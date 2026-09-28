@@ -1177,6 +1177,8 @@ function renderTestChunk({
           player.state.entityRadius ?? 0,
         );
         if (Array.isArray(keys)) {
+          // Slabs may merge into the hit cell instead of occupying the adjacent cell.
+          markEditedVoxelSections(hit.block[0], hit.block[1], hit.block[2], keys);
           markEditedVoxelSections(hit.prev[0], hit.prev[1], hit.prev[2], keys);
         }
       }

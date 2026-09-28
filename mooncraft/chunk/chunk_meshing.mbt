@@ -7,23 +7,13 @@ fn ChunkRuntime::section_data(
   let base_x = (cx * self.sections_per_axis + section.x) * self.section_size
   let base_y = (cy * self.sections_per_axis + section.y) * self.section_size
   let base_z = (cz * self.sections_per_axis + section.z) * self.section_size
-  let data : Array[UInt] = []
-  for y in -1..<=self.section_size {
-    for z in -1..<=self.section_size {
-      for x in -1..<=self.section_size {
-        data.push(
-          @level.get_block_id(
-            self.chunk_map,
-            self.chunk_size,
-            base_x + x,
-            base_y + y,
-            base_z + z,
-          ).unwrap_or(@schema.AIR_ID),
-        )
-      }
-    }
-  }
-  data
+  @storage.build_padded_region(
+    self.chunk_size,
+    self.section_size,
+    (base_x, base_y, base_z),
+    @schema.AIR_ID,
+    (x, y, z) => self.chunk_map.get(@level.chunk_key_by_chunk_xyz(x, y, z)),
+  )
 }
 
 ///|
@@ -33,7 +23,9 @@ fn ChunkRuntime::section_light(
 ) -> Bytes {
   let pad = self.section_size + 2
   let cell_count = pad * pad * pad
-  guard !@level.USE_FIXED_LIGHT else { return self.lighting.fixed_section_light }
+  guard !@level.USE_FIXED_LIGHT else {
+    return self.lighting.fixed_section_light
+  }
   guard self.lighting.lights.get(section.chunk_key) is Some(chunk_light) else {
     return Bytes::make(cell_count, 15)
   }

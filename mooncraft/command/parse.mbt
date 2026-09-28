@@ -10,22 +10,35 @@ fn ParseScope::new(tokens : Array[StringView]) -> ParseScope {
 }
 
 ///|
+/// Consume one argument and translate parser failures at this boundary.
+fn[T] ParseScope::take_argument(
+  self : ParseScope,
+  default : T?,
+  parse : (StringView) -> T raise,
+) -> T raise CommandError {
+  try {
+    guard self.pos < self.tokens.length() else {
+      guard default is Some(value) else { fail("parse error") }
+      return value
+    }
+    let token = self.tokens[self.pos]
+    self.pos = self.pos + 1
+    if token == "~" {
+      guard default is Some(value) else { fail("parse error") }
+      return value
+    }
+    parse(token)
+  } catch {
+    error => raise CommandError::Argument(error)
+  }
+}
+
+///|
 fn ParseScope::take_string(
   self : ParseScope,
   default? : String? = None,
-) -> String raise {
-  guard self.pos < self.tokens.length() else {
-    guard default is Some(value) else { fail("parse error") }
-    return value
-  }
-  if self.tokens[self.pos] == "~" {
-    self.pos = self.pos + 1
-    guard default is Some(value) else { fail("parse error") }
-    return value
-  }
-  let value = self.tokens[self.pos].to_owned()
-  self.pos = self.pos + 1
-  value
+) -> String raise CommandError {
+  self.take_argument(default, token => token.to_owned())
 }
 
 ///|
@@ -34,19 +47,8 @@ fn ParseScope::take_double(
   min? : Double? = None,
   max? : Double? = None,
   default? : Double? = None,
-) -> Double raise {
-  guard self.pos < self.tokens.length() else {
-    guard default is Some(value) else { fail("parse error") }
-    return value
-  }
-  if self.tokens[self.pos] == "~" {
-    self.pos = self.pos + 1
-    guard default is Some(value) else { fail("parse error") }
-    return value
-  }
-  let token = self.tokens[self.pos]
-  self.pos = self.pos + 1
-  @schema.query_double(token, min, max)
+) -> Double raise CommandError {
+  self.take_argument(default, token => @schema.query_double(token, min, max))
 }
 
 ///|
@@ -55,19 +57,8 @@ fn ParseScope::take_int(
   min? : Int? = None,
   max? : Int? = None,
   default? : Int? = None,
-) -> Int raise {
-  guard self.pos < self.tokens.length() else {
-    guard default is Some(value) else { fail("parse error") }
-    return value
-  }
-  if self.tokens[self.pos] == "~" {
-    self.pos = self.pos + 1
-    guard default is Some(value) else { fail("parse error") }
-    return value
-  }
-  let token = self.tokens[self.pos]
-  self.pos = self.pos + 1
-  @schema.query_int(token, min, max)
+) -> Int raise CommandError {
+  self.take_argument(default, token => @schema.query_int(token, min, max))
 }
 
 ///|
@@ -76,30 +67,23 @@ fn ParseScope::take_uint(
   min? : UInt? = None,
   max? : UInt? = None,
   default? : UInt? = None,
-) -> UInt raise {
-  guard self.pos < self.tokens.length() else {
-    guard default is Some(value) else { fail("parse error") }
-    return value
-  }
-  if self.tokens[self.pos] == "~" {
-    self.pos = self.pos + 1
-    guard default is Some(value) else { fail("parse error") }
-    return value
-  }
-  let token = self.tokens[self.pos]
-  self.pos = self.pos + 1
-  @schema.query_uint(token, min, max)
+) -> UInt raise CommandError {
+  self.take_argument(default, token => @schema.query_uint(token, min, max))
 }
 
 ///|
 fn parse(
   tokens : Array[StringView],
   usage : String,
-  run : (ParseScope) -> Result[String, String] raise,
+  run : (ParseScope) -> String raise CommandError,
 ) -> Result[String, String] {
-  guard tokens.length() >= 1 else { return Err(usage) }
+  guard tokens.length() >= 1 else {
+    return Err(Show::to_string(CommandError::MissingCommand(usage)))
+  }
   let scope = ParseScope::new(tokens)
-  run(scope) catch {
-    error => Err("\{error}\n" + usage)
+  Ok(run(scope)) catch {
+    CommandError::Argument(error) =>
+      Err(Show::to_string(CommandError::InvalidUsage(error, usage)))
+    error => Err(Show::to_string(error))
   }
 }

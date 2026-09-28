@@ -7,11 +7,10 @@ pub(all) struct SpawnResult {
 ///|
 pub struct RaycastResult {
   block : Array[Int]
+  /// Adjacent cell along the actual hit face, not the previous DDA cell.
   prev : @ffi.JsValue
   click : (Float, Float, Float)
 }
-
-///|
 
 ///|
 fn get_block_at(
@@ -70,18 +69,19 @@ pub fn raycast_blocks(
   origin : Array[Double],
   dir : Array[Double],
   max_dist : Double,
-  // _step : Double,
   air_id : UInt,
   include_liquid_hit : Bool,
 ) -> RaycastResult? {
-  guard origin.length() >= 3 && dir.length() >= 3 else { None }
-  let dx = dir[0]
-  let dy = dir[1]
-  let dz = dir[2]
-  let eps = 0.00000001
-  if dx.abs() < eps && dy.abs() < eps && dz.abs() < eps {
-    return None
+  guard origin.length() >= 3 && dir.length() >= 3 && max_dist >= 0.0 else {
+    None
   }
+  let length = (dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]).sqrt()
+  let eps = 0.00000001
+  guard length >= eps else { None }
+  let dx = dir[0] / length
+  let dy = dir[1] / length
+  let dz = dir[2] / length
+  let direction = [dx, dy, dz]
   let mut bx = origin[0].floor().to_int()
   let mut by = origin[1].floor().to_int()
   let mut bz = origin[2].floor().to_int()
@@ -114,33 +114,28 @@ pub fn raycast_blocks(
   let t_delta_y = if sy == 0 { inf } else { 1.0 / dy.abs() }
   let t_delta_z = if sz == 0 { inf } else { 1.0 / dz.abs() }
   let mut traveled = 0.0
-  let mut last_pos : (Int, Int, Int)? = None
   while traveled <= max_dist {
-    let hit = get_block_at(chunk_map, size, bx, by, bz)
-    match hit {
-      Some(id) if id != air_id => {
-        let allow_hit = @block.raycast_intersects(
-          id, origin, dir, bx, by, bz, include_liquid_hit,
-        )
-        if allow_hit {
-          let prev = match last_pos {
-            Some((lx, ly, lz)) => @ffi.JsValue::cast_from([lx, ly, lz])
-            None => @ffi.JsValue::null()
-          }
-          let hit_x = origin[0] + dx * traveled
-          let hit_y = origin[1] + dy * traveled
-          let hit_z = origin[2] + dz * traveled
-          let click = (
-            clamp_click_offset(hit_x - bx.to_double()),
-            clamp_click_offset(hit_y - by.to_double()),
-            clamp_click_offset(hit_z - bz.to_double()),
-          )
-          return Some(RaycastResult::{ block: [bx, by, bz], prev, click, })
-        } else {
-          last_pos = Some((bx, by, bz))
-        }
-      }
-      _ => last_pos = Some((bx, by, bz))
+    if get_block_at(chunk_map, size, bx, by, bz) is Some(id) &&
+      id != air_id &&
+      @block.raycast_hit(
+        id,
+        origin,
+        direction,
+        bx,
+        by,
+        bz,
+        include_liquid_hit,
+        max_dist~,
+      )
+      is Some(hit) {
+      let (nx, ny, nz) = hit.face.normal()
+      let prev = @ffi.JsValue::cast_from([bx + nx, by + ny, bz + nz])
+      let click = (
+        clamp_click_offset(origin[0] + dx * hit.distance - bx.to_double()),
+        clamp_click_offset(origin[1] + dy * hit.distance - by.to_double()),
+        clamp_click_offset(origin[2] + dz * hit.distance - bz.to_double()),
+      )
+      return Some(RaycastResult::{ block: [bx, by, bz], prev, click, })
     }
     if t_max_x <= t_max_y && t_max_x <= t_max_z {
       bx = bx + sx

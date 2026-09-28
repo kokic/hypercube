@@ -78,20 +78,10 @@ pub fn set_block_id(
   guard data[index] != id else { [] }
   data[index] = id
   @ffi.notify_block_changed(wx, wy, wz, id)
-  let keys = [key]
-  for (at_boundary, dx, dy, dz) in [
-    (address.x == 0, -1, 0, 0),
-    (address.x == size - 1, 1, 0, 0),
-    (address.y == 0, 0, -1, 0),
-    (address.y == size - 1, 0, 1, 0),
-    (address.z == 0, 0, 0, -1),
-    (address.z == size - 1, 0, 0, 1),
-  ] {
-    guard at_boundary else { continue }
-    let neighbor = chunk_key_by_chunk_xyz(address.cx + dx, address.cy + dy, address.cz + dz)
-    if chunk_map.contains(neighbor) {
-      keys.push(neighbor)
-    }
+  let keys : Array[String] = []
+  for (cx, cy, cz) in address.affected_chunks(size) {
+    let affected = chunk_key_by_chunk_xyz(cx, cy, cz)
+    if affected == key || chunk_map.contains(affected) { keys.push(affected) }
   }
   keys
 }
@@ -106,51 +96,8 @@ pub fn build_chunk_data_padded(
   cz : Int,
   air_id : UInt,
 ) -> Array[UInt] {
-  let pad = size + 2
-  let out = Array::make(pad * pad * pad, air_id)
-  let chunk_cache : @hashmap.HashMap[String, Array[UInt]] = @hashmap.HashMap([])
-  let missing_cache : @hashmap.HashMap[String, Bool] = @hashmap.HashMap([])
-  let resolve_chunk = fn(key : String) -> Array[UInt]? {
-    if chunk_cache.contains(key) {
-      Some(chunk_cache[key])
-    } else if missing_cache.contains(key) {
-      None
-    } else {
-      match get_chunk_data(chunk_map, key) {
-        Some(data) => {
-          chunk_cache[key] = data
-          Some(data)
-        }
-        None => {
-          missing_cache[key] = true
-          None
-        }
-      }
-    }
-  }
-  let base_x = cx * size
-  let base_y = cy * size
-  let base_z = cz * size
-  for py in 0..<pad {
-    let wy = base_y + py - 1
-    let ncy = @util.floor_div(wy, size)
-    let ly = wy - ncy * size
-    for pz in 0..<pad {
-      let wz = base_z + pz - 1
-      let ncz = @util.floor_div(wz, size)
-      let lz = wz - ncz * size
-      for px in 0..<pad {
-        let wx = base_x + px - 1
-        let ncx = @util.floor_div(wx, size)
-        let lx = wx - ncx * size
-        let key = chunk_key_by_chunk_xyz(ncx, ncy, ncz)
-        if resolve_chunk(key) is Some(chunk) {
-          let src_idx = (ly * size + lz) * size + lx
-          let out_idx = (py * pad + pz) * pad + px
-          out[out_idx] = chunk[src_idx]
-        }
-      }
-    }
-  }
-  out
+  @storage.build_padded_region(
+    size, size, (cx * size, cy * size, cz * size), air_id,
+    (x, y, z) => chunk_map.get(chunk_key_by_chunk_xyz(x, y, z)),
+  )
 }
