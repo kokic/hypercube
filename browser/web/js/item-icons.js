@@ -254,3 +254,14 @@ export {
   drawItemIcon,
   setImageSmoothingEnabled,
 };
+
+// Both inventory and hotbar slots must clear old contents when emptied.
+export function drawItemSlot(canvas, textures, item, { alpha = true, ...options } = {}) {
+  const ctx = canvas?.getContext("2d", { alpha });
+  if (!ctx) return;
+  if (!item) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    return;
+  }
+  drawItemIcon(ctx, textures, item, options);
+}

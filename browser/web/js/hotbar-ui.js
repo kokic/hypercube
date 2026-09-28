@@ -1,4 +1,4 @@
-import { drawItemIcon, ICON_DEFAULT_CANVAS_SIZE } from "./item-icons.js";
+import { drawItemSlot, ICON_DEFAULT_CANVAS_SIZE } from "./item-icons.js";
 
 // Widgets atlas metadata (pixel coords in the 256x256 source image).
 const HOTBAR_BG = { x: 0, y: 0, width: 182, height: 22 };
@@ -198,16 +198,10 @@ function createHotbarUI({
 
   // Draw all item slots into their canvases.
   const renderItemAt = (index, textures) => {
-    const canvas = itemCanvases[index];
-    const ctx = canvas?.getContext("2d", { alpha: true });
-    if (!ctx) return;
-    const item = state.items[index];
-    if (!item) {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      return;
-    }
-    const hotbarOffsetY = -3 / ICON_DISPLAY_SIZE;
-    drawItemIcon(ctx, textures, item, { flatSize: ICON_FLAT_SIZE, offsetY: hotbarOffsetY });
+    drawItemSlot(itemCanvases[index], textures, state.items[index], {
+      flatSize: ICON_FLAT_SIZE,
+      offsetY: -3 / ICON_DISPLAY_SIZE,
+    });
   };
 
   const renderItems = (textures) => {

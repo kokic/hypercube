@@ -1,4 +1,4 @@
-import { drawItemIcon, ICON_DEFAULT_CANVAS_SIZE, ICON_FLAT_SIZE } from "./item-icons.js";
+import { drawItemSlot, ICON_DEFAULT_CANVAS_SIZE, ICON_FLAT_SIZE } from "./item-icons.js";
 
 function createInventoryUI({
   parent = document.body,
@@ -120,15 +120,10 @@ function createInventoryUI({
 
   const renderItems = () => {
     for (let i = 0; i < slotCanvases.length; i += 1) {
-      const canvas = slotCanvases[i];
-      const ctx = canvas.getContext("2d", { alpha: false });
-      if (!ctx) continue;
-      const item = state.items[i];
-      if (!item) {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        continue;
-      }
-      drawItemIcon(ctx, state.textures, item, { flatSize: ICON_FLAT_SIZE });
+      drawItemSlot(slotCanvases[i], state.textures, state.items[i], {
+        alpha: false,
+        flatSize: ICON_FLAT_SIZE,
+      });
     }
   };
 
@@ -157,21 +152,22 @@ function createInventoryUI({
     return name;
   };
 
+  const hideLabel = () => {
+    if (nameFadeTimer) clearTimeout(nameFadeTimer);
+    nameLabel.textContent = "";
+    nameLabel.style.opacity = "0";
+    nameLabel.style.transition = "none";
+  };
+
   const updateLabel = () => {
     if (!state.open || state.selectedIndex < 0 || state.selectedIndex >= slotCanvases.length) {
-      if (nameFadeTimer) clearTimeout(nameFadeTimer);
-      nameLabel.textContent = "";
-      nameLabel.style.opacity = "0";
-      nameLabel.style.transition = "none";
+      hideLabel();
       return;
     }
     const item = state.items[state.selectedIndex];
     const text = resolveDisplayName(item);
     if (!text) {
-      if (nameFadeTimer) clearTimeout(nameFadeTimer);
-      nameLabel.textContent = "";
-      nameLabel.style.opacity = "0";
-      nameLabel.style.transition = "none";
+      hideLabel();
       return;
     }
     const canvas = slotCanvases[state.selectedIndex];
@@ -211,10 +207,7 @@ function createInventoryUI({
       renderItems();
       updateSelection();
     } else {
-      if (nameFadeTimer) clearTimeout(nameFadeTimer);
-      nameLabel.textContent = "";
-      nameLabel.style.opacity = "0";
-      nameLabel.style.transition = "none";
+      hideLabel();
     }
   };
 

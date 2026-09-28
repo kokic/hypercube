@@ -82,13 +82,7 @@ async function bootstrap(slot) {
     chunkSize,
     designer: isDesigner,
     onSaveAndQuit: async (payload) => {
-      if (isDesigner) {
-        const menu = await createSaveMenuNode();
-        session.dispose();
-        document.body.appendChild(menu);
-        return;
-      }
-      await saveWriter.enqueue(payload);
+      if (saveWriter) await saveWriter.enqueue(payload);
       const menu = await createSaveMenuNode();
       session.dispose();
       document.body.appendChild(menu);

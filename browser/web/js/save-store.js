@@ -96,12 +96,18 @@ function parseSavePayload(text) {
   };
 }
 
-async function listSaveSlots() {
+// Observe request and transaction failures together; resolve only after commit.
+async function runStoreRequest(mode, request) {
   const database = await openDatabase();
-  const transaction = database.transaction(SAVE_STORE_NAME, "readonly");
+  const transaction = database.transaction(SAVE_STORE_NAME, mode);
   const completed = transactionResult(transaction);
-  const records = await requestResult(transaction.objectStore(SAVE_STORE_NAME).getAll());
-  await completed;
+  const result = requestResult(request(transaction.objectStore(SAVE_STORE_NAME)));
+  const [value] = await Promise.all([result, completed]);
+  return value;
+}
+
+async function listSaveSlots() {
+  const records = await runStoreRequest("readonly", (store) => store.getAll());
   return records
     .map(normalizeSlot)
     .filter((slot) => slot !== null)
@@ -117,20 +123,12 @@ async function createSaveSlot(name, worldType, worldHeight) {
     newWorldHeight: Number.isSafeInteger(worldHeight) ? worldHeight : null,
     payload: null,
   };
-  const database = await openDatabase();
-  const transaction = database.transaction(SAVE_STORE_NAME, "readwrite");
-  const completed = transactionResult(transaction);
-  await requestResult(transaction.objectStore(SAVE_STORE_NAME).add(slot));
-  await completed;
+  await runStoreRequest("readwrite", (store) => store.add(slot));
   return slot;
 }
 
 async function deleteSaveSlot(slotId) {
-  const database = await openDatabase();
-  const transaction = database.transaction(SAVE_STORE_NAME, "readwrite");
-  const completed = transactionResult(transaction);
-  await requestResult(transaction.objectStore(SAVE_STORE_NAME).delete(slotId));
-  await completed;
+  await runStoreRequest("readwrite", (store) => store.delete(slotId));
 }
 
 async function writeSavePayload(slotId, payload) {

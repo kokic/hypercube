@@ -1,3 +1,6 @@
+import { createChunkMeshes, createMeshVaoCache } from "./chunk-meshes.js";
+import { createBiomeTints } from "./biome-tints.js";
+import { createVisibleMeshes } from "./visible-meshes.js";
 import { createProgram } from "virtual:mooncraft-shader";
 import {
   createPlayerController,
@@ -34,17 +37,6 @@ function setBlockIdAt(wx, wy, wz, id) {
     throw new Error("mcSetBlockId returned non-array");
   }
   return value;
-}
-
-function normalizeBiomeTintSample(value) {
-  if (!Array.isArray(value) || value.length < 4) return [1, 1, 1, 1];
-  return value.map((v) => { const n = Number(v); return Number.isFinite(n) ? n : 1; });
-}
-
-function toColorByte(value) {
-  const v = Number.isFinite(value) ? value : 1;
-  const scaled = Math.round(Math.min(1, Math.max(0, v)) * 255);
-  return scaled & 0xff;
 }
 
 function createOutlineBuffer(gl, bounds = { min: [0, 0, 0], max: [1, 1, 1] }, pad = {
@@ -113,6 +105,16 @@ function resizeCanvas(gl, canvas) {
   return { width: canvas.width, height: canvas.height };
 }
 
+function drawMeshParts(gl, parts, ensureVao) {
+  for (const part of parts) {
+    const vao = ensureVao(part);
+    if (!vao) continue;
+    gl.bindVertexArray(vao);
+    gl.drawArrays(gl.TRIANGLES, 0, part.count);
+  }
+  gl.bindVertexArray(null);
+}
+
 function renderTestChunk({
   blockRegistry,
   textures,
@@ -163,152 +165,14 @@ function renderTestChunk({
   // Hotbar size and index clamping are owned by the MoonBit player runtime.
   const hotbarSlotCount = Number(window.mcHotbarSlotCount ?? 9);
   const clampHotbarIndex = (index) => window.mcClampHotbarIndex(index);
-  const chunkMeshes = new Map();
+  const meshStore = createChunkMeshes(gl, textures);
+  const chunkMeshes = meshStore.meshes;
   const rawAirLongId = Number(window.mcAirInternalId ?? 0);
   const airLongId = Number.isFinite(rawAirLongId) ? rawAirLongId : 0;
   const meshSectionRaw = Number(window.mcChunkSectionSize ?? DEFAULT_MESH_SECTION_SIZE);
   const meshSectionSize = Number.isFinite(meshSectionRaw)
     ? Math.max(1, Math.floor(meshSectionRaw))
     : DEFAULT_MESH_SECTION_SIZE;
-  const deleteMeshBuffers = (buffers) => {
-    if (!buffers) return;
-    if (buffers.vaoWorld) gl.deleteVertexArray(buffers.vaoWorld);
-    if (buffers.vaoLeaf) gl.deleteVertexArray(buffers.vaoLeaf);
-    if (buffers.vaoWater) gl.deleteVertexArray(buffers.vaoWater);
-    if (buffers.positionBuffer) gl.deleteBuffer(buffers.positionBuffer);
-    if (buffers.colorBuffer) gl.deleteBuffer(buffers.colorBuffer);
-    if (buffers.uvBuffer) gl.deleteBuffer(buffers.uvBuffer);
-  };
-  const deleteChunkMesh = (mesh) => {
-    if (!mesh) return;
-    if (mesh.sections instanceof Map) {
-      for (const section of mesh.sections.values()) {
-        deleteMeshBuffers(section.normal);
-        deleteMeshBuffers(section.leaf);
-        deleteMeshBuffers(section.water);
-        deleteMeshBuffers(section.translucent);
-      }
-      mesh.sections.clear();
-      return;
-    }
-    deleteMeshBuffers(mesh.normal);
-    deleteMeshBuffers(mesh.leaf);
-    deleteMeshBuffers(mesh.water);
-    deleteMeshBuffers(mesh.translucent);
-  };
-  const toBuffers = (mesh) => {
-    const positions = new Float32Array(mesh.positions);
-    const uvs = new Float32Array(mesh.uvs);
-    const layers = new Float32Array(mesh.layers);
-    let colors = new Float32Array(mesh.colors ?? []);
-    if (colors.length === 0 && mesh.count > 0) {
-      colors = new Float32Array(mesh.count * 4);
-      for (let i = 0; i < colors.length; i += 4) {
-        colors[i] = 1;
-        colors[i + 1] = 1;
-        colors[i + 2] = 1;
-        colors[i + 3] = 1;
-      }
-    }
-    if (mesh.count === 0) {
-      return {
-        count: 0,
-        vaoWorld: null,
-        vaoLeaf: null,
-        vaoWater: null,
-        positionBuffer: null,
-        colorBuffer: null,
-        uvBuffer: null,
-      };
-    }
-    // Convert tile-space UVs + tile index into absolute atlas UVs so the GPU
-    // can sample the packed 2D atlas directly with a plain texture().
-    const atlasUvs = new Float32Array(uvs.length);
-    const rectByIndex = textures.rectByIndex;
-    for (let i = 0; i < layers.length; i += 1) {
-      const rect = rectByIndex[layers[i]];
-      atlasUvs[i * 2] = rect.u0 + uvs[i * 2] * (rect.u1 - rect.u0);
-      atlasUvs[i * 2 + 1] = rect.v0 + uvs[i * 2 + 1] * (rect.v1 - rect.v0);
-    }
-    const positionBuffer = gl.createBuffer();
-    const uvBuffer = gl.createBuffer();
-    const colorBuffer = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
-    gl.bufferData(gl.ARRAY_BUFFER, positions, gl.STATIC_DRAW);
-    gl.bindBuffer(gl.ARRAY_BUFFER, colorBuffer);
-    gl.bufferData(gl.ARRAY_BUFFER, colors, gl.DYNAMIC_DRAW);
-    gl.bindBuffer(gl.ARRAY_BUFFER, uvBuffer);
-    gl.bufferData(gl.ARRAY_BUFFER, atlasUvs, gl.STATIC_DRAW);
-    return {
-      count: mesh.count,
-      vaoWorld: null,
-      vaoLeaf: null,
-      vaoWater: null,
-      positionBuffer,
-      colorBuffer,
-      uvBuffer,
-    };
-  };
-  const getOrCreateChunkMesh = (key) => {
-    const prev = chunkMeshes.get(key);
-    if (prev && prev.sections instanceof Map) {
-      return prev;
-    }
-    if (prev) {
-      deleteChunkMesh(prev);
-    }
-    const mesh = { sections: new Map() };
-    chunkMeshes.set(key, mesh);
-    return mesh;
-  };
-  const applyMeshCommand = (command) => {
-    const key = command?.chunk_key;
-    const mesh = command?.mesh;
-    if (typeof key !== "string" ||
-      !mesh?.normal || !mesh?.leaf || !mesh?.water || !mesh?.translucent) {
-      throw new Error("MoonBit emitted an invalid chunk mesh command");
-    }
-    const chunkMesh = getOrCreateChunkMesh(key);
-    const id = `${command.x},${command.y},${command.z}`;
-    const prevSection = chunkMesh.sections.get(id);
-    if (prevSection) {
-      deleteMeshBuffers(prevSection.normal);
-      deleteMeshBuffers(prevSection.leaf);
-      deleteMeshBuffers(prevSection.water);
-      deleteMeshBuffers(prevSection.translucent);
-    }
-    chunkMesh.sections.set(id, {
-      centerX: Number(command.center_x),
-      centerY: Number(command.center_y),
-      centerZ: Number(command.center_z),
-      normal: toBuffers(mesh.normal),
-      leaf: toBuffers(mesh.leaf),
-      water: toBuffers(mesh.water),
-      translucent: toBuffers(mesh.translucent),
-    });
-  };
-  const applyRecolorCommand = (command) => {
-    const chunkMesh = chunkMeshes.get(command?.chunk_key);
-    const section = chunkMesh?.sections?.get(`${command?.x},${command?.y},${command?.z}`);
-    const colors = command?.colors;
-    if (!section || !colors) return false;
-    const uploadColors = (part, colors) => {
-      if (part.count === 0) return true;
-      const expected = part.count * 4;
-      const arr = Float32Array.from(colors ?? []);
-      if (part.count > 0 && arr.length !== expected) {
-        return false;
-      }
-      gl.bindBuffer(gl.ARRAY_BUFFER, part.colorBuffer);
-      gl.bufferData(gl.ARRAY_BUFFER, arr, gl.DYNAMIC_DRAW);
-      return true;
-    };
-    return uploadColors(section.normal, colors.normal) &&
-      uploadColors(section.leaf, colors.leaf) &&
-      uploadColors(section.water, colors.water) &&
-      uploadColors(section.translucent, colors.translucent);
-  };
-
   const blockAtlas = createBlockAtlasTexture(gl, textures);
   const gltfEntityRenderer = window.mcCreateGltfRenderer(
     gl,
@@ -344,109 +208,8 @@ function renderTestChunk({
       return window.mcGltfEntityCount(gltfEntityRenderer);
     },
   };
-  const rawWaterLayer = textures?.textureIndex?.get("water_still");
-  const waterLayer = Number.isFinite(Number(rawWaterLayer))
-    ? Number(rawWaterLayer)
-    : -1;
-  const getWaterTintAt = typeof window.mcGetWaterTint === "function"
-    ? window.mcGetWaterTint
-    : null;
-  const rawWaterTintStep = Number(window.mcWaterTintGridStep ?? 4);
-  const waterTintGridStep = Number.isFinite(rawWaterTintStep)
-    ? Math.max(1, Math.floor(rawWaterTintStep))
-    : 4;
-  const hasWaterTintLookup = !!getWaterTintAt && waterLayer >= 0;
-  const waterTintTexture = hasWaterTintLookup ? gl.createTexture() : null;
-  const getLeafTintAt = window.mcGetLeafTint;
-  const leafTintTexture = typeof getLeafTintAt === "function" ? gl.createTexture() : null;
-  const biomeTintLayers = [
-    { texture: waterTintTexture, unit: gl.TEXTURE1, sample: getWaterTintAt, filter: gl.NEAREST },
-    { texture: leafTintTexture, unit: gl.TEXTURE2, sample: getLeafTintAt, filter: gl.LINEAR },
-  ].filter((layer) => layer.texture);
-  const biomeTintState = {
-    centerCx: Number.NaN,
-    centerCz: Number.NaN,
-    renderDistance: -1,
-    originX: 0,
-    originZ: 0,
-    width: 1,
-    height: 1,
-    step: waterTintGridStep,
-    valid: false,
-  };
-  const rebuildBiomeTintTextures = (centerCx, centerCz, renderDistance) => {
-    if (biomeTintLayers.length === 0) return;
-    const marginChunks = 2;
-    const minChunkX = centerCx - renderDistance - marginChunks;
-    const maxChunkX = centerCx + renderDistance + marginChunks;
-    const minChunkZ = centerCz - renderDistance - marginChunks;
-    const maxChunkZ = centerCz + renderDistance + marginChunks;
-    const originX = minChunkX * size;
-    const originZ = minChunkZ * size;
-    const maxX = (maxChunkX + 1) * size - 1;
-    const maxZ = (maxChunkZ + 1) * size - 1;
-    const width = Math.max(1, Math.floor((maxX - originX) / waterTintGridStep) + 1);
-    const height = Math.max(1, Math.floor((maxZ - originZ) / waterTintGridStep) + 1);
-    for (const layer of biomeTintLayers) {
-      const pixels = new Uint8Array(width * height * 4);
-      let ptr = 0;
-      for (let z = 0; z < height; z += 1) {
-        const wz = originZ + z * waterTintGridStep;
-        for (let x = 0; x < width; x += 1) {
-          const wx = originX + x * waterTintGridStep;
-          const tint = normalizeBiomeTintSample(layer.sample(wx, wz));
-          pixels[ptr] = toColorByte(tint[0]);
-          pixels[ptr + 1] = toColorByte(tint[1]);
-          pixels[ptr + 2] = toColorByte(tint[2]);
-          pixels[ptr + 3] = toColorByte(tint[3]);
-          ptr += 4;
-        }
-      }
-      gl.activeTexture(layer.unit);
-      gl.bindTexture(gl.TEXTURE_2D, layer.texture);
-      gl.texImage2D(
-        gl.TEXTURE_2D,
-        0,
-        gl.RGBA,
-        width,
-        height,
-        0,
-        gl.RGBA,
-        gl.UNSIGNED_BYTE,
-        pixels,
-      );
-      gl.activeTexture(gl.TEXTURE0);
-    }
-    biomeTintState.centerCx = centerCx;
-    biomeTintState.centerCz = centerCz;
-    biomeTintState.renderDistance = renderDistance;
-    biomeTintState.originX = originX;
-    biomeTintState.originZ = originZ;
-    biomeTintState.width = width;
-    biomeTintState.height = height;
-    biomeTintState.step = waterTintGridStep;
-    biomeTintState.valid = true;
-  };
-  for (const layer of biomeTintLayers) {
-    gl.activeTexture(layer.unit);
-    gl.bindTexture(gl.TEXTURE_2D, layer.texture);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, layer.filter);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, layer.filter);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texImage2D(
-      gl.TEXTURE_2D,
-      0,
-      gl.RGBA,
-      1,
-      1,
-      0,
-      gl.RGBA,
-      gl.UNSIGNED_BYTE,
-      new Uint8Array([255, 255, 255, 255]),
-    );
-    gl.activeTexture(gl.TEXTURE0);
-  }
+  const biomeTints = createBiomeTints(gl, textures, size);
+  const { state: biomeTintState, leafTexture: leafTintTexture } = biomeTints;
 
   const aPosition = gl.getAttribLocation(program, "aPosition");
   const aColor = gl.getAttribLocation(program, "aColor");
@@ -563,60 +326,9 @@ function renderTestChunk({
     gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.CULL_FACE);
   };
-  const ensureWorldVao = (meshPart) => {
-    if (meshPart.vaoWorld) return meshPart.vaoWorld;
-    const vao = gl.createVertexArray();
-    if (!vao) return null;
-    gl.bindVertexArray(vao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, meshPart.positionBuffer);
-    gl.enableVertexAttribArray(aPosition);
-    gl.vertexAttribPointer(aPosition, 3, gl.FLOAT, false, 0, 0);
-    gl.bindBuffer(gl.ARRAY_BUFFER, meshPart.colorBuffer);
-    gl.enableVertexAttribArray(aColor);
-    gl.vertexAttribPointer(aColor, 4, gl.FLOAT, false, 0, 0);
-    gl.bindBuffer(gl.ARRAY_BUFFER, meshPart.uvBuffer);
-    gl.enableVertexAttribArray(aUv);
-    gl.vertexAttribPointer(aUv, 2, gl.FLOAT, false, 0, 0);
-    gl.bindVertexArray(null);
-    meshPart.vaoWorld = vao;
-    return vao;
-  };
-  const ensureWaterVao = (meshPart) => {
-    if (meshPart.vaoWater) return meshPart.vaoWater;
-    const vao = gl.createVertexArray();
-    if (!vao) return null;
-    gl.bindVertexArray(vao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, meshPart.positionBuffer);
-    gl.enableVertexAttribArray(waterPosition);
-    gl.vertexAttribPointer(waterPosition, 3, gl.FLOAT, false, 0, 0);
-    gl.bindBuffer(gl.ARRAY_BUFFER, meshPart.colorBuffer);
-    gl.enableVertexAttribArray(waterColor);
-    gl.vertexAttribPointer(waterColor, 4, gl.FLOAT, false, 0, 0);
-    gl.bindBuffer(gl.ARRAY_BUFFER, meshPart.uvBuffer);
-    gl.enableVertexAttribArray(waterUv);
-    gl.vertexAttribPointer(waterUv, 2, gl.FLOAT, false, 0, 0);
-    gl.bindVertexArray(null);
-    meshPart.vaoWater = vao;
-    return vao;
-  };
-  const ensureLeafVao = (meshPart) => {
-    if (meshPart.vaoLeaf) return meshPart.vaoLeaf;
-    const vao = gl.createVertexArray();
-    if (!vao) return null;
-    gl.bindVertexArray(vao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, meshPart.positionBuffer);
-    gl.enableVertexAttribArray(leafPosition);
-    gl.vertexAttribPointer(leafPosition, 3, gl.FLOAT, false, 0, 0);
-    gl.bindBuffer(gl.ARRAY_BUFFER, meshPart.colorBuffer);
-    gl.enableVertexAttribArray(leafColor);
-    gl.vertexAttribPointer(leafColor, 4, gl.FLOAT, false, 0, 0);
-    gl.bindBuffer(gl.ARRAY_BUFFER, meshPart.uvBuffer);
-    gl.enableVertexAttribArray(leafUv);
-    gl.vertexAttribPointer(leafUv, 2, gl.FLOAT, false, 0, 0);
-    gl.bindVertexArray(null);
-    meshPart.vaoLeaf = vao;
-    return vao;
-  };
+  const ensureWorldVao = createMeshVaoCache(gl, "vaoWorld", aPosition, aColor, aUv);
+  const ensureWaterVao = createMeshVaoCache(gl, "vaoWater", waterPosition, waterColor, waterUv);
+  const ensureLeafVao = createMeshVaoCache(gl, "vaoLeaf", leafPosition, leafColor, leafUv);
 
   gl.useProgram(program);
   gl.uniform1i(uTex, 0);
@@ -702,25 +414,8 @@ function renderTestChunk({
     const cx = Math.floor(player.state.position[0] / size);
     const cz = Math.floor(player.state.position[2] / size);
     const renderDistance = getRenderDistance();
-    if (biomeTintLayers.length > 0 &&
-      (biomeTintState.centerCx !== cx ||
-        biomeTintState.centerCz !== cz ||
-        biomeTintState.renderDistance !== renderDistance)) {
-      rebuildBiomeTintTextures(cx, cz, renderDistance);
-    }
-    for (const key of frame.chunk.evicted ?? []) {
-      const mesh = chunkMeshes.get(key);
-      if (mesh) deleteChunkMesh(mesh);
-      chunkMeshes.delete(key);
-    }
-    for (const command of frame.chunk.mesh_updates ?? []) {
-      applyMeshCommand(command);
-    }
-    for (const command of frame.chunk.recolors ?? []) {
-      if (!applyRecolorCommand(command)) {
-        console.error("[lighting] failed to apply recolor command", command);
-      }
-    }
+    biomeTints.update(cx, cz, renderDistance);
+    meshStore.applyUpdates(frame.chunk);
   };
 
   const tickGame = (delta, active) => {
@@ -1212,12 +907,91 @@ function renderTestChunk({
     }
   };
 
-  const visibleMeshes = [];
-  const normalMeshes = [];
-  const leafMeshes = [];
-  const transparentDraws = [];
+  const visibility = createVisibleMeshes();
+  const { visibleMeshes, normalMeshes, leafMeshes, transparentDraws } = visibility;
   let animationFrame = null;
   let disposed = false;
+
+  function drawTransparentMeshes() {
+    // All opaque geometry has populated depth before any alpha blending.
+    transparentDraws.sort((a, b) => b.distanceSquared - a.distanceSquared);
+    for (const entry of transparentDraws) {
+      if (entry.draw) {
+        entry.draw();
+        continue;
+      }
+      const isWater = entry.kind === "water";
+      const vao = isWater ? ensureWaterVao(entry.mesh) : ensureWorldVao(entry.mesh);
+      if (!vao) continue;
+      gl.useProgram(isWater ? waterProgram : program);
+      gl.frontFace(gl.CW);
+      gl.enable(gl.CULL_FACE);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthMask(false);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, blockAtlas);
+      gl.bindVertexArray(vao);
+      gl.drawArrays(gl.TRIANGLES, 0, entry.mesh.count);
+    }
+    gl.bindVertexArray(null);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+  }
+
+  function drawOutline(outlineBlock, camera) {
+    if (!outlineBlock) return;
+    gl.useProgram(outlineProgram);
+    assertCurrentProgram("outline mvp", outlineProgram);
+    gl.uniformMatrix4fv(outlineMvp, false, mvpMatrix);
+    const boxes = getBlockOutlineDesc(outlineBlock.internalId)?.boxes;
+    const outlineBias = 0.006;
+    gl.uniform3f(
+      outlineViewOffset,
+      -camera.direction[0] * outlineBias,
+      -camera.direction[1] * outlineBias,
+      -camera.direction[2] * outlineBias,
+    );
+    gl.uniform4f(outlineColor, 0.0, 0.0, 0.0, 1.0);
+    gl.depthFunc(gl.LEQUAL);
+    gl.depthMask(false);
+    gl.lineWidth(4);
+    for (const box of Array.isArray(boxes) ? boxes : []) {
+      const outline = getOutlineBuffer(box);
+      gl.uniform3f(outlineOffset, outlineBlock.pos[0], outlineBlock.pos[1], outlineBlock.pos[2]);
+      gl.bindBuffer(gl.ARRAY_BUFFER, outline.buffer);
+      gl.enableVertexAttribArray(outlinePosition);
+      gl.vertexAttribPointer(outlinePosition, 3, gl.FLOAT, false, 0, 0);
+      gl.drawArrays(gl.LINES, 0, outline.count);
+    }
+    gl.lineWidth(1);
+    gl.depthMask(true);
+    gl.depthFunc(gl.LESS);
+    gl.useProgram(program);
+  }
+
+  function updateDebugHud(renderDistance) {
+    const cx = Math.floor(player.state.position[0] / size);
+    const cz = Math.floor(player.state.position[2] / size);
+    if ((biomeHudFrame & 7) === 0) {
+      biomeHudCached = typeof window.mcGetBiomeName === "function"
+        ? window.mcGetBiomeName(
+          Math.floor(player.state.position[0]),
+          Math.floor(player.state.position[2]),
+        )
+        : "Unknown";
+    }
+    biomeHudFrame += 1;
+    debugHud.textContent =
+      `X: ${player.state.position[0].toFixed(0)} ` +
+      `Y: ${player.state.position[1].toFixed(0)} ` +
+      `Z: ${player.state.position[2].toFixed(0)} ` +
+      `| C: ${cx},${cz} ` +
+      `| Biome: ${biomeHudCached} ` +
+      `| RD: ${renderDistance} ` +
+      `| Chunks: ${chunkMeshes.size} ` +
+      `| Visible: ${visibleMeshes.length} ${UPDATE_LABEL}\nBuild with MoonBit`;
+  }
 
   function draw() {
     if (disposed) return;
@@ -1229,11 +1003,7 @@ function renderTestChunk({
 
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, blockAtlas);
-    for (const layer of biomeTintLayers) {
-      gl.activeTexture(layer.unit);
-      gl.bindTexture(gl.TEXTURE_2D, layer.texture);
-    }
-    gl.activeTexture(gl.TEXTURE0);
+    biomeTints.bind();
 
     const now = performance.now();
     const delta = Math.min(0.05, (now - lastFrameTime) / 1000);
@@ -1293,49 +1063,9 @@ function renderTestChunk({
     gl.uniform3f(uFogColor, activeFogColor[0], activeFogColor[1], activeFogColor[2]);
     gl.uniform1f(uFogNear, fogNear);
     gl.uniform1f(uFogFar, fogFar);
-    const maxVisibleDist = (renderDistance + 1.2) * size;
-    const maxVisibleDistSq = maxVisibleDist * maxVisibleDist;
-    const chunkRadius = meshSectionSize * 0.9;
-    const coneCos = Math.cos(Math.min(fov * 0.65, Math.PI * 0.95));
-    visibleMeshes.length = 0;
-    normalMeshes.length = 0;
-    leafMeshes.length = 0;
-    transparentDraws.length = 0;
-    for (const chunkMesh of chunkMeshes.values()) {
-      if (!(chunkMesh?.sections instanceof Map)) continue;
-      for (const mesh of chunkMesh.sections.values()) {
-        const dx = mesh.centerX - camera.position[0];
-        const dy = mesh.centerY - camera.position[1];
-        const dz = mesh.centerZ - camera.position[2];
-        const distSq = dx * dx + dy * dy + dz * dz;
-        if (distSq > maxVisibleDistSq) continue;
-        const dist = Math.sqrt(distSq);
-        if (dist > chunkRadius) {
-          const dot = dx * camera.direction[0] +
-            dy * camera.direction[1] +
-            dz * camera.direction[2];
-          if (dot < -chunkRadius) continue;
-          if (dot < coneCos * dist - chunkRadius) continue;
-        }
-        visibleMeshes.push(mesh);
-        if (mesh.normal?.count > 0) normalMeshes.push(mesh.normal);
-        if (mesh.leaf?.count > 0) leafMeshes.push(mesh.leaf);
-        if (mesh.translucent?.count > 0) {
-          transparentDraws.push({ distanceSquared: distSq, kind: "block", mesh: mesh.translucent });
-        }
-        if (mesh.water?.count > 0) {
-          transparentDraws.push({ distanceSquared: distSq, kind: "water", mesh: mesh.water });
-        }
-      }
-    }
+    visibility.collect(chunkMeshes, camera, fov, renderDistance, size, meshSectionSize);
 
-    for (const normal of normalMeshes) {
-      const vao = ensureWorldVao(normal);
-      if (!vao) continue;
-      gl.bindVertexArray(vao);
-      gl.drawArrays(gl.TRIANGLES, 0, normal.count);
-    }
-    gl.bindVertexArray(null);
+    drawMeshParts(gl, normalMeshes, ensureWorldVao);
 
     const leafTintValue = window.mcOakLeavesDefaultTint;
     if (!Array.isArray(leafTintValue) || leafTintValue.length < 3) {
@@ -1359,13 +1089,7 @@ function renderTestChunk({
     gl.uniform2f(leafTintInvSize, 1 / biomeTintState.width, 1 / biomeTintState.height);
     gl.uniform1f(leafTintStep, leafTintTexture && biomeTintState.valid ? biomeTintState.step : 0);
 
-    for (const leaf of leafMeshes) {
-      const vao = ensureLeafVao(leaf);
-      if (!vao) continue;
-      gl.bindVertexArray(vao);
-      gl.drawArrays(gl.TRIANGLES, 0, leaf.count);
-    }
-    gl.bindVertexArray(null);
+    drawMeshParts(gl, leafMeshes, ensureLeafVao);
 
     gl.useProgram(waterProgram);
     assertCurrentProgram("water mvp", waterProgram);
@@ -1404,81 +1128,11 @@ function renderTestChunk({
       (distanceSquared, draw) => transparentDraws.push({ distanceSquared, draw }),
     );
 
-    // All opaque geometry has populated depth before any alpha blending.
-    transparentDraws.sort((a, b) => b.distanceSquared - a.distanceSquared);
-    for (const entry of transparentDraws) {
-      if (entry.draw) {
-        entry.draw();
-        continue;
-      }
-      const isWater = entry.kind === "water";
-      const vao = isWater ? ensureWaterVao(entry.mesh) : ensureWorldVao(entry.mesh);
-      if (!vao) continue;
-      gl.useProgram(isWater ? waterProgram : program);
-      gl.frontFace(gl.CW);
-      gl.enable(gl.CULL_FACE);
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-      gl.depthMask(false);
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, blockAtlas);
-      gl.bindVertexArray(vao);
-      gl.drawArrays(gl.TRIANGLES, 0, entry.mesh.count);
-    }
-    gl.bindVertexArray(null);
-    gl.depthMask(true);
-    gl.disable(gl.BLEND);
+    drawTransparentMeshes();
 
-    if (outlineBlock) {
-      gl.useProgram(outlineProgram);
-      assertCurrentProgram("outline mvp", outlineProgram);
-      gl.uniformMatrix4fv(outlineMvp, false, mvpMatrix);
-      const boxes = getBlockOutlineDesc(outlineBlock.internalId)?.boxes;
-      const outlineBias = 0.006;
-      gl.uniform3f(
-        outlineViewOffset,
-        -camera.direction[0] * outlineBias,
-        -camera.direction[1] * outlineBias,
-        -camera.direction[2] * outlineBias,
-      );
-      gl.uniform4f(outlineColor, 0.0, 0.0, 0.0, 1.0);
-      gl.depthFunc(gl.LEQUAL);
-      gl.depthMask(false);
-      gl.lineWidth(4);
-      for (const box of Array.isArray(boxes) ? boxes : []) {
-        const outline = getOutlineBuffer(box);
-        gl.uniform3f(outlineOffset, outlineBlock.pos[0], outlineBlock.pos[1], outlineBlock.pos[2]);
-        gl.bindBuffer(gl.ARRAY_BUFFER, outline.buffer);
-        gl.enableVertexAttribArray(outlinePosition);
-        gl.vertexAttribPointer(outlinePosition, 3, gl.FLOAT, false, 0, 0);
-        gl.drawArrays(gl.LINES, 0, outline.count);
-      }
-      gl.lineWidth(1);
-      gl.depthMask(true);
-      gl.depthFunc(gl.LESS);
-      gl.useProgram(program);
-    }
+    drawOutline(outlineBlock, camera);
 
-    const cx = Math.floor(player.state.position[0] / size);
-    const cz = Math.floor(player.state.position[2] / size);
-    if ((biomeHudFrame & 7) === 0) {
-      biomeHudCached = typeof window.mcGetBiomeName === "function"
-        ? window.mcGetBiomeName(
-          Math.floor(player.state.position[0]),
-          Math.floor(player.state.position[2]),
-        )
-        : "Unknown";
-    }
-    biomeHudFrame += 1;
-    debugHud.textContent =
-      `X: ${player.state.position[0].toFixed(0)} ` +
-      `Y: ${player.state.position[1].toFixed(0)} ` +
-      `Z: ${player.state.position[2].toFixed(0)} ` +
-      `| C: ${cx},${cz} ` +
-      `| Biome: ${biomeHudCached} ` +
-      `| RD: ${renderDistance} ` +
-      `| Chunks: ${chunkMeshes.size} ` +
-      `| Visible: ${visibleMeshes.length} ${UPDATE_LABEL}\nBuild with MoonBit`;
+    updateDebugHud(renderDistance);
     animationFrame = requestAnimationFrame(draw);
   }
 
@@ -1497,17 +1151,14 @@ function renderTestChunk({
       inventory.dispose();
       chat.dispose();
       pauseMenu.dispose();
-      for (const mesh of chunkMeshes.values()) {
-        deleteChunkMesh(mesh);
-      }
-      chunkMeshes.clear();
+      meshStore.dispose();
       for (const outline of outlineCache.values()) {
         gl.deleteBuffer(outline.buffer);
       }
       outlineCache.clear();
       gl.deleteBuffer(outlineCube.buffer);
       gl.deleteTexture(blockAtlas);
-      for (const layer of biomeTintLayers) gl.deleteTexture(layer.texture);
+      biomeTints.dispose();
       gl.deleteProgram(program);
       gl.deleteProgram(waterProgram);
       gl.deleteProgram(leafProgram);

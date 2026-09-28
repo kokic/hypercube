@@ -317,6 +317,88 @@ function installStyles() {
   document.head.appendChild(style);
 }
 
+function createWorldControls(saveCount, onOpen) {
+  const toolbarRight = document.createElement("div");
+  toolbarRight.style.display = "flex";
+  toolbarRight.style.gap = "10px";
+  toolbarRight.style.alignItems = "center";
+  const heightConfig = infiniteWorldHeightConfig();
+
+  const worldTypeSelect = document.createElement("select");
+  worldTypeSelect.className = "mc-save-world-type";
+  const worldTypes = getWorldTypeNames();
+  for (const wt of worldTypes.length > 0 ? worldTypes : [defaultWorldTypeName()]) {
+    const option = document.createElement("option");
+    option.value = wt;
+    option.textContent = wt;
+    worldTypeSelect.append(option);
+  }
+
+  const worldHeightInput = document.createElement("input");
+  worldHeightInput.className = "mc-save-world-height";
+  worldHeightInput.type = "number";
+  worldHeightInput.inputMode = "numeric";
+  worldHeightInput.min = String(heightConfig.min);
+  worldHeightInput.max = String(heightConfig.max);
+  worldHeightInput.value = String(heightConfig.defaultHeight);
+  worldHeightInput.setAttribute("aria-label", "Infinite world height");
+  const syncWorldHeightInput = () => {
+    worldHeightInput.hidden = worldTypeSelect.value !== "Infinite";
+  };
+  worldTypeSelect.addEventListener("change", syncWorldHeightInput);
+  syncWorldHeightInput();
+
+  const create = createButton("New Save", "mc-save-new", () => {
+    const worldType = isWorldTypeName(worldTypeSelect.value)
+      ? worldTypeSelect.value
+      : defaultWorldTypeName();
+    if (worldType === "Design") {
+      // The Design world is a developer canvas: it never occupies a save
+      // slot or writes a payload. Blueprints are its only persistence.
+      onOpen({
+        id: null,
+        name: "Design",
+        createdAt: 0,
+        newWorldType: "Design",
+        newWorldHeight: null,
+        payload: null,
+      });
+      return;
+    }
+    void createSaveSlot(
+      `World ${saveCount + 1}`,
+      worldType,
+      worldType === "Infinite"
+        ? selectedInfiniteWorldHeight(worldHeightInput, heightConfig)
+        : null,
+    ).then(onOpen).catch((error) => {
+      console.error("[save-menu] failed to create IndexedDB save", error);
+    });
+  });
+  toolbarRight.append(worldTypeSelect, worldHeightInput, create);
+  return toolbarRight;
+}
+
+function createSaveList(slots, onOpen, onDelete) {
+  const list = document.createElement("div");
+  list.className = "mc-save-list";
+  if (slots.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "mc-save-empty";
+    empty.textContent = "No browser saves found.";
+    list.append(empty);
+  } else {
+    for (const slot of slots) {
+      list.append(createSaveRow(
+        slot,
+        onOpen,
+        onDelete,
+      ));
+    }
+  }
+  return list;
+}
+
 async function createSaveMenu({ onOpen }) {
   installStyles();
   const root = document.createElement("main");
@@ -336,6 +418,14 @@ async function createSaveMenu({ onOpen }) {
   content.className = "mc-save-content";
   root.append(header, content);
 
+  const deleteSlot = (selected) => {
+    const ok = globalThis.confirm?.(`Delete "${selected.name}"?`) ?? true;
+    if (!ok) return;
+    void deleteSaveSlot(selected.id).then(render).catch((error) => {
+      console.error("[save-menu] failed to delete IndexedDB save", error);
+    });
+  };
+
   const render = async () => {
     content.replaceChildren();
     const slots = (await listSaveSlots()).map((slot) => ({
@@ -349,98 +439,11 @@ async function createSaveMenu({ onOpen }) {
     count.className = "mc-save-count";
     count.textContent = `${slots.length} save${slots.length === 1 ? "" : "s"}`;
 
-    const toolbarRight = document.createElement("div");
-    toolbarRight.style.display = "flex";
-    toolbarRight.style.gap = "10px";
-    toolbarRight.style.alignItems = "center";
-    const heightConfig = infiniteWorldHeightConfig();
-
-    const worldTypeSelect = document.createElement("select");
-    worldTypeSelect.className = "mc-save-world-type";
-    const worldTypes = getWorldTypeNames();
-    for (const wt of worldTypes) {
-      const option = document.createElement("option");
-      option.value = wt;
-      option.textContent = wt;
-      worldTypeSelect.append(option);
-    }
-    if (worldTypes.length === 0) {
-      const def = defaultWorldTypeName();
-      const option = document.createElement("option");
-      option.value = def;
-      option.textContent = def;
-      worldTypeSelect.append(option);
-    }
-
-    const worldHeightInput = document.createElement("input");
-    worldHeightInput.className = "mc-save-world-height";
-    worldHeightInput.type = "number";
-    worldHeightInput.inputMode = "numeric";
-    worldHeightInput.min = String(heightConfig.min);
-    worldHeightInput.max = String(heightConfig.max);
-    worldHeightInput.value = String(heightConfig.defaultHeight);
-    worldHeightInput.setAttribute("aria-label", "Infinite world height");
-    const syncWorldHeightInput = () => {
-      worldHeightInput.hidden = worldTypeSelect.value !== "Infinite";
-    };
-    worldTypeSelect.addEventListener("change", syncWorldHeightInput);
-    syncWorldHeightInput();
-
-    const create = createButton("New Save", "mc-save-new", () => {
-      const worldType = isWorldTypeName(worldTypeSelect.value)
-        ? worldTypeSelect.value
-        : defaultWorldTypeName();
-      if (worldType === "Design") {
-        // The Design world is a developer canvas: it never occupies a save
-        // slot or writes a payload. Blueprints are its only persistence.
-        onOpen({
-          id: null,
-          name: "Design",
-          createdAt: 0,
-          newWorldType: "Design",
-          newWorldHeight: null,
-          payload: null,
-        });
-        return;
-      }
-      void createSaveSlot(
-        `World ${slots.length + 1}`,
-        worldType,
-        worldType === "Infinite"
-          ? selectedInfiniteWorldHeight(worldHeightInput, heightConfig)
-          : null,
-      ).then(onOpen).catch((error) => {
-        console.error("[save-menu] failed to create IndexedDB save", error);
-      });
-    });
-    toolbarRight.append(worldTypeSelect, worldHeightInput, create);
+    const toolbarRight = createWorldControls(slots.length, onOpen);
     toolbar.append(count, toolbarRight);
     content.append(toolbar);
 
-    const list = document.createElement("div");
-    list.className = "mc-save-list";
-    if (slots.length === 0) {
-      const empty = document.createElement("p");
-      empty.className = "mc-save-empty";
-      empty.textContent = "No browser saves found.";
-      list.append(empty);
-    } else {
-      for (const slot of slots) {
-        list.append(createSaveRow(
-          slot,
-          (selected) => {
-            onOpen(selected);
-          },
-          (selected) => {
-            const ok = globalThis.confirm?.(`Delete "${selected.name}"?`) ?? true;
-            if (!ok) return;
-            void deleteSaveSlot(selected.id).then(render).catch((error) => {
-              console.error("[save-menu] failed to delete IndexedDB save", error);
-            });
-          },
-        ));
-      }
-    }
+    const list = createSaveList(slots, onOpen, deleteSlot);
     content.append(list);
   };
 
