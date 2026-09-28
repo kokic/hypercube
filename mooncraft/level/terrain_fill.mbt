@@ -1,43 +1,33 @@
 ///|
-/// Infinite bottom layer Y (bedrock).
-pub const INFINITE_MIN_Y : Int = WORLD_MIN_Y
-
-///|
-const DESERT_LAKE_CELL : Int = 32
-
-///|
-const DESERT_LAKE_RADIUS_MIN : Int = 5
-
-///|
-const DESERT_LAKE_RADIUS_MAX : Int = 11
-
-///|
-const DESERT_LAKE_DEPTH_MIN : Int = 4
-
-///|
-const DESERT_LAKE_DEPTH_MAX : Int = 10
+/// Bottom layer Y (bedrock) for Infinite and Finite worlds.
+pub const TERRAIN_MIN_Y : Int = WORLD_MIN_Y
 
 ///|
 const DENSITY_SAMPLE_STEP : Int = 4
 
 ///|
-priv struct InfiniteColumnSample {
+/// Tree anchors stop below high mountain peaks; canopies may extend above it.
+const TREE_LINE : Int = 144
+
+///|
+priv struct TerrainColumnSample {
   terrain : TerrainColumn
   dirt_depth : Int
   sand_depth : Int
   top_solid_wy : Int
-  inland_min_wy : Int
   densities : Array[Double]
   fluids : Array[TerrainFluid]
 }
 
 ///|
-priv struct InfiniteBlockPalette {
+priv struct TerrainBlockPalette {
   bedrock : UInt
   stone : UInt
   deepslate : UInt
   grass : UInt
   snow : UInt
+  gravel : UInt
+  ice : UInt
   dirt : UInt
   sand : UInt
   sandstone : UInt
@@ -53,13 +43,15 @@ priv struct InfiniteBlockPalette {
 }
 
 ///|
-fn InfiniteBlockPalette::new() -> InfiniteBlockPalette {
+fn TerrainBlockPalette::new() -> TerrainBlockPalette {
   {
     bedrock: @block.lookup_by_name("bedrock").unwrap().internal_id(),
     stone: @block.lookup_by_name("stone").unwrap().internal_id(),
     deepslate: @block.lookup_by_name("deepslate").unwrap().internal_id(),
     grass: @block.lookup_by_name("grass").unwrap().internal_id(),
     snow: @block.lookup_by_name("classic.snow").unwrap().internal_id(),
+    gravel: @block.lookup_by_name("classic.gravel").unwrap().internal_id(),
+    ice: @block.lookup_by_name("classic.ice").unwrap().internal_id(),
     dirt: @block.lookup_by_name("dirt").unwrap().internal_id(),
     sand: @block.lookup_by_name("sand").unwrap().internal_id(),
     sandstone: @block.lookup_by_name("sandstone").unwrap().internal_id(),
@@ -90,39 +82,55 @@ fn sample_column_densities(
   let max_y = world.max_y()
   let height = max_y - min_y + 1
   let densities = Array::make(height, -1.0)
+  let shape = TerrainShape::at_column(world, terrain)
   let mut lower_y = min_y
-  let mut lower_density = density_at_column(world, terrain, lower_y)
+  let mut lower_density = terrain_shape_density(world, terrain, lower_y, shape)
   while lower_y < max_y {
     let candidate_y = lower_y + DENSITY_SAMPLE_STEP
     let upper_y = if candidate_y < max_y { candidate_y } else { max_y }
-    let upper_density = density_at_column(world, terrain, upper_y)
+    let upper_density = terrain_shape_density(world, terrain, upper_y, shape)
     let span = (upper_y - lower_y).to_double()
     for wy in lower_y..<upper_y {
       let t = (wy - lower_y).to_double() / span
-      densities[wy - min_y] = lower_density +
-        (upper_density - lower_density) * t
+      let base_density = lower_density + (upper_density - lower_density) * t
+      // Interpolate the continuous base field, then carve at block resolution.
+      // Interpolating a -1 cave marker against deep positive rock closes tunnels.
+      densities[wy - min_y] = carve_terrain_density(
+        world, terrain, wy, base_density,
+      )
     }
     lower_y = upper_y
     lower_density = upper_density
   }
-  densities[max_y - min_y] = lower_density
+  densities[max_y - min_y] = carve_terrain_density(
+    world, terrain, max_y, lower_density,
+  )
   densities
 }
 
 ///|
-fn InfiniteColumnSample::density_at(
-  self : InfiniteColumnSample,
-  wy : Int,
-) -> Double {
-  self.densities[wy - INFINITE_MIN_Y]
+fn highest_solid_y(world : World, densities : Array[Double]) -> Int {
+  for wy = world.max_y(); wy > world.min_y(); wy = wy - 1 {
+    guard densities[wy - world.min_y()] > 0.0 else { continue }
+    return wy
+  }
+  world.min_y()
 }
 
 ///|
-fn InfiniteColumnSample::fluid_at(
-  self : InfiniteColumnSample,
+fn TerrainColumnSample::density_at(
+  self : TerrainColumnSample,
+  wy : Int,
+) -> Double {
+  self.densities[wy - TERRAIN_MIN_Y]
+}
+
+///|
+fn TerrainColumnSample::fluid_at(
+  self : TerrainColumnSample,
   wy : Int,
 ) -> TerrainFluid {
-  self.fluids[wy - INFINITE_MIN_Y]
+  self.fluids[wy - TERRAIN_MIN_Y]
 }
 
 ///|
@@ -131,23 +139,7 @@ fn noise01(value : Double) -> Double {
 }
 
 ///|
-fn lerp_int(min : Int, max : Int, t : Double) -> Int {
-  min + ((max - min).to_double() * @util.clamp01(t)).round().to_int()
-}
-
-///|
-fn clamp_depth(depth : Int) -> Int {
-  if depth < 2 {
-    2
-  } else if depth > 15 {
-    15
-  } else {
-    depth
-  }
-}
-
-///|
-fn is_infinite_bedrock(world : World, wx : Int, wy : Int, wz : Int) -> Bool {
+fn is_terrain_bedrock(world : World, wx : Int, wy : Int, wz : Int) -> Bool {
   let layer = wy - world.min_y()
   guard layer >= 0 && layer < 5 else { false }
   guard layer > 0 else { true }
@@ -159,91 +151,18 @@ fn is_infinite_bedrock(world : World, wx : Int, wy : Int, wz : Int) -> Bool {
 }
 
 ///|
-fn desert_lake_fill_depth(
-  world : World,
-  wx : Int,
-  wz : Int,
-  top_solid_wy : Int,
-) -> Int {
-  guard top_solid_wy >= SEA_LEVEL - 12 && top_solid_wy <= SEA_LEVEL + 18 else {
-    0
-  }
-  let cell_x = @util.floor_div(wx, DESERT_LAKE_CELL)
-  let cell_z = @util.floor_div(wz, DESERT_LAKE_CELL)
-  let local_x = wx - cell_x * DESERT_LAKE_CELL
-  let local_z = wz - cell_z * DESERT_LAKE_CELL
-  let cx = cell_x.to_double()
-  let cz = cell_z.to_double()
-  let chance = noise01(
-    world.noise.gen2d((cx * 47.0 + 3.0) * 0.23, (cz * 37.0 - 5.0) * 0.23),
-  )
-  guard chance >= 0.58 else { 0 }
-  let center_x = lerp_int(
-    7,
-    DESERT_LAKE_CELL - 7,
-    noise01(
-      world.noise.gen2d((cx * 31.0 + 9.0) * 0.25, (cz * 29.0 - 4.0) * 0.25),
-    ),
-  )
-  let center_z = lerp_int(
-    7,
-    DESERT_LAKE_CELL - 7,
-    noise01(
-      world.noise.gen2d((cx * 11.0 - 7.0) * 0.25, (cz * 41.0 + 2.0) * 0.25),
-    ),
-  )
-  let radius_x = lerp_int(
-    DESERT_LAKE_RADIUS_MIN,
-    DESERT_LAKE_RADIUS_MAX,
-    noise01(
-      world.noise.gen2d((cx * 13.0 + 8.0) * 0.21, (cz * 59.0 - 1.0) * 0.21),
-    ),
-  )
-  let radius_z = lerp_int(
-    DESERT_LAKE_RADIUS_MIN,
-    DESERT_LAKE_RADIUS_MAX,
-    noise01(
-      world.noise.gen2d((cx * 61.0 - 8.0) * 0.21, (cz * 17.0 + 7.0) * 0.21),
-    ),
-  )
-  let nx = (local_x - center_x).to_double() / radius_x.to_double()
-  let nz = (local_z - center_z).to_double() / radius_z.to_double()
-  let basin = 1.0 - (nx * nx + nz * nz)
-  guard basin > 0.0 else { 0 }
-  let base_depth = lerp_int(
-    DESERT_LAKE_DEPTH_MIN,
-    DESERT_LAKE_DEPTH_MAX,
-    noise01(
-      world.noise.gen2d((cx * 23.0 + 10.0) * 0.19, (cz * 67.0 - 3.0) * 0.19),
-    ),
-  )
-  clamp_depth(2 + (base_depth.to_double() * basin).round().to_int())
-}
-
-///|
 /// Prepare all terrain state shared by the vertical chunks at one XZ block
 /// coordinate. This is the canonical noise/density cache for column generation.
-fn prepare_infinite_column(
+fn prepare_terrain_column(
   world : World,
   wx : Int,
   wz : Int,
-) -> InfiniteColumnSample {
+) -> TerrainColumnSample {
   let terrain = terrain_column(world, wx, wz)
   let densities = sample_column_densities(world, terrain)
   let min_y = world.min_y()
   let max_y = world.max_y()
-  let mut top_solid_wy = min_y
-  for wy = max_y; wy > min_y; wy = wy - 1 {
-    if densities[wy - min_y] > 0.0 {
-      top_solid_wy = wy
-      break
-    }
-  }
-  let inland_depth = match terrain.surface_biome {
-    @biome.DesertLakes => desert_lake_fill_depth(world, wx, wz, top_solid_wy)
-    _ => 0
-  }
-  let inland_min_wy = top_solid_wy - inland_depth + 1
+  let top_solid_wy = highest_solid_y(world, densities)
   let fluids : Array[TerrainFluid] = []
   for wy in min_y..<=max_y {
     let density = densities[wy - min_y]
@@ -260,7 +179,6 @@ fn prepare_infinite_column(
     dirt_depth: surface_dirt_depth(world, wx, wz),
     sand_depth: desert_sand_depth(world, wx, wz),
     top_solid_wy,
-    inland_min_wy,
     densities,
     fluids,
   }
@@ -268,37 +186,33 @@ fn prepare_infinite_column(
 
 ///|
 /// The block at the top of a solid column: sand for arid and ocean biomes,
-/// snow at mountain elevations, grass otherwise.
+/// snow at mountain elevations, gravel in rivers, stone on peaks, grass otherwise.
 fn top_surface_block(
-  biome : @biome.Biome,
+  world : World,
+  column : TerrainColumn,
   wy : Int,
-  palette : InfiniteBlockPalette,
+  palette : TerrainBlockPalette,
 ) -> UInt {
+  let biome = column.surface_biome
+  let snow_line = world.terrain_wy_at_field_y(
+    140.0 + column.sample.temperature * 40.0,
+  )
+  guard wy.to_double() < snow_line else { palette.snow }
   match biome {
     @biome.Ocean
     | @biome.DeepOcean
     | @biome.Desert
     | @biome.DesertLakes
     | @biome.Beach => palette.sand
-    @biome.Mountains =>
-      if wy >= SEA_LEVEL + 23 {
-        palette.snow
-      } else {
-        palette.grass
-      }
-    @biome.WindsweptHills =>
-      if wy >= SEA_LEVEL + 15 {
-        palette.snow
-      } else {
-        palette.grass
-      }
+    @biome.River | @biome.FrozenRiver => palette.gravel
+    @biome.Mountains => palette.stone
     _ => palette.grass
   }
 }
 
 ///|
 /// The block for a fluid cell: air above the aquifer, water or lava below.
-fn fluid_block(fluid : TerrainFluid, palette : InfiniteBlockPalette) -> UInt {
+fn fluid_block(fluid : TerrainFluid, palette : TerrainBlockPalette) -> UInt {
   match fluid {
     Air => @schema.AIR_ID
     Water => palette.water
@@ -307,17 +221,21 @@ fn fluid_block(fluid : TerrainFluid, palette : InfiniteBlockPalette) -> UInt {
 }
 
 ///|
-/// Rock block for a solid below-surface cell: deepslate below sea level, ore
-/// by layered noise bands above.
+/// Rock block for a solid below-surface cell: deepslate below the world's
+/// deepslate level, ore by layered noise bands above.
 fn underground_rock(
   world : World,
   wx : Int,
   wy : Int,
   wz : Int,
   biome : @biome.Biome,
-  palette : InfiniteBlockPalette,
+  palette : TerrainBlockPalette,
 ) -> UInt {
-  let rock = if wy < 0 { palette.deepslate } else { palette.stone }
+  let rock = if wy < world.deepslate_level() {
+    palette.deepslate
+  } else {
+    palette.stone
+  }
   @feature.pick_stone_ore(
     world.noise,
     wx,
@@ -336,14 +254,14 @@ fn underground_rock(
 }
 
 ///|
-fn fill_infinite_block(
+fn fill_terrain_block(
   world : World,
   chunk : Chunk,
   rx : Int,
   ry : Int,
   rz : Int,
-  column : InfiniteColumnSample,
-  palette : InfiniteBlockPalette,
+  column : TerrainColumnSample,
+  palette : TerrainBlockPalette,
 ) -> Unit {
   let (wx, wy, wz) = chunk.block_rxyz_to_block_xyz(rx, ry, rz)
   if wy < world.min_y() || wy > world.max_y() {
@@ -352,15 +270,18 @@ fn fill_infinite_block(
   }
   let biome = column.terrain.surface_biome
   let density = column.density_at(wy)
-  let use_inland_water = column.inland_min_wy <= wy && wy <= column.top_solid_wy
-  let block = if is_infinite_bedrock(world, wx, wy, wz) {
+  let block = if is_terrain_bedrock(world, wx, wy, wz) {
     palette.bedrock
-  } else if use_inland_water {
-    palette.water
   } else if density <= 0.0 {
-    fluid_block(column.fluid_at(wy), palette)
+    if biome is @biome.FrozenRiver &&
+      wy == world.sea_level() &&
+      column.fluid_at(wy) is Water {
+      palette.ice
+    } else {
+      fluid_block(column.fluid_at(wy), palette)
+    }
   } else if wy == column.top_solid_wy {
-    top_surface_block(biome, wy, palette)
+    top_surface_block(world, column.terrain, wy, palette)
   } else if (
       biome is @biome.Desert ||
       biome is @biome.DesertLakes ||
@@ -373,7 +294,8 @@ fn fill_infinite_block(
   } else if (biome is @biome.Desert || biome is @biome.DesertLakes) &&
     wy >= column.top_solid_wy - column.sand_depth - DESERT_SANDSTONE_DEPTH {
     palette.sandstone
-  } else if wy >= column.top_solid_wy - column.dirt_depth {
+  } else if wy >= column.top_solid_wy - column.dirt_depth &&
+    !(biome is @biome.Mountains) {
     palette.dirt
   } else {
     underground_rock(world, wx, wy, wz, biome, palette)
@@ -382,9 +304,9 @@ fn fill_infinite_block(
 }
 
 ///|
-fn chunk_has_infinite_surface(
+fn chunk_has_terrain_surface(
   chunk : Chunk,
-  columns : Array[InfiniteColumnSample],
+  columns : Array[TerrainColumnSample],
 ) -> Bool {
   let min_y = chunk.y * CHUNK_Y_SIZE
   let max_y = min_y + CHUNK_Y_SIZE
@@ -397,10 +319,11 @@ fn chunk_has_infinite_surface(
 fn place_biome_trees_in_generated_chunk(
   world : World,
   chunk : Chunk,
-  columns : Array[InfiniteColumnSample],
+  columns : Array[TerrainColumnSample],
   grass : UInt,
 ) -> Unit {
-  guard chunk_has_infinite_surface(chunk, columns) else {
+  guard chunk.y * CHUNK_Y_SIZE < TREE_LINE &&
+    chunk_has_terrain_surface(chunk, columns) else {
     apply_pending_to_chunk(chunk)
     return
   }
@@ -419,17 +342,18 @@ fn place_biome_trees_in_generated_chunk(
 }
 
 ///|
-/// Infinite terrain generation (biomes, soil, caves).
-fn fill_infinite(world : World, chunk : Chunk) -> Chunk {
-  let palette = InfiniteBlockPalette::new()
-  let columns : Array[InfiniteColumnSample] = []
+/// Shared terrain generation (biomes, soil, caves, aquifers) for Infinite and
+/// Finite worlds. Finite only differs by its field compression and chunk bounds.
+fn fill_terrain(world : World, chunk : Chunk) -> Chunk {
+  let palette = TerrainBlockPalette::new()
+  let columns : Array[TerrainColumnSample] = []
   for rx in 0..<CHUNK_X_SIZE {
     for rz in 0..<CHUNK_Z_SIZE {
       let (wx, _, wz) = chunk.block_rxyz_to_block_xyz(rx, 0, rz)
-      let column = prepare_infinite_column(world, wx, wz)
+      let column = prepare_terrain_column(world, wx, wz)
       columns.push(column)
       for ry in 0..<CHUNK_Y_SIZE {
-        fill_infinite_block(world, chunk, rx, ry, rz, column, palette)
+        fill_terrain_block(world, chunk, rx, ry, rz, column, palette)
       }
     }
   }

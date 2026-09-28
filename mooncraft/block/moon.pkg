@@ -1,4 +1,5 @@
 import {
+  "kokic/cubical/block" @engine,
   "moonbitlang/core/double",
   "moonbitlang/core/hashmap",
   "kokic/cubical/core/schema",
@@ -6,7 +7,7 @@ import {
   "kokic/cubical/util",
   "kokic/cubical/gltf",
   "kokic/mooncraft/block/genus",
-  "kokic/mooncraft/block/shape",
+  "kokic/cubical/block/shape",
 }
 
 pkgtype(kind: "foreign_library")

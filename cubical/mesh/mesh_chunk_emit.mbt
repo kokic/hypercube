@@ -186,7 +186,7 @@ fn emit_model_faces(
   y : Int,
   z : Int,
 ) -> Unit {
-  let model = @block.model_by_block(render_block.block)
+  let model = render_block.block.model
   let render_info = @shape.FaceSource::{
     faces: render_block.faces,
     state: render_block.block.state,
@@ -194,7 +194,7 @@ fn emit_model_faces(
   let bx = Float::from_int(x)
   let by = Float::from_int(y)
   let bz = Float::from_int(z)
-  let tint = render_block.block.material.tint()
+  let tint = render_block.block.tint
   let emit_face = (
     a : (Float, Float, Float),
     b : (Float, Float, Float),
@@ -284,12 +284,12 @@ fn emit_face_colors(
   y : Int,
   z : Int,
 ) -> Unit {
-  let model = @block.model_by_block(render_block.block)
+  let model = render_block.block.model
   let render_info = @shape.FaceSource::{
     faces: render_block.faces,
     state: render_block.block.state,
   }
-  let tint = render_block.block.material.tint()
+  let tint = render_block.block.tint
   let push_color_alpha = (count : Int, color_scale : Float, alpha_scale : Float) => {
     push_face_color_into(target, count, color_scale, tint, alpha_scale)
   }
