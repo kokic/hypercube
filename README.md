@@ -15,6 +15,9 @@ npm run build
 
 ### Run
 
+Requires a WebGPU-capable browser on HTTPS or localhost. This branch uses
+WebGPU exclusively; initialization errors are shown in the save menu.
+
 ```sh
 cd browser
 npm run serve
@@ -40,7 +43,8 @@ Supported play-world names:
 The repository is a MoonBit workspace (`moon.work`) with four modules:
 
 - `cubical/` (engine): types, math, FFI, camera, shaders, glTF, block shapes and
-  geometry, mesh generation, render models.
+  geometry, mesh generation, render models. WGSL lives in `cubical/shader/`;
+  `cubical/webgpu/renderer.js` owns native GPU resources and render passes.
 - `mooncraft/` (game core): `chunk/`, `level/`, `player/`, `entity/`, `mob/`,
   `block/`, `item/`, plus generation, commands, and blueprints.
 - `browser/` (browser launcher): `client/` assembles the runtime and registers

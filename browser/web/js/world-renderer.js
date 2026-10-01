@@ -1,7 +1,9 @@
-import { createChunkMeshes, createMeshVaoCache } from "./chunk-meshes.js";
+import { createChunkMeshes } from "./chunk-meshes.js";
 import { createBiomeTints } from "./biome-tints.js";
 import { createVisibleMeshes } from "./visible-meshes.js";
-import { createProgram } from "virtual:mooncraft-shader";
+import { getShaderSource } from "virtual:mooncraft-shader";
+import { createGpuRenderer } from "../../../cubical/webgpu/renderer.js";
+import { initializeItemIcons } from "./item-icons.js";
 import {
   createPlayerController,
 } from "./player-controller.js";
@@ -39,7 +41,7 @@ function setBlockIdAt(wx, wy, wz, id) {
   return value;
 }
 
-function createOutlineBuffer(gl, bounds = { min: [0, 0, 0], max: [1, 1, 1] }, pad = {
+function createOutlineBuffer(gpu, bounds = { min: [0, 0, 0], max: [1, 1, 1] }, pad = {
   sx: 0,
   sy: 0,
   sz: 0,
@@ -69,9 +71,7 @@ function createOutlineBuffer(gl, bounds = { min: [0, 0, 0], max: [1, 1, 1] }, pa
     eX, sY, eZ, eX, eY, eZ,
     sX, sY, eZ, sX, eY, eZ,
   ]);
-  const buffer = gl.createBuffer();
-  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-  gl.bufferData(gl.ARRAY_BUFFER, lines, gl.STATIC_DRAW);
+  const buffer = gpu.buffer(lines);
   return { buffer, count: lines.length / 3 };
 }
 
@@ -93,29 +93,24 @@ function createCanvas() {
   return canvas;
 }
 
-function resizeCanvas(gl, canvas) {
+function resizeCanvas(gpu, canvas) {
   const dpr = window.devicePixelRatio || 1;
-  const width = Math.floor(canvas.clientWidth * dpr);
-  const height = Math.floor(canvas.clientHeight * dpr);
+  const limit = gpu.device.limits.maxTextureDimension2D;
+  const width = Math.max(1, Math.min(limit, Math.floor(canvas.clientWidth * dpr)));
+  const height = Math.max(1, Math.min(limit, Math.floor(canvas.clientHeight * dpr)));
   if (canvas.width !== width || canvas.height !== height) {
     canvas.width = width;
     canvas.height = height;
   }
-  gl.viewport(0, 0, canvas.width, canvas.height);
   return { width: canvas.width, height: canvas.height };
 }
 
-function drawMeshParts(gl, parts, ensureVao) {
-  for (const part of parts) {
-    const vao = ensureVao(part);
-    if (!vao) continue;
-    gl.bindVertexArray(vao);
-    gl.drawArrays(gl.TRIANGLES, 0, part.count);
-  }
-  gl.bindVertexArray(null);
+function drawMeshPart(gpu, kind, part, uniforms, atlas, tint, blend = false) {
+  gpu.draw(kind, [part.positionBuffer, part.colorBuffer, part.uvBuffer], part.count,
+    uniforms, atlas, tint, { blend });
 }
 
-function renderTestChunk({
+async function renderTestChunk({
   blockRegistry,
   textures,
   chunkSize,
@@ -137,24 +132,19 @@ function renderTestChunk({
     return out;
   };
   const canvas = createCanvas();
-  const gl = canvas.getContext("webgl2", {
-    alpha: false,
-    powerPreference: "high-performance",
-  });
-  if (!gl) throw new Error("webgl2 not supported");
-
-  const program = createProgram(gl, "world");
-  const waterProgram = createProgram(gl, "water");
-  const leafProgram = createProgram(gl, "leaf");
-  const outlineProgram = createProgram(gl, "outline");
-  const skyProgram = createProgram(gl, "sky");
-  const outlineCube = createOutlineBuffer(gl);
+  let gpu;
+  try {
+    gpu = await createGpuRenderer(canvas, getShaderSource, ["world", "leaf", "water", "outline", "sky", "gltf"]);
+    await initializeItemIcons();
+  } catch (error) {
+    gpu?.dispose(); canvas.remove(); throw error;
+  }
   const outlineCache = new Map();
   const getOutlineBuffer = (bounds) => {
     const key = `${bounds.min.join(",")}|${bounds.max.join(",")}`;
     const cached = outlineCache.get(key);
     if (cached) return cached;
-    const buffer = createOutlineBuffer(gl, bounds);
+    const buffer = createOutlineBuffer(gpu, bounds);
     outlineCache.set(key, buffer);
     return buffer;
   };
@@ -165,7 +155,7 @@ function renderTestChunk({
   // Hotbar size and index clamping are owned by the MoonBit player runtime.
   const hotbarSlotCount = Number(window.mcHotbarSlotCount ?? 9);
   const clampHotbarIndex = (index) => window.mcClampHotbarIndex(index);
-  const meshStore = createChunkMeshes(gl, textures);
+  const meshStore = createChunkMeshes(gpu, textures);
   const chunkMeshes = meshStore.meshes;
   const rawAirLongId = Number(window.mcAirInternalId ?? 0);
   const airLongId = Number.isFinite(rawAirLongId) ? rawAirLongId : 0;
@@ -173,9 +163,9 @@ function renderTestChunk({
   const meshSectionSize = Number.isFinite(meshSectionRaw)
     ? Math.max(1, Math.floor(meshSectionRaw))
     : DEFAULT_MESH_SECTION_SIZE;
-  const blockAtlas = createBlockAtlasTexture(gl, textures);
+  const blockAtlas = createBlockAtlasTexture(gpu, textures);
   const gltfEntityRenderer = window.mcCreateGltfRenderer(
-    gl,
+    gpu,
     Array.isArray(window.mcGltfEntities) ? window.mcGltfEntities : [],
     window.mcSampleWorldLight,
   );
@@ -208,63 +198,9 @@ function renderTestChunk({
       return window.mcGltfEntityCount(gltfEntityRenderer);
     },
   };
-  const biomeTints = createBiomeTints(gl, textures, size);
-  const { state: biomeTintState, leafTexture: leafTintTexture } = biomeTints;
+  const biomeTints = createBiomeTints(gpu, textures, size);
+  const biomeTintState = biomeTints.state;
 
-  const aPosition = gl.getAttribLocation(program, "aPosition");
-  const aColor = gl.getAttribLocation(program, "aColor");
-  const aUv = gl.getAttribLocation(program, "aUv");
-  const uMvp = gl.getUniformLocation(program, "uMvp");
-  const uCameraPosition = gl.getUniformLocation(program, "uCameraPosition");
-  const uTex = gl.getUniformLocation(program, "uTex");
-  const uDebugSolid = gl.getUniformLocation(program, "uDebugSolid");
-  const uFogColor = gl.getUniformLocation(program, "uFogColor");
-  const uFogNear = gl.getUniformLocation(program, "uFogNear");
-  const uFogFar = gl.getUniformLocation(program, "uFogFar");
-  const waterPosition = gl.getAttribLocation(waterProgram, "aPosition");
-  const waterColor = gl.getAttribLocation(waterProgram, "aColor");
-  const waterUv = gl.getAttribLocation(waterProgram, "aUv");
-  const waterMvp = gl.getUniformLocation(waterProgram, "uMvp");
-  const waterCameraPosition = gl.getUniformLocation(waterProgram, "uCameraPosition");
-  const waterTex = gl.getUniformLocation(waterProgram, "uTex");
-  const waterTintTex = gl.getUniformLocation(waterProgram, "uWaterTintTex");
-  const waterFogColor = gl.getUniformLocation(waterProgram, "uFogColor");
-  const waterFogNear = gl.getUniformLocation(waterProgram, "uFogNear");
-  const waterFogFar = gl.getUniformLocation(waterProgram, "uFogFar");
-  const waterTintOrigin = gl.getUniformLocation(waterProgram, "uWaterTintOrigin");
-  const waterTintInvSize = gl.getUniformLocation(waterProgram, "uWaterTintInvSize");
-  const waterTintStep = gl.getUniformLocation(waterProgram, "uWaterTintStep");
-  const waterUnderwater = gl.getUniformLocation(waterProgram, "uUnderwater");
-  const leafPosition = gl.getAttribLocation(leafProgram, "aPosition");
-  const leafColor = gl.getAttribLocation(leafProgram, "aColor");
-  const leafUv = gl.getAttribLocation(leafProgram, "aUv");
-  const leafMvp = gl.getUniformLocation(leafProgram, "uMvp");
-  const leafCameraPosition = gl.getUniformLocation(leafProgram, "uCameraPosition");
-  const leafTex = gl.getUniformLocation(leafProgram, "uTex");
-  const leafDebugSolid = gl.getUniformLocation(leafProgram, "uDebugSolid");
-  const leafFogColor = gl.getUniformLocation(leafProgram, "uFogColor");
-  const leafFogNear = gl.getUniformLocation(leafProgram, "uFogNear");
-  const leafFogFar = gl.getUniformLocation(leafProgram, "uFogFar");
-  const leafTint = gl.getUniformLocation(leafProgram, "uLeafTint");
-  const leafTintSampler = gl.getUniformLocation(leafProgram, "uLeafTintTex");
-  const leafTintOrigin = gl.getUniformLocation(leafProgram, "uTintOrigin");
-  const leafTintInvSize = gl.getUniformLocation(leafProgram, "uTintInvSize");
-  const leafTintStep = gl.getUniformLocation(leafProgram, "uTintStep");
-
-  const outlinePosition = gl.getAttribLocation(outlineProgram, "aPosition");
-  const outlineMvp = gl.getUniformLocation(outlineProgram, "uMvp");
-  const outlineOffset = gl.getUniformLocation(outlineProgram, "uOffset");
-  const outlineViewOffset = gl.getUniformLocation(outlineProgram, "uViewOffset");
-  const outlineColor = gl.getUniformLocation(outlineProgram, "uColor");
-  const skyPosition = gl.getAttribLocation(skyProgram, "aPosition");
-  const skyCameraRight = gl.getUniformLocation(skyProgram, "uSkyCameraRight");
-  const skyCameraUp = gl.getUniformLocation(skyProgram, "uSkyCameraUp");
-  const skyCameraForward = gl.getUniformLocation(skyProgram, "uSkyCameraForward");
-  const skyTanHalfFov = gl.getUniformLocation(skyProgram, "uSkyTanHalfFov");
-  const skyAspect = gl.getUniformLocation(skyProgram, "uSkyAspect");
-  const skyZenith = gl.getUniformLocation(skyProgram, "uSkyZenith");
-  const skyHorizon = gl.getUniformLocation(skyProgram, "uSkyHorizon");
-  const skyVoid = gl.getUniformLocation(skyProgram, "uSkyVoid");
   // Sky palette. The horizon matches the fog color so distant geometry fades
   // into the sky; below the horizon the gradient darkens into the void.
   const skyZenithColor = [0.30, 0.52, 0.92];
@@ -272,24 +208,6 @@ function renderTestChunk({
   const skyVoidColor = [0.0, 0.0, 0.0];
   const skyUnderwaterZenithColor = [0.02, 0.05, 0.14];
   const skyUnderwaterHorizonColor = [0.10, 0.25, 0.48];
-  const skyVao = gl.createVertexArray();
-  const skyBuffer = gl.createBuffer();
-  if (!skyVao || !skyBuffer) {
-    throw new Error("failed to allocate the sky pass buffers");
-  }
-  gl.bindVertexArray(skyVao);
-  gl.bindBuffer(gl.ARRAY_BUFFER, skyBuffer);
-  gl.bufferData(
-    gl.ARRAY_BUFFER,
-    new Float32Array([-1, -1, 3, -1, -1, 3]),
-    gl.STATIC_DRAW,
-  );
-  gl.enableVertexAttribArray(skyPosition);
-  gl.vertexAttribPointer(skyPosition, 2, gl.FLOAT, false, 0, 0);
-  gl.bindVertexArray(null);
-  gl.bindBuffer(gl.ARRAY_BUFFER, null);
-  // Draw the screen-covering sky triangle before the world. It writes no depth,
-  // so later world geometry overwrites it and gaps keep the gradient/void.
   const drawSky = (camera, fov, aspect, underwater) => {
     const dir = camera.direction;
     let rx = -dir[2];
@@ -307,42 +225,11 @@ function renderTestChunk({
     const uz = rx * dir[1];
     const zenith = underwater ? skyUnderwaterZenithColor : skyZenithColor;
     const horizon = underwater ? skyUnderwaterHorizonColor : skyHorizonColor;
-    gl.disable(gl.CULL_FACE);
-    gl.disable(gl.DEPTH_TEST);
-    gl.depthMask(false);
-    gl.useProgram(skyProgram);
-    gl.uniform3f(skyCameraRight, rx, 0, rz);
-    gl.uniform3f(skyCameraUp, ux, uy, uz);
-    gl.uniform3f(skyCameraForward, dir[0], dir[1], dir[2]);
-    gl.uniform1f(skyTanHalfFov, Math.tan(fov * 0.5));
-    gl.uniform1f(skyAspect, aspect);
-    gl.uniform3f(skyZenith, zenith[0], zenith[1], zenith[2]);
-    gl.uniform3f(skyHorizon, horizon[0], horizon[1], horizon[2]);
-    gl.uniform3f(skyVoid, skyVoidColor[0], skyVoidColor[1], skyVoidColor[2]);
-    gl.bindVertexArray(skyVao);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    gl.bindVertexArray(null);
-    gl.depthMask(true);
-    gl.enable(gl.DEPTH_TEST);
-    gl.enable(gl.CULL_FACE);
+    gpu.draw("sky", [], 3, {
+      right: [rx, 0, rz, Math.tan(fov * 0.5)], up: [ux, uy, uz, aspect],
+      forward: dir, zenith, horizon, voidColor: skyVoidColor,
+    });
   };
-  const ensureWorldVao = createMeshVaoCache(gl, "vaoWorld", aPosition, aColor, aUv);
-  const ensureWaterVao = createMeshVaoCache(gl, "vaoWater", waterPosition, waterColor, waterUv);
-  const ensureLeafVao = createMeshVaoCache(gl, "vaoLeaf", leafPosition, leafColor, leafUv);
-
-  gl.useProgram(program);
-  gl.uniform1i(uTex, 0);
-  gl.uniform1f(uDebugSolid, window.mcDebugSolid ? 1.0 : 0.0);
-  gl.useProgram(waterProgram);
-  gl.uniform1i(waterTex, 0);
-  gl.uniform1i(waterTintTex, 1);
-  gl.uniform2f(waterTintOrigin, 0, 0);
-  gl.uniform2f(waterTintInvSize, 1, 1);
-  gl.uniform1f(waterTintStep, 0);
-  gl.uniform1f(waterUnderwater, 0);
-  gl.useProgram(leafProgram);
-  gl.uniform1i(leafTex, 0);
-  gl.uniform1f(leafDebugSolid, window.mcDebugSolid ? 1.0 : 0.0);
 
   const getBlockId = (wx, wy, wz) =>
     getBlockIdAtOrDefault(wx, wy, wz, airLongId);
@@ -759,7 +646,6 @@ function renderTestChunk({
   const projMatrix = new Float32Array(16);
   const viewMatrix = new Float32Array(16);
   const mvpMatrix = new Float32Array(16);
-  const enableProgramAssert = window.mcDebugProgramAssert === true;
   let biomeHudFrame = 0;
   let biomeHudCached = "Unknown";
 
@@ -890,84 +776,30 @@ function renderTestChunk({
     hotbar.host.addEventListener("hotbarselect", onHotbarSelect);
   }
 
-  const assertCurrentProgram = (label, expected) => {
-    if (!enableProgramAssert) return;
-    const current = gl.getParameter(gl.CURRENT_PROGRAM);
-    if (current !== expected) {
-      const name = current === program
-        ? "world"
-        : current === waterProgram
-          ? "water"
-          : current === leafProgram
-            ? "leaf"
-            : current === outlineProgram
-              ? "outline"
-              : "unknown";
-      throw new Error(`[gl] ${label}: current program mismatch (${name})`);
-    }
-  };
-
   const visibility = createVisibleMeshes();
   const { visibleMeshes, normalMeshes, leafMeshes, transparentDraws } = visibility;
   let animationFrame = null;
   let disposed = false;
 
+  let worldUniforms, leafUniforms, waterUniforms;
   function drawTransparentMeshes() {
-    // All opaque geometry has populated depth before any alpha blending.
     transparentDraws.sort((a, b) => b.distanceSquared - a.distanceSquared);
     for (const entry of transparentDraws) {
-      if (entry.draw) {
-        entry.draw();
-        continue;
-      }
+      if (entry.draw) { entry.draw(); continue; }
       const isWater = entry.kind === "water";
-      const vao = isWater ? ensureWaterVao(entry.mesh) : ensureWorldVao(entry.mesh);
-      if (!vao) continue;
-      gl.useProgram(isWater ? waterProgram : program);
-      gl.frontFace(gl.CW);
-      gl.enable(gl.CULL_FACE);
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-      gl.depthMask(false);
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, blockAtlas);
-      gl.bindVertexArray(vao);
-      gl.drawArrays(gl.TRIANGLES, 0, entry.mesh.count);
+      drawMeshPart(gpu, isWater ? "water" : "world", entry.mesh,
+        isWater ? waterUniforms : worldUniforms, blockAtlas, biomeTints.waterTexture, true);
     }
-    gl.bindVertexArray(null);
-    gl.depthMask(true);
-    gl.disable(gl.BLEND);
   }
 
   function drawOutline(outlineBlock, camera) {
     if (!outlineBlock) return;
-    gl.useProgram(outlineProgram);
-    assertCurrentProgram("outline mvp", outlineProgram);
-    gl.uniformMatrix4fv(outlineMvp, false, mvpMatrix);
     const boxes = getBlockOutlineDesc(outlineBlock.internalId)?.boxes;
-    const outlineBias = 0.006;
-    gl.uniform3f(
-      outlineViewOffset,
-      -camera.direction[0] * outlineBias,
-      -camera.direction[1] * outlineBias,
-      -camera.direction[2] * outlineBias,
-    );
-    gl.uniform4f(outlineColor, 0.0, 0.0, 0.0, 1.0);
-    gl.depthFunc(gl.LEQUAL);
-    gl.depthMask(false);
-    gl.lineWidth(4);
+    const offset = outlineBlock.pos.map((value, index) => value - camera.direction[index] * 0.006);
     for (const box of Array.isArray(boxes) ? boxes : []) {
       const outline = getOutlineBuffer(box);
-      gl.uniform3f(outlineOffset, outlineBlock.pos[0], outlineBlock.pos[1], outlineBlock.pos[2]);
-      gl.bindBuffer(gl.ARRAY_BUFFER, outline.buffer);
-      gl.enableVertexAttribArray(outlinePosition);
-      gl.vertexAttribPointer(outlinePosition, 3, gl.FLOAT, false, 0, 0);
-      gl.drawArrays(gl.LINES, 0, outline.count);
+      gpu.draw("outline", [outline.buffer], outline.count, { mvp: mvpMatrix, offset, color: [0, 0, 0, 1] });
     }
-    gl.lineWidth(1);
-    gl.depthMask(true);
-    gl.depthFunc(gl.LESS);
-    gl.useProgram(program);
   }
 
   function updateDebugHud(renderDistance) {
@@ -995,15 +827,7 @@ function renderTestChunk({
 
   function draw() {
     if (disposed) return;
-    const canvasSize = resizeCanvas(gl, canvas);
-    gl.enable(gl.DEPTH_TEST);
-    gl.enable(gl.CULL_FACE);
-    gl.cullFace(gl.BACK);
-    gl.frontFace(gl.CW);
-
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, blockAtlas);
-    biomeTints.bind();
+    const canvasSize = resizeCanvas(gpu, canvas);
 
     const now = performance.now();
     const delta = Math.min(0.05, (now - lastFrameTime) / 1000);
@@ -1039,8 +863,7 @@ function renderTestChunk({
     const activeFogColor = cameraUnderwater
       ? skyUnderwaterHorizonColor
       : skyHorizonColor;
-    gl.clearColor(skyVoidColor[0], skyVoidColor[1], skyVoidColor[2], 1.0);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gpu.begin([...skyVoidColor, 1]);
     drawSky(camera, fov, aspect, cameraUnderwater);
     const fogFar = cameraUnderwater
       ? Math.max(8, size * 1.65)
@@ -1051,72 +874,17 @@ function renderTestChunk({
     mat4Perspective(projMatrix, fov, aspect, 0.1, farClip);
     mat4LookAt(viewMatrix, camera.position, camera.center, UP_VECTOR);
     mat4Mul(mvpMatrix, projMatrix, viewMatrix);
-    gl.useProgram(program);
-    assertCurrentProgram("world mvp", program);
-    gl.uniformMatrix4fv(uMvp, false, mvpMatrix);
-    gl.uniform3f(
-      uCameraPosition,
-      camera.position[0],
-      camera.position[1],
-      camera.position[2],
-    );
-    gl.uniform3f(uFogColor, activeFogColor[0], activeFogColor[1], activeFogColor[2]);
-    gl.uniform1f(uFogNear, fogNear);
-    gl.uniform1f(uFogFar, fogFar);
+    const leafTint = window.mcOakLeavesDefaultTint;
+    worldUniforms = {
+      mvp: mvpMatrix, camera: camera.position, fog: activeFogColor,
+      params: [fogNear, fogFar, window.mcDebugSolid ? 1 : 0, cameraUnderwater ? 1 : 0],
+      grid: [biomeTintState.originX, biomeTintState.originZ, 1 / biomeTintState.width, 1 / biomeTintState.height],
+    };
+    leafUniforms = { ...worldUniforms, tint: [...leafTint.slice(0, 3), biomeTints.leafTexture && biomeTintState.valid ? biomeTintState.step : 0] };
+    waterUniforms = { ...worldUniforms, tint: [0, 0, 0, biomeTints.waterTexture && biomeTintState.valid ? biomeTintState.step : 0] };
     visibility.collect(chunkMeshes, camera, fov, renderDistance, size, meshSectionSize);
-
-    drawMeshParts(gl, normalMeshes, ensureWorldVao);
-
-    const leafTintValue = window.mcOakLeavesDefaultTint;
-    if (!Array.isArray(leafTintValue) || leafTintValue.length < 3) {
-      throw new Error("mcOakLeavesDefaultTint returned invalid value");
-    }
-    gl.useProgram(leafProgram);
-    assertCurrentProgram("leaf mvp", leafProgram);
-    gl.uniformMatrix4fv(leafMvp, false, mvpMatrix);
-    gl.uniform3f(
-      leafCameraPosition,
-      camera.position[0],
-      camera.position[1],
-      camera.position[2],
-    );
-    gl.uniform3f(leafFogColor, activeFogColor[0], activeFogColor[1], activeFogColor[2]);
-    gl.uniform1f(leafFogNear, fogNear);
-    gl.uniform1f(leafFogFar, fogFar);
-    gl.uniform3f(leafTint, leafTintValue[0], leafTintValue[1], leafTintValue[2]);
-    gl.uniform1i(leafTintSampler, 2);
-    gl.uniform2f(leafTintOrigin, biomeTintState.originX, biomeTintState.originZ);
-    gl.uniform2f(leafTintInvSize, 1 / biomeTintState.width, 1 / biomeTintState.height);
-    gl.uniform1f(leafTintStep, leafTintTexture && biomeTintState.valid ? biomeTintState.step : 0);
-
-    drawMeshParts(gl, leafMeshes, ensureLeafVao);
-
-    gl.useProgram(waterProgram);
-    assertCurrentProgram("water mvp", waterProgram);
-    gl.uniformMatrix4fv(waterMvp, false, mvpMatrix);
-    gl.uniform3f(
-      waterCameraPosition,
-      camera.position[0],
-      camera.position[1],
-      camera.position[2],
-    );
-    gl.uniform3f(waterFogColor, activeFogColor[0], activeFogColor[1], activeFogColor[2]);
-    gl.uniform1f(waterFogNear, fogNear);
-    gl.uniform1f(waterFogFar, fogFar);
-    gl.uniform1f(waterUnderwater, cameraUnderwater ? 1.0 : 0.0);
-    if (biomeTintState.valid && biomeTintState.width > 0 && biomeTintState.height > 0) {
-      gl.uniform2f(waterTintOrigin, biomeTintState.originX, biomeTintState.originZ);
-      gl.uniform2f(
-        waterTintInvSize,
-        1 / biomeTintState.width,
-        1 / biomeTintState.height,
-      );
-      gl.uniform1f(waterTintStep, biomeTintState.step);
-    } else {
-      gl.uniform2f(waterTintOrigin, 0, 0);
-      gl.uniform2f(waterTintInvSize, 1, 1);
-      gl.uniform1f(waterTintStep, 0);
-    }
+    for (const part of normalMeshes) drawMeshPart(gpu, "world", part, worldUniforms, blockAtlas);
+    for (const part of leafMeshes) drawMeshPart(gpu, "leaf", part, leafUniforms, blockAtlas, biomeTints.leafTexture);
     window.mcRenderGltfRenderer(
       gltfEntityRenderer,
       viewMatrix,
@@ -1132,11 +900,18 @@ function renderTestChunk({
 
     drawOutline(outlineBlock, camera);
 
+    gpu.end();
     updateDebugHud(renderDistance);
-    animationFrame = requestAnimationFrame(draw);
+    animationFrame = requestAnimationFrame(drawSafely);
   }
 
-  draw();
+  function drawSafely() {
+    try { draw(); } catch (error) {
+      debugHud.textContent = error.message;
+      console.error(error);
+    }
+  }
+  drawSafely();
   return {
     dispose: () => {
       if (disposed) return;
@@ -1153,16 +928,12 @@ function renderTestChunk({
       pauseMenu.dispose();
       meshStore.dispose();
       for (const outline of outlineCache.values()) {
-        gl.deleteBuffer(outline.buffer);
+        gpu.release(outline.buffer);
       }
       outlineCache.clear();
-      gl.deleteBuffer(outlineCube.buffer);
-      gl.deleteTexture(blockAtlas);
+      gpu.release(blockAtlas);
       biomeTints.dispose();
-      gl.deleteProgram(program);
-      gl.deleteProgram(waterProgram);
-      gl.deleteProgram(leafProgram);
-      gl.deleteProgram(outlineProgram);
+      gpu.dispose();
       delete window.mcGltfEntityApi;
       window.mcInventoryOpen = false;
       debugHud.remove();

@@ -92,7 +92,7 @@ fn parse_roots(root : Json) -> Array[Int] {
 ///|
 fn GltfMaterialMeta::instantiate(
   self : GltfMaterialMeta,
-  texture : @webgl.WebGLTexture,
+  texture : @webgpu.Texture,
 ) -> GltfMaterial {
   {
     name: self.name,

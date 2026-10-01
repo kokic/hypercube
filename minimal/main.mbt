@@ -12,13 +12,9 @@ pub fn take_mesh_updates(world : @voxel.World) -> Array[@voxel.ChunkMesh] {
 }
 
 ///|
-#export_name("createSolidProgram")
-pub fn create_solid_program(
-  gl : @webgl.WebGLRenderingContext,
-) -> @webgl.WebGLProgram {
-  try! @shader.link_program(
-    gl, @shader.solid_vertex_shader, @shader.solid_fragment_shader,
-  )
+#export_name("getShaderSource")
+pub fn shader_source(name : String) -> String {
+  @shader.shader_source(name)
 }
 
 ///|

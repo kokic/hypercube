@@ -1,5 +1,5 @@
 ///|
-/// One world-runtime tick's complete output. The browser turns this into WebGL
+/// One world-runtime tick's complete output. The browser turns this into WebGPU
 /// resource mutations and DOM/HUD updates. It never derives world state on
 /// its own.
 pub struct GameFrame {

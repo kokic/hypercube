@@ -1,44 +1,26 @@
 ///|
-/// Leaves and world geometry share the same vertex attributes and transforms.
-pub let leaf_vertex_shader : String = world_vertex_shader
-
-///|
-/// Fragment shader for leaf tinting.
-/// If biome tint is unavailable, use uLeafTint as a fallback.
-pub let leaf_fragment_shader : String =
-  #| #version 300 es
-  #| precision highp float;
-  #| in vec2 vUv;
-  #| in vec2 vWorldXZ;
-  #| in float vFogDistance;
-  #| in vec4 vColor;
-  #| uniform sampler2D uTex;
-  #| uniform vec3 uLeafTint;
-  #| uniform sampler2D uLeafTintTex;
-  #| uniform vec2 uTintOrigin;
-  #| uniform vec2 uTintInvSize;
-  #| uniform float uTintStep;
-  #| uniform float uDebugSolid;
-  #| uniform vec3 uFogColor;
-  #| uniform float uFogNear;
-  #| uniform float uFogFar;
-  #| out vec4 outColor;
-  #| void main() {
-  #|   if (uDebugSolid > 0.5) {
-  #|     outColor = vec4(1.0, 0.2, 0.2, 1.0);
-  #|     return;
-  #|   }
-  #|   vec4 color = texture(uTex, vUv);
-  #|   if (color.a * vColor.a <= 0.3) {
-  #|     discard;
-  #|   }
-  #|   float fogAmount = smoothstep(uFogNear, uFogFar, vFogDistance);
-  #|   vec3 leafTint = uLeafTint;
-  #|   if (uTintStep > 0.0) {
-  #|     vec2 uv = ((vWorldXZ - uTintOrigin) / uTintStep + 0.5) * uTintInvSize;
-  #|     leafTint = texture(uLeafTintTex, clamp(uv, vec2(0.0), vec2(1.0))).rgb;
-  #|   }
-  #|   vec3 tinted = vColor.rgb * color.rgb * leafTint;
-  #|   vec3 mixed = mix(tinted, uFogColor, fogAmount);
-  #|   outColor = vec4(mixed, color.a * vColor.a);
+let leaf_source : String =
+  #| struct VertexOut {
+  #|   @builtin(position) position: vec4f,
+  #|   @location(0) color: vec4f, @location(1) uv: vec2f,
+  #|   @location(2) worldXZ: vec2f, @location(3) fogDistance: f32,
+  #| };
+  #| @vertex fn vs(@location(0) position: vec3f, @location(1) color: vec4f, @location(2) uv: vec2f) -> VertexOut {
+  #|   var out: VertexOut;
+  #|   out.position = clipPosition(u.mvp * vec4f(position, 1));
+  #|   out.color = color; out.uv = uv; out.worldXZ = position.xz;
+  #|   out.fogDistance = distance(position, u.camera.xyz);
+  #|   return out;
+  #| }
+  #| @fragment fn fs(v: VertexOut) -> @location(0) vec4f {
+  #|   let color = textureSample(tex, texSampler, v.uv);
+  #|   let uv = ((v.worldXZ - u.grid.xy) / max(u.tint.w, 1.0) + 0.5) * u.grid.zw;
+  #|   let biomeTint = textureSample(tintTex, tintSampler, clamp(uv, vec2f(0), vec2f(1))).rgb;
+  #|   if (u.params.z > 0.5) { return vec4f(1, 0.2, 0.2, 1); }
+  #|   if (color.a * v.color.a <= 0.3) { discard; }
+  #|   let tint = select(u.tint.rgb, biomeTint, u.tint.w > 0);
+  #|   let fog = smoothstep(u.params.x, u.params.y, v.fogDistance);
+  #|   let alpha = color.a * v.color.a;
+  #|   let rgb = mix(v.color.rgb * color.rgb * tint, u.fog.rgb, fog);
+  #|   return vec4f(rgb * select(1.0, alpha, u.material.w > 0), alpha);
   #| }

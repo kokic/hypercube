@@ -3,7 +3,6 @@ import {
   "kokic/cubical/shader",
   "kokic/cubical/camera",
   "kokic/cubical/ffi",
-  "kokic/cubical/ffi/webgl",
 }
 
 pkgtype(kind: "foreign_library")

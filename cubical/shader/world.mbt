@@ -1,49 +1,21 @@
 ///|
-pub let world_vertex_shader : String =
-  #| #version 300 es
-  #| precision highp float;
-  #| precision highp int;
-  #| in vec3 aPosition;
-  #| in vec4 aColor;
-  #| in vec2 aUv;
-  #| uniform mat4 uMvp;
-  #| uniform vec3 uCameraPosition;
-  #| out vec4 vColor;
-  #| out float vFogDistance;
-  #| out vec2 vUv;
-  #| out vec2 vWorldXZ;
-  #| void main() {
-  #|   vUv = aUv;
-  #|   vColor = aColor;
-  #|   vWorldXZ = aPosition.xz;
-  #|   vec4 pos = vec4(aPosition, 1.0);
-  #|   vFogDistance = distance(aPosition, uCameraPosition);
-  #|   gl_Position = uMvp * pos;
+let world_source : String =
+  #| struct VertexOut {
+  #|   @builtin(position) position: vec4f,
+  #|   @location(0) color: vec4f, @location(1) uv: vec2f,
+  #|   @location(2) worldXZ: vec2f, @location(3) fogDistance: f32,
+  #| };
+  #| @vertex fn vs(@location(0) position: vec3f, @location(1) color: vec4f, @location(2) uv: vec2f) -> VertexOut {
+  #|   var out: VertexOut;
+  #|   out.position = clipPosition(u.mvp * vec4f(position, 1));
+  #|   out.color = color; out.uv = uv; out.worldXZ = position.xz;
+  #|   out.fogDistance = distance(position, u.camera.xyz);
+  #|   return out;
   #| }
-
-///|
-pub let world_fragment_shader : String =
-  #| #version 300 es
-  #| precision highp float;
-  #| in vec2 vUv;
-  #| in float vFogDistance;
-  #| in vec4 vColor;
-  #| uniform sampler2D uTex;
-  #| uniform float uDebugSolid;
-  #| uniform vec3 uFogColor;
-  #| uniform float uFogNear;
-  #| uniform float uFogFar;
-  #| out vec4 outColor;
-  #| void main() {
-  #|   if (uDebugSolid > 0.5) {
-  #|     outColor = vec4(1.0, 0.2, 0.2, 1.0);
-  #|     return;
-  #|   }
-  #|   vec4 color = texture(uTex, vUv);
-  #|   if (color.a * vColor.a <= 0.3) {
-  #|     discard;
-  #|   }
-  #|   float fogAmount = smoothstep(uFogNear, uFogFar, vFogDistance);
-  #|   vec3 mixed = mix(vColor.rgb * color.rgb, uFogColor, fogAmount);
-  #|   outColor = vec4(mixed, color.a * vColor.a);
+  #| @fragment fn fs(v: VertexOut) -> @location(0) vec4f {
+  #|   let color = textureSample(tex, texSampler, v.uv);
+  #|   if (u.params.z > 0.5) { return vec4f(1, 0.2, 0.2, 1); }
+  #|   if (color.a * v.color.a <= 0.3) { discard; }
+  #|   let fog = smoothstep(u.params.x, u.params.y, v.fogDistance);
+  #|   return vec4f(mix(v.color.rgb * color.rgb, u.fog.rgb, fog), color.a * v.color.a);
   #| }

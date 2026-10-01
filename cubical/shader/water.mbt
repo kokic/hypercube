@@ -1,36 +1,25 @@
 ///|
-pub let water_fragment_shader : String =
-  #| #version 300 es
-  #| precision highp float;
-  #| in vec2 vUv;
-  #| in float vFogDistance;
-  #| in vec4 vColor;
-  #| in vec2 vWorldXZ;
-  #| uniform sampler2D uTex;
-  #| uniform sampler2D uWaterTintTex;
-  #| uniform vec3 uFogColor;
-  #| uniform float uFogNear;
-  #| uniform float uFogFar;
-  #| uniform vec2 uWaterTintOrigin;
-  #| uniform vec2 uWaterTintInvSize;
-  #| uniform float uWaterTintStep;
-  #| uniform float uUnderwater;
-  #| out vec4 outColor;
-  #| void main() {
-  #|   vec4 color = texture(uTex, vUv);
-  #|   if (color.a <= 0.01) {
-  #|     discard;
-  #|   }
-  #|   vec3 waterTint = vec3(0.25, 0.46, 0.90);
-  #|   if (uWaterTintStep > 0.0) {
-  #|     vec2 cell = floor((vWorldXZ - uWaterTintOrigin) / uWaterTintStep + 0.5);
-  #|     vec2 uv = (cell + 0.5) * uWaterTintInvSize;
-  #|     uv = clamp(uv, vec2(0.0), vec2(1.0));
-  #|     waterTint = texture(uWaterTintTex, uv).rgb;
-  #|   }
-  #|   float fogAmount = smoothstep(uFogNear, uFogFar, vFogDistance);
-  #|   vec3 lit = vColor.rgb * color.rgb * waterTint;
-  #|   vec3 mixed = mix(lit, uFogColor, fogAmount);
-  #|   float alpha = clamp(color.a * vColor.a * mix(1.0, 1.35, uUnderwater), 0.0, 0.82);
-  #|   outColor = vec4(mixed, alpha);
+let water_source : String =
+  #| struct VertexOut {
+  #|   @builtin(position) position: vec4f,
+  #|   @location(0) color: vec4f, @location(1) uv: vec2f,
+  #|   @location(2) worldXZ: vec2f, @location(3) fogDistance: f32,
+  #| };
+  #| @vertex fn vs(@location(0) position: vec3f, @location(1) color: vec4f, @location(2) uv: vec2f) -> VertexOut {
+  #|   var out: VertexOut;
+  #|   out.position = clipPosition(u.mvp * vec4f(position, 1));
+  #|   out.color = color; out.uv = uv; out.worldXZ = position.xz;
+  #|   out.fogDistance = distance(position, u.camera.xyz);
+  #|   return out;
+  #| }
+  #| @fragment fn fs(v: VertexOut) -> @location(0) vec4f {
+  #|   let color = textureSample(tex, texSampler, v.uv);
+  #|   let cell = floor((v.worldXZ - u.grid.xy) / max(u.tint.w, 1.0) + 0.5);
+  #|   let uv = clamp((cell + 0.5) * u.grid.zw, vec2f(0), vec2f(1));
+  #|   let biomeTint = textureSample(tintTex, tintSampler, uv).rgb;
+  #|   if (color.a <= 0.01) { discard; }
+  #|   let tint = select(vec3f(0.25, 0.46, 0.90), biomeTint, u.tint.w > 0);
+  #|   let fog = smoothstep(u.params.x, u.params.y, v.fogDistance);
+  #|   let alpha = clamp(color.a * v.color.a * mix(1.0, 1.35, u.params.w), 0.0, 0.82);
+  #|   return vec4f(mix(v.color.rgb * color.rgb * tint, u.fog.rgb, fog), alpha);
   #| }

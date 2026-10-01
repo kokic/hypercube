@@ -10,7 +10,7 @@ npm run build
 npm run serve
 ```
 
-Open http://127.0.0.1:8090. Requires MoonBit, Node.js and WebGL 2; no npm install
+Open http://127.0.0.1:8090. Requires MoonBit, Node.js and WebGPU; no npm install
 is needed. Drag to orbit and scroll to zoom. Rebuild and refresh after edits.
 
 ## Authoring

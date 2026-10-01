@@ -76,7 +76,7 @@ async function bootstrap(slot) {
   const chunkSize = window.mcChunkSize;
   const saveWriter = isDesigner ? null : createSaveWriter(slot.id);
   let session = null;
-  session = renderTestChunk({
+  session = await renderTestChunk({
     blockRegistry: window.mcBlocks,
     textures,
     chunkSize,
@@ -95,7 +95,14 @@ async function createSaveMenuNode() {
   menu = await createSaveMenu({
     onOpen: (slot) => {
       menu.remove();
-      bootstrap(slot).catch((err) => { console.error(err); });
+      bootstrap(slot).catch((err) => {
+        console.error(err);
+        document.body.appendChild(menu);
+        const message = document.createElement("p");
+        message.setAttribute("role", "alert");
+        message.textContent = err.message;
+        menu.appendChild(message);
+      });
     },
   });
   return menu;

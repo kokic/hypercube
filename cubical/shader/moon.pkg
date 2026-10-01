@@ -1,5 +1,1 @@
-import {
-  "kokic/cubical/ffi/webgl",
-}
-
 pkgtype(kind: "foreign_library")

@@ -9,7 +9,7 @@ function toColorByte(value) {
   return scaled & 0xff;
 }
 
-export function createBiomeTints(gl, textures, size) {
+export function createBiomeTints(gpu, textures, size) {
   const rawWaterLayer = textures?.textureIndex?.get("water_still");
   const waterLayer = Number.isFinite(Number(rawWaterLayer))
     ? Number(rawWaterLayer)
@@ -22,13 +22,11 @@ export function createBiomeTints(gl, textures, size) {
     ? Math.max(1, Math.floor(rawWaterTintStep))
     : 4;
   const hasWaterTintLookup = !!getWaterTintAt && waterLayer >= 0;
-  const waterTintTexture = hasWaterTintLookup ? gl.createTexture() : null;
   const getLeafTintAt = window.mcGetLeafTint;
-  const leafTintTexture = typeof getLeafTintAt === "function" ? gl.createTexture() : null;
   const biomeTintLayers = [
-    { texture: waterTintTexture, unit: gl.TEXTURE1, sample: getWaterTintAt, filter: gl.NEAREST },
-    { texture: leafTintTexture, unit: gl.TEXTURE2, sample: getLeafTintAt, filter: gl.LINEAR },
-  ].filter((layer) => layer.texture);
+    { kind: "water", sample: hasWaterTintLookup ? getWaterTintAt : null, filter: "nearest", texture: null },
+    { kind: "leaf", sample: getLeafTintAt, filter: "linear", texture: null },
+  ].filter((layer) => typeof layer.sample === "function");
   const biomeTintState = {
     centerCx: Number.NaN,
     centerCz: Number.NaN,
@@ -68,20 +66,8 @@ export function createBiomeTints(gl, textures, size) {
           ptr += 4;
         }
       }
-      gl.activeTexture(layer.unit);
-      gl.bindTexture(gl.TEXTURE_2D, layer.texture);
-      gl.texImage2D(
-        gl.TEXTURE_2D,
-        0,
-        gl.RGBA,
-        width,
-        height,
-        0,
-        gl.RGBA,
-        gl.UNSIGNED_BYTE,
-        pixels,
-      );
-      gl.activeTexture(gl.TEXTURE0);
+      gpu.release(layer.texture);
+      layer.texture = gpu.texturePixels(pixels, width, height, layer.filter);
     }
     biomeTintState.centerCx = centerCx;
     biomeTintState.centerCz = centerCz;
@@ -93,30 +79,11 @@ export function createBiomeTints(gl, textures, size) {
     biomeTintState.step = waterTintGridStep;
     biomeTintState.valid = true;
   };
-  for (const layer of biomeTintLayers) {
-    gl.activeTexture(layer.unit);
-    gl.bindTexture(gl.TEXTURE_2D, layer.texture);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, layer.filter);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, layer.filter);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texImage2D(
-      gl.TEXTURE_2D,
-      0,
-      gl.RGBA,
-      1,
-      1,
-      0,
-      gl.RGBA,
-      gl.UNSIGNED_BYTE,
-      new Uint8Array([255, 255, 255, 255]),
-    );
-    gl.activeTexture(gl.TEXTURE0);
-  }
 
   return {
     state: biomeTintState,
-    leafTexture: leafTintTexture,
+    get leafTexture() { return biomeTintLayers.find(layer => layer.kind === "leaf")?.texture; },
+    get waterTexture() { return biomeTintLayers.find(layer => layer.kind === "water")?.texture; },
     update(cx, cz, renderDistance) {
       if (biomeTintLayers.length > 0 &&
         (biomeTintState.centerCx !== cx || biomeTintState.centerCz !== cz ||
@@ -124,15 +91,8 @@ export function createBiomeTints(gl, textures, size) {
         rebuildBiomeTintTextures(cx, cz, renderDistance);
       }
     },
-    bind() {
-      for (const layer of biomeTintLayers) {
-        gl.activeTexture(layer.unit);
-        gl.bindTexture(gl.TEXTURE_2D, layer.texture);
-      }
-      gl.activeTexture(gl.TEXTURE0);
-    },
     dispose() {
-      for (const layer of biomeTintLayers) gl.deleteTexture(layer.texture);
+      for (const layer of biomeTintLayers) gpu.release(layer.texture);
     },
   };
 }

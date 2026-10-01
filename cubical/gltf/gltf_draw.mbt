@@ -3,7 +3,7 @@ priv struct GltfDrawEntry {
   primitive : GltfPrimitiveInstance
   model : @ffi.Float32Array
   mirrored : Bool
-  texture : @webgl.WebGLTexture
+  texture : @webgpu.Texture
   has_texture : Bool
   factor_r : Float
   factor_g : Float
@@ -20,21 +20,22 @@ priv struct GltfDrawEntry {
 fn GltfInstance::material_for(
   self : GltfInstance,
   primitive : GltfPrimitiveInstance,
-) -> (GltfMaterial, @webgl.WebGLTexture, Bool) {
+) -> (GltfMaterial, @webgpu.Texture, Bool) {
   let material = self.asset.materials
     .get(primitive.material_index)
     .unwrap_or(self.asset.materials[0])
-  let selected_texture = if self.texture_by_index.get(primitive.material_index) is Some(texture) {
+  let selected_texture = if self.texture_by_index.get(primitive.material_index)
+    is Some(texture) {
     Some(texture)
-  } else if material.name is Some(name) && self.texture_by_name.get(name) is Some(texture) {
+  } else if material.name is Some(name) &&
+    self.texture_by_name.get(name) is Some(texture) {
     Some(texture)
   } else {
     self.default_texture
   }
-  selected_texture.map_or(
-    (material, material.texture, material.has_texture),
-    texture => (material, texture, true),
-  )
+  selected_texture.map_or((material, material.texture, material.has_texture), texture => {
+    (material, texture, true)
+  })
 }
 
 ///|
@@ -116,62 +117,6 @@ fn GltfRenderer::collect_draw_entries(
 }
 
 ///|
-fn draw_gltf_entries(
-  gl : @webgl.WebGLRenderingContext,
-  program : GltfProgramInfo,
-  entries : Array[GltfDrawEntry],
-  blend : Bool,
-) -> Unit {
-  if blend {
-    gl.enable(@webgl.GL_BLEND)
-    gl.blend_func(@webgl.GL_SRC_ALPHA, @webgl.GL_ONE_MINUS_SRC_ALPHA)
-    gl.depth_mask(false)
-  } else {
-    gl.disable(@webgl.GL_BLEND)
-    gl.depth_mask(true)
-  }
-  gl.uniform_1i(program.u_alpha_blend, if blend { 1 } else { 0 })
-  for entry in entries {
-    gl.front_face(if entry.mirrored { @webgl.GL_CW } else { @webgl.GL_CCW })
-    gl.uniform_matrix4fv(program.u_model, false, entry.model)
-    gl.uniform_1f(program.u_light_scale, entry.light_scale)
-    gl.uniform_1i(program.u_has_texture, if entry.has_texture { 1 } else { 0 })
-    gl.uniform_4f(
-      program.u_color,
-      entry.factor_r,
-      entry.factor_g,
-      entry.factor_b,
-      entry.factor_a,
-    )
-    gl.uniform_1i(program.u_alpha_mask, if entry.alpha_mask { 1 } else { 0 })
-    gl.uniform_1f(program.u_alpha_cutoff, entry.alpha_cutoff)
-    if entry.double_sided {
-      gl.disable(@webgl.GL_CULL_FACE)
-    } else {
-      gl.enable(@webgl.GL_CULL_FACE)
-    }
-    gl.active_texture(33984)
-    gl.bind_texture_2d(entry.texture)
-    gl.bind_vertex_array(entry.primitive.vao)
-    if entry.primitive.index_buf is Some(_) {
-      gl.draw_elements(
-          @webgl.GL_TRIANGLES,
-          entry.primitive.count,
-          entry.primitive.index_type,
-          0,
-        )
-    } else {
-      gl.draw_arrays(@webgl.GL_TRIANGLES, 0, entry.primitive.count)
-    }
-  }
-  gl.unbind_vertex_array()
-  if blend {
-    gl.depth_mask(true)
-    gl.disable(@webgl.GL_BLEND)
-  }
-}
-
-///|
 fn GltfRenderer::draw_entries(
   self : GltfRenderer,
   entries : Array[GltfDrawEntry],
@@ -182,24 +127,47 @@ fn GltfRenderer::draw_entries(
   fog_near : Double,
   fog_far : Double,
 ) -> Unit {
-  guard entries.length() > 0 else { () }
-  let gl = self.gl
-  let program = self.program
-  gl.use_program(program.program)
-  gl.uniform_matrix4fv(program.u_view, false, view)
-  gl.uniform_matrix4fv(program.u_view_proj, false, view_projection)
-  gl.uniform_3f(
-    program.u_fog_color,
-    Float::from_double(fog_color[0]),
-    Float::from_double(fog_color[1]),
-    Float::from_double(fog_color[2]),
-  )
-  gl.uniform_1f(program.u_fog_near, Float::from_double(fog_near))
-  gl.uniform_1f(program.u_fog_far, Float::from_double(fog_far))
-  gl.uniform_1i(program.u_tex, 0)
-  gl.front_face(@webgl.GL_CCW)
-  draw_gltf_entries(gl, program, entries, blend)
-  gl.unbind_texture_2d()
-  gl.front_face(@webgl.GL_CW)
-  gl.enable(@webgl.GL_CULL_FACE)
+  for entry in entries {
+    draw_gpu_primitive(
+      self.gpu,
+      entry.primitive.mesh,
+      entry.model,
+      view,
+      view_projection,
+      [fog_color[0], fog_color[1], fog_color[2]],
+      fog_near,
+      fog_far,
+      entry.texture,
+      entry.has_texture,
+      [entry.factor_r, entry.factor_g, entry.factor_b, entry.factor_a],
+      entry.alpha_mask,
+      entry.alpha_cutoff,
+      entry.light_scale,
+      blend,
+      entry.mirrored,
+      entry.double_sided,
+    )
+  }
 }
+
+///|
+extern "js" fn draw_gpu_primitive(
+  gpu : @webgpu.RenderContext,
+  mesh : @webgpu.Mesh,
+  model : @ffi.Float32Array,
+  view : @ffi.Float32Array,
+  mvp : @ffi.Float32Array,
+  fog : FixedArray[Double],
+  near : Double,
+  far : Double,
+  texture : @webgpu.Texture,
+  has_texture : Bool,
+  color : FixedArray[Float],
+  mask : Bool,
+  cutoff : Float,
+  light : Float,
+  blend : Bool,
+  mirrored : Bool,
+  double_sided : Bool,
+) -> Unit =
+  #| (gpu, ...args) => gpu.drawGltf(...args)

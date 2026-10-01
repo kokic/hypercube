@@ -1,40 +1,13 @@
 ///|
-/// Fullscreen sky pass. The vertex stage emits a screen-covering triangle at
-/// the far plane; the fragment stage rebuilds the view ray from the camera
-/// basis and shades zenith, horizon, and the void below the horizon.
-pub let sky_vertex_shader : String =
-  #| #version 300 es
-  #| precision highp float;
-  #| in vec2 aPosition;
-  #| out vec2 vNdc;
-  #| void main() {
-  #|   vNdc = aPosition;
-  #|   gl_Position = vec4(aPosition, 1.0, 1.0);
+let sky_source : String =
+  #| struct VertexOut { @builtin(position) position: vec4f, @location(0) ndc: vec2f };
+  #| @vertex fn vs(@builtin(vertex_index) index: u32) -> VertexOut {
+  #|   let p = array<vec2f, 3>(vec2f(-1, -1), vec2f(3, -1), vec2f(-1, 3));
+  #|   var out: VertexOut; out.position = vec4f(p[index], 1, 1); out.ndc = p[index]; return out;
   #| }
-
-///|
-pub let sky_fragment_shader : String =
-  #| #version 300 es
-  #| precision highp float;
-  #| in vec2 vNdc;
-  #| uniform vec3 uSkyCameraRight;
-  #| uniform vec3 uSkyCameraUp;
-  #| uniform vec3 uSkyCameraForward;
-  #| uniform float uSkyTanHalfFov;
-  #| uniform float uSkyAspect;
-  #| uniform vec3 uSkyZenith;
-  #| uniform vec3 uSkyHorizon;
-  #| uniform vec3 uSkyVoid;
-  #| out vec4 outColor;
-  #| void main() {
-  #|   vec3 ray = normalize(
-  #|     uSkyCameraForward +
-  #|     uSkyCameraRight * (vNdc.x * uSkyTanHalfFov * uSkyAspect) +
-  #|     uSkyCameraUp * (vNdc.y * uSkyTanHalfFov)
-  #|   );
-  #|   float up = ray.y;
-  #|   vec3 color = up >= 0.0
-  #|     ? mix(uSkyHorizon, uSkyZenith, smoothstep(0.0, 1.0, up))
-  #|     : mix(uSkyHorizon, uSkyVoid, smoothstep(0.0, 0.35, -up));
-  #|   outColor = vec4(color, 1.0);
+  #| @fragment fn fs(v: VertexOut) -> @location(0) vec4f {
+  #|   let ray = normalize(u.forward.xyz + u.right.xyz * (v.ndc.x * u.right.w * u.up.w) + u.up.xyz * (v.ndc.y * u.right.w));
+  #|   let upper = mix(u.horizon.rgb, u.zenith.rgb, smoothstep(0.0, 1.0, ray.y));
+  #|   let lower = mix(u.horizon.rgb, u.voidColor.rgb, smoothstep(0.0, 0.35, -ray.y));
+  #|   return vec4f(select(lower, upper, ray.y >= 0), 1);
   #| }

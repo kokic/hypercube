@@ -1,52 +1,22 @@
 ///|
-pub const GLTF_VS_SOURCE : String =
-  #| #version 300 es
-  #| precision highp float;
-  #| in vec3 aPosition;
-  #| in vec3 aNormal;
-  #| in vec2 aUv;
-  #| uniform mat4 uModel;
-  #| uniform mat4 uView;
-  #| uniform mat4 uViewProj;
-  #| out vec3 vNormal;
-  #| out vec2 vUv;
-  #| out float vFogDist;
-  #| void main() {
-  #|   vec4 world = uModel * vec4(aPosition, 1.0);
-  #|   vNormal = transpose(inverse(mat3(uModel))) * aNormal;
-  #|   vUv = aUv;
-  #|   vFogDist = length((uView * world).xyz);
-  #|   gl_Position = uViewProj * world;
+let gltf_source : String =
+  #| struct VertexOut { @builtin(position) position: vec4f, @location(0) normal: vec3f, @location(1) uv: vec2f, @location(2) fogDistance: f32 };
+  #| @vertex fn vs(@location(0) position: vec3f, @location(1) normal: vec3f, @location(2) uv: vec2f) -> VertexOut {
+  #|   let world = u.model * vec4f(position, 1);
+  #|   // Cofactor columns / determinant are the inverse-transpose normal matrix.
+  #|   let a = u.model[0].xyz; let b = u.model[1].xyz; let c = u.model[2].xyz;
+  #|   let n = mat3x3f(cross(b, c), cross(c, a), cross(a, b));
+  #|   var out: VertexOut; out.position = clipPosition(u.mvp * world);
+  #|   out.normal = (n * normal) / dot(a, cross(b, c)); out.uv = uv;
+  #|   out.fogDistance = length((u.view * world).xyz); return out;
   #| }
-
-///|
-pub const GLTF_FS_SOURCE : String =
-  #| #version 300 es
-  #| precision highp float;
-  #| in vec3 vNormal;
-  #| in vec2 vUv;
-  #| in float vFogDist;
-  #| uniform sampler2D uTex;
-  #| uniform bool uHasTexture;
-  #| uniform vec4 uColor;
-  #| uniform float uLightScale;
-  #| uniform bool uAlphaMask;
-  #| uniform bool uAlphaBlend;
-  #| uniform float uAlphaCutoff;
-  #| uniform vec3 uFogColor;
-  #| uniform float uFogNear;
-  #| uniform float uFogFar;
-  #| out vec4 outColor;
-  #| void main() {
-  #|   vec4 tex = uHasTexture ? texture(uTex, vUv) : vec4(1.0);
-  #|   vec4 base = tex * uColor;
-  #|   if (uAlphaMask && base.a < uAlphaCutoff) discard;
-  #|   if (!uAlphaBlend) base.a = 1.0;
-  #|   else if (base.a <= 0.0) discard;
-  #|   vec3 lightDir = normalize(vec3(0.35, 0.75, 0.25));
-  #|   vec3 normal = normalize(vNormal);
-  #|   if (!gl_FrontFacing) normal = -normal;
-  #|   float lit = max(dot(normal, lightDir), 0.0) * 0.6 + 0.4;
-  #|   float fog = smoothstep(uFogNear, uFogFar, vFogDist);
-  #|   outColor = vec4(mix(base.rgb * lit * uLightScale, uFogColor, fog), base.a);
+  #| @fragment fn fs(v: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
+  #|   let sampled = textureSample(tex, texSampler, v.uv);
+  #|   var base = select(vec4f(1), sampled, u.material.x > 0) * u.color;
+  #|   if (u.material.y > 0 && base.a < u.material.z) { discard; }
+  #|   if (u.params.z < 0.5) { base.a = 1; } else if (base.a <= 0) { discard; }
+  #|   let normal = select(-normalize(v.normal), normalize(v.normal), front);
+  #|   let lit = max(dot(normal, normalize(vec3f(0.35, 0.75, 0.25))), 0.0) * 0.6 + 0.4;
+  #|   let fog = smoothstep(u.params.x, u.params.y, v.fogDistance);
+  #|   return vec4f(mix(base.rgb * lit * u.material.w, u.fog.rgb, fog), base.a);
   #| }

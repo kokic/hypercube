@@ -1,17 +1,14 @@
 ///|
-/// Create the glTF entity renderer and its shared shader program.
-///
-/// Raises `GltfError` when the WebGL shader compilation or linking fails.
+/// Create the glTF entity renderer using an initialized WebGPU render context.
 pub fn create_gltf_renderer(
-  gl : @webgl.WebGLRenderingContext,
+  gpu : @webgpu.RenderContext,
   configs : Array[GltfEntityConfig],
   sample_light? : (Double, Double, Double) -> Float,
-) -> GltfRenderer raise GltfError {
+) -> GltfRenderer {
   let renderer = GltfRenderer::{
-    gl,
+    gpu,
     sample_light,
-    program: create_gltf_program(gl, GLTF_VS_SOURCE, GLTF_FS_SOURCE),
-    white_texture: create_white_texture(gl),
+    white_texture: create_white_texture(gpu),
     assets: @hashmap.HashMap([]),
     textures: @hashmap.HashMap([]),
     instances: [],

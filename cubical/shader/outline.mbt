@@ -1,20 +1,6 @@
 ///|
-pub let outline_vertex_shader : String =
-  #| #version 300 es
-  #| in vec3 aPosition;
-  #| uniform mat4 uMvp;
-  #| uniform vec3 uOffset;
-  #| uniform vec3 uViewOffset;
-  #| void main() {
-  #|   gl_Position = uMvp * vec4(aPosition + uOffset + uViewOffset, 1.0);
+let outline_source : String =
+  #| @vertex fn vs(@location(0) position: vec3f) -> @builtin(position) vec4f {
+  #|   return clipPosition(u.mvp * vec4f(position + u.offset.xyz, 1));
   #| }
-
-///|
-pub let outline_fragment_shader : String =
-  #| #version 300 es
-  #| precision mediump float;
-  #| uniform vec4 uColor;
-  #| out vec4 outColor;
-  #| void main() {
-  #|   outColor = uColor;
-  #| }
+  #| @fragment fn fs() -> @location(0) vec4f { return u.color; }

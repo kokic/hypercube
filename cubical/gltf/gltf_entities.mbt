@@ -2,7 +2,7 @@
 fn GltfRenderer::load_texture(
   self : GltfRenderer,
   url : String,
-  on_load : (@webgl.WebGLTexture) -> Unit,
+  on_load : (@webgpu.Texture) -> Unit,
 ) -> Unit {
   let absolute_url = absolute_asset_url(url)
   match self.textures.get(absolute_url) {
@@ -14,8 +14,9 @@ fn GltfRenderer::load_texture(
       load_image_url(
         absolute_url,
         image => {
+          guard !self.gpu.is_disposed() else { () }
           let texture = create_texture_from_image(
-            self.gl,
+            self.gpu,
             image,
             9728,
             9728,

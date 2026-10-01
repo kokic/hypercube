@@ -1,16 +1,13 @@
 const MESH_KINDS = ["normal", "leaf", "water", "translucent"];
 
-// Owns GPU buffers and cached VAOs for each chunk section.
-export function createChunkMeshes(gl, textures) {
+// Owns GPU buffers for each chunk section.
+export function createChunkMeshes(gpu, textures) {
   const chunkMeshes = new Map();
   const deleteMeshBuffers = (buffers) => {
     if (!buffers) return;
-    if (buffers.vaoWorld) gl.deleteVertexArray(buffers.vaoWorld);
-    if (buffers.vaoLeaf) gl.deleteVertexArray(buffers.vaoLeaf);
-    if (buffers.vaoWater) gl.deleteVertexArray(buffers.vaoWater);
-    if (buffers.positionBuffer) gl.deleteBuffer(buffers.positionBuffer);
-    if (buffers.colorBuffer) gl.deleteBuffer(buffers.colorBuffer);
-    if (buffers.uvBuffer) gl.deleteBuffer(buffers.uvBuffer);
+    if (buffers.positionBuffer) gpu.release(buffers.positionBuffer);
+    if (buffers.colorBuffer) gpu.release(buffers.colorBuffer);
+    if (buffers.uvBuffer) gpu.release(buffers.uvBuffer);
   };
   const deleteSectionBuffers = (section) => {
     for (const kind of MESH_KINDS) deleteMeshBuffers(section[kind]);
@@ -38,9 +35,6 @@ export function createChunkMeshes(gl, textures) {
     if (mesh.count === 0) {
       return {
         count: 0,
-        vaoWorld: null,
-        vaoLeaf: null,
-        vaoWater: null,
         positionBuffer: null,
         colorBuffer: null,
         uvBuffer: null,
@@ -55,20 +49,11 @@ export function createChunkMeshes(gl, textures) {
       atlasUvs[i * 2] = rect.u0 + uvs[i * 2] * (rect.u1 - rect.u0);
       atlasUvs[i * 2 + 1] = rect.v0 + uvs[i * 2 + 1] * (rect.v1 - rect.v0);
     }
-    const positionBuffer = gl.createBuffer();
-    const uvBuffer = gl.createBuffer();
-    const colorBuffer = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
-    gl.bufferData(gl.ARRAY_BUFFER, positions, gl.STATIC_DRAW);
-    gl.bindBuffer(gl.ARRAY_BUFFER, colorBuffer);
-    gl.bufferData(gl.ARRAY_BUFFER, colors, gl.DYNAMIC_DRAW);
-    gl.bindBuffer(gl.ARRAY_BUFFER, uvBuffer);
-    gl.bufferData(gl.ARRAY_BUFFER, atlasUvs, gl.STATIC_DRAW);
+    const positionBuffer = gpu.buffer(positions);
+    const colorBuffer = gpu.buffer(colors);
+    const uvBuffer = gpu.buffer(atlasUvs);
     return {
       count: mesh.count,
-      vaoWorld: null,
-      vaoLeaf: null,
-      vaoWater: null,
       positionBuffer,
       colorBuffer,
       uvBuffer,
@@ -116,8 +101,7 @@ export function createChunkMeshes(gl, textures) {
     if (part.count > 0 && arr.length !== expected) {
       return false;
     }
-    gl.bindBuffer(gl.ARRAY_BUFFER, part.colorBuffer);
-    gl.bufferData(gl.ARRAY_BUFFER, arr, gl.DYNAMIC_DRAW);
+    gpu.device.queue.writeBuffer(part.colorBuffer, 0, arr);
     return true;
   };
   const applyRecolorCommand = (command) => {
@@ -149,28 +133,5 @@ export function createChunkMeshes(gl, textures) {
       for (const mesh of chunkMeshes.values()) deleteChunkMesh(mesh);
       chunkMeshes.clear();
     },
-  };
-}
-
-// Attribute locations differ per shader, but all block meshes share this layout.
-export function createMeshVaoCache(gl, key, position, color, uv) {
-  const attributes = [
-    ["positionBuffer", position, 3],
-    ["colorBuffer", color, 4],
-    ["uvBuffer", uv, 2],
-  ];
-  return (meshPart) => {
-    if (meshPart[key]) return meshPart[key];
-    const vao = gl.createVertexArray();
-    if (!vao) return null;
-    gl.bindVertexArray(vao);
-    for (const [buffer, location, components] of attributes) {
-      gl.bindBuffer(gl.ARRAY_BUFFER, meshPart[buffer]);
-      gl.enableVertexAttribArray(location);
-      gl.vertexAttribPointer(location, components, gl.FLOAT, false, 0, 0);
-    }
-    gl.bindVertexArray(null);
-    meshPart[key] = vao;
-    return vao;
   };
 }

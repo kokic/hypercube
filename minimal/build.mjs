@@ -21,4 +21,5 @@ cpSync(
   resolve(workspace, "_build/js/release/build/kokic/minimal/minimal.js"),
   resolve(dist, "runtime.js"),
 );
+cpSync(resolve(workspace, "cubical/webgpu/renderer.js"), resolve(dist, "gpu.js"));
 console.log("Built minimal/.dist (no texture assets or npm dependencies).");

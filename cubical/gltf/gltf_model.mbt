@@ -17,7 +17,7 @@ priv struct GltfMesh {
 priv struct GltfMaterial {
   name : String?
   texture_index : Int
-  mut texture : @webgl.WebGLTexture
+  mut texture : @webgpu.Texture
   mut has_texture : Bool
   factor_r : Float
   factor_g : Float
@@ -62,8 +62,8 @@ enum GltfAssetSlot {
 
 ///|
 enum GltfTextureSlot {
-  LoadingTexture(Array[(@webgl.WebGLTexture) -> Unit])
-  ReadyTexture(@webgl.WebGLTexture)
+  LoadingTexture(Array[(@webgpu.Texture) -> Unit])
+  ReadyTexture(@webgpu.Texture)
   FailedTexture
 }
 
@@ -82,17 +82,16 @@ struct GltfInstance {
   mut animation_time : Float
   animation_speed : Float
   animation_looped : Bool
-  mut default_texture : @webgl.WebGLTexture?
-  texture_by_index : @hashmap.HashMap[Int, @webgl.WebGLTexture]
-  texture_by_name : @hashmap.HashMap[String, @webgl.WebGLTexture]
+  mut default_texture : @webgpu.Texture?
+  texture_by_index : @hashmap.HashMap[Int, @webgpu.Texture]
+  texture_by_name : @hashmap.HashMap[String, @webgpu.Texture]
 }
 
 ///|
 pub struct GltfRenderer {
   sample_light : ((Double, Double, Double) -> Float)?
-  gl : @webgl.WebGLRenderingContext
-  program : GltfProgramInfo
-  white_texture : @webgl.WebGLTexture
+  gpu : @webgpu.RenderContext
+  white_texture : @webgpu.Texture
   assets : @hashmap.HashMap[String, GltfAssetSlot]
   textures : @hashmap.HashMap[String, GltfTextureSlot]
   instances : Array[GltfInstance]

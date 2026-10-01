@@ -38,7 +38,7 @@ pub struct ChunkRecolorCommand {
 
 ///|
 /// Work emitted by one world-runtime tick. The browser executes these commands
-/// only by creating, replacing, recoloring, or disposing WebGL resources.
+/// only by creating, replacing, recoloring, or disposing WebGPU resources.
 pub struct ChunkRenderFrame {
   generated : Array[String]
   evicted : Array[String]

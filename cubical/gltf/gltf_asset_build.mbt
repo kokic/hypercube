@@ -28,12 +28,18 @@ fn GltfAssetBuild::parse_nodes(self : GltfAssetBuild) -> Array[GltfNode] {
 }
 
 ///|
-fn GltfAssetBuild::parse_materials(self : GltfAssetBuild) -> Array[GltfMaterial] {
+fn GltfAssetBuild::parse_materials(
+  self : GltfAssetBuild,
+) -> Array[GltfMaterial] {
   let definitions = json_array(json_field(json_object(self.root), "materials"))
   let count = if definitions.is_empty() { 1 } else { definitions.length() }
   let materials : Array[GltfMaterial] = []
   for index in 0..<count {
-    materials.push(parse_material_meta(self.root, index).instantiate(self.renderer.white_texture))
+    materials.push(
+      parse_material_meta(self.root, index).instantiate(
+        self.renderer.white_texture,
+      ),
+    )
   }
   materials
 }
@@ -71,8 +77,7 @@ fn GltfAssetBuild::parse_meshes(self : GltfAssetBuild) -> Array[GltfMesh] {
         .unwrap_or(@ffi.Float32Array::new(0))
       primitives.push(
         build_gltf_primitive(
-          self.renderer.gl,
-          self.renderer.program,
+          self.renderer.gpu,
           positions,
           normals,
           uvs,
@@ -145,6 +150,7 @@ fn GltfAssetBuild::parse_roots(self : GltfAssetBuild) -> Array[Int] {
 
 ///|
 fn GltfAssetBuild::complete(self : GltfAssetBuild) -> Unit {
+  guard !self.renderer.gpu.is_disposed() else { () }
   let asset = GltfAsset::{
     nodes: self.parse_nodes(),
     meshes: self.parse_meshes(),
@@ -182,9 +188,10 @@ fn GltfAssetBuild::load_material_textures(
     let mag_filter = json_int(json_field(sampler, "magFilter"), fallback=9728)
     let wrap_s = json_int(json_field(sampler, "wrapS"), fallback=33071)
     let wrap_t = json_int(json_field(sampler, "wrapT"), fallback=33071)
-    let accept = fn(image_value : @ffi.JsValue) -> Unit {
+    let accept = (image_value : @ffi.JsValue) => {
+      guard !self.renderer.gpu.is_disposed() else { () }
       material.texture = create_texture_from_image(
-        self.renderer.gl,
+        self.renderer.gpu,
         image_value,
         min_filter,
         mag_filter,

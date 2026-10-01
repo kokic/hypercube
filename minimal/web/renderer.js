@@ -1,11 +1,8 @@
-import { createSolidProgram, cameraMatrix } from "./runtime.js";
+import { getShaderSource, cameraMatrix } from "./runtime.js";
+import { createGpuRenderer } from "./gpu.js";
 
-export function createRenderer(canvas) {
-  const gl = canvas.getContext("webgl2", { antialias: true });
-  if (!gl) throw new Error("WebGL 2 is required to display this scene.");
-  const program = createSolidProgram(gl);
-  const matrixLocation = gl.getUniformLocation(program, "uMvp");
-  const attributes = ["aPosition", "aColor", "aNormal"].map(name => gl.getAttribLocation(program, name));
+export async function createRenderer(canvas) {
+  const gpu = await createGpuRenderer(canvas, getShaderSource, ["solid"]);
   const meshes = new Map();
   const events = new AbortController();
   let yaw = 0.65;
@@ -15,41 +12,36 @@ export function createRenderer(canvas) {
   let frame = 0;
   let disposed = false;
 
-  gl.enable(gl.DEPTH_TEST);
-  gl.enable(gl.CULL_FACE);
-  gl.frontFace(gl.CW);
-  gl.clearColor(0.09, 0.13, 0.17, 1);
-
   function release(mesh) {
-    gl.deleteVertexArray(mesh.vao);
-    for (const buffer of mesh.buffers) gl.deleteBuffer(buffer);
+    for (const buffer of mesh.buffers) gpu.release(buffer);
   }
 
   function draw() {
     frame = 0;
     if (disposed) return;
     const scale = Math.min(window.devicePixelRatio || 1, 2);
-    const width = Math.max(1, Math.round(canvas.clientWidth * scale));
-    const height = Math.max(1, Math.round(canvas.clientHeight * scale));
+    const limit = gpu.device.limits.maxTextureDimension2D;
+    const width = Math.max(1, Math.min(limit, Math.round(canvas.clientWidth * scale)));
+    const height = Math.max(1, Math.min(limit, Math.round(canvas.clientHeight * scale)));
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
       canvas.height = height;
     }
-    gl.viewport(0, 0, width, height);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.useProgram(program);
+    gpu.begin([0.09, 0.13, 0.17, 1]);
     const radius = distance * Math.cos(pitch);
     const eye = [radius * Math.sin(yaw), 1 + distance * Math.sin(pitch), radius * Math.cos(yaw)];
-    gl.uniformMatrix4fv(matrixLocation, false, cameraMatrix(eye, width / height));
-    for (const mesh of meshes.values()) {
-      gl.bindVertexArray(mesh.vao);
-      gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
-    }
-    gl.bindVertexArray(null);
+    const mvp = cameraMatrix(eye, width / height);
+    for (const mesh of meshes.values()) gpu.draw("solid", mesh.buffers, mesh.count, { mvp });
+    gpu.end();
   }
 
   function schedule() {
-    if (!disposed && !frame) frame = requestAnimationFrame(draw);
+    if (!disposed && !frame) frame = requestAnimationFrame(() => {
+      try { draw(); } catch (error) {
+        document.querySelector("#error").textContent = error.message;
+        console.error(error);
+      }
+    });
   }
 
   canvas.addEventListener("pointerdown", event => {
@@ -86,19 +78,9 @@ export function createRenderer(canvas) {
         if (previous) release(previous);
         meshes.delete(key);
         if (update.count === 0) continue;
-        const vao = gl.createVertexArray();
-        gl.bindVertexArray(vao);
-        const buffers = [update.positions, update.colors, update.normals].map((values, index) => {
-          const buffer = gl.createBuffer();
-          gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(values), gl.STATIC_DRAW);
-          gl.enableVertexAttribArray(attributes[index]);
-          gl.vertexAttribPointer(attributes[index], 3, gl.FLOAT, false, 0, 0);
-          return buffer;
-        });
-        meshes.set(key, { vao, buffers, count: update.count });
+        const buffers = [update.positions, update.colors, update.normals].map(values => gpu.buffer(new Float32Array(values)));
+        meshes.set(key, { buffers, count: update.count });
       }
-      gl.bindVertexArray(null);
       schedule();
     },
     dispose() {
@@ -109,7 +91,7 @@ export function createRenderer(canvas) {
       resize.disconnect();
       for (const mesh of meshes.values()) release(mesh);
       meshes.clear();
-      gl.deleteProgram(program);
+      gpu.dispose();
     },
   };
 }

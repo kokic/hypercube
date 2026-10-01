@@ -13,9 +13,8 @@ pub fn register_render_api() -> Unit {
   @ffi.cast_global_set("mcLoadBlockGltfModels", (on_done : (String) -> Unit) => {
     @gltf.load_block_gltf_models(@block.block_gltf_specs(), on_done)
   })
-  // JS callers expect a renderer directly, not MoonBit's raising ABI.
-  @ffi.cast_global_set("mcCreateGltfRenderer", (gl, configs, sample_light) => {
-    try! @gltf.create_gltf_renderer(gl, configs, sample_light~)
+  @ffi.cast_global_set("mcCreateGltfRenderer", (gpu, configs, sample_light) => {
+    @gltf.create_gltf_renderer(gpu, configs, sample_light~)
   })
   @ffi.cast_global_set("mcUpdateGltfRenderer", @gltf.update_gltf_renderer)
   @ffi.cast_global_set("mcRenderGltfRenderer", (

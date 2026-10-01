@@ -1,4 +1,5 @@
-import { createProgram } from "virtual:mooncraft-shader";
+import { getShaderSource } from "virtual:mooncraft-shader";
+import { createGpuRenderer } from "../../../cubical/webgpu/renderer.js";
 import {
   mcMat4Ortho,
   mcMat4LookAt,
@@ -34,190 +35,64 @@ function resolveTextureLayer(textures, name) {
 }
 
 class ItemIconRenderer {
-  constructor() {
-    this.canvas = document.createElement("canvas");
-    this.gl = this.canvas.getContext("webgl2", {
-      powerPreference: "high-performance",
-      preserveDrawingBuffer: true,
-    });
-    if (!this.gl) {
-      throw new Error("webgl2 not supported");
-    }
-    this.program = createProgram(this.gl, "item");
-    this.aPosition = this.gl.getAttribLocation(this.program, "position");
-    this.aNormal = this.gl.getAttribLocation(this.program, "normal");
-    this.aColor = this.gl.getAttribLocation(this.program, "color");
-    this.aTex = this.gl.getAttribLocation(this.program, "textureCoord");
-    this.uMvp = this.gl.getUniformLocation(this.program, "mvpMatrix");
-    this.uNormalMatrix = this.gl.getUniformLocation(this.program, "normalMatrix");
-    this.uLightDir = this.gl.getUniformLocation(this.program, "diffuseLightDirection");
-    this.uLightColor = this.gl.getUniformLocation(this.program, "diffuseLightColor");
-    this.uAmbientColor = this.gl.getUniformLocation(this.program, "ambientLightColor");
-    this.uTex = this.gl.getUniformLocation(this.program, "blockTex");
-
-    this.leafProgram = createProgram(this.gl, "leaf");
-    this.leafPosition = this.gl.getAttribLocation(this.leafProgram, "aPosition");
-    this.leafColor = this.gl.getAttribLocation(this.leafProgram, "aColor");
-    this.leafUv = this.gl.getAttribLocation(this.leafProgram, "aUv");
-    this.leafMvp = this.gl.getUniformLocation(this.leafProgram, "uMvp");
-    this.leafTex = this.gl.getUniformLocation(this.leafProgram, "uTex");
-    this.leafTint = this.gl.getUniformLocation(this.leafProgram, "uLeafTint");
-    this.leafDebugSolid = this.gl.getUniformLocation(this.leafProgram, "uDebugSolid");
-    this.leafFogColor = this.gl.getUniformLocation(this.leafProgram, "uFogColor");
-    this.leafFogNear = this.gl.getUniformLocation(this.leafProgram, "uFogNear");
-    this.leafFogFar = this.gl.getUniformLocation(this.leafProgram, "uFogFar");
-    this.positionBuffer = this.gl.createBuffer();
-    this.normalBuffer = this.gl.createBuffer();
-    this.colorBuffer = this.gl.createBuffer();
-    this.uvBuffer = this.gl.createBuffer();
-    this.textureArray = null;
-    this.texturesRef = null;
+  constructor(canvas, gpu) {
+    this.canvas = canvas;
+    this.gpu = gpu;
     this.projMatrix = new Float32Array(16);
     this.viewMatrix = new Float32Array(16);
     this.mvpMatrix = new Float32Array(16);
-    this.normalMatrix = new Float32Array([
-      1, 0, 0, 0,
-      0, 1, 0, 0,
-      0, 0, 1, 0,
-      0, 0, 0, 1,
-    ]);
-  }
-
-  ensureTextureArray(textures) {
-    if (this.texturesRef === textures && this.textureArray) return;
-    this.texturesRef = textures;
-    if (this.textureArray) {
-      this.gl.deleteTexture(this.textureArray);
-    }
-    this.textureArray = createBlockAtlasTexture(this.gl, textures);
-  }
-
-  resize(width, height) {
-    if (this.canvas.width === width && this.canvas.height === height) return;
-    this.canvas.width = width;
-    this.canvas.height = height;
-    this.gl.viewport(0, 0, width, height);
   }
 
   renderItem(textures, item, width, height) {
-    this.ensureTextureArray(textures);
-    this.resize(width, height);
-    const gl = this.gl;
-    gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.enable(gl.DEPTH_TEST);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, this.textureArray);
-
+    const gpu = this.gpu;
+    if (this.texturesRef !== textures) {
+      gpu.release(this.atlas);
+      this.atlas = createBlockAtlasTexture(gpu, textures);
+      this.texturesRef = textures;
+    }
+    this.canvas.width = width;
+    this.canvas.height = height;
     const wsize = 0.425 + Math.SQRT2 / 4;
     mcMat4Ortho(this.projMatrix, -wsize, wsize, -wsize, wsize, -1, 5);
     mcMat4LookAt(this.viewMatrix, ICON_VIEW_EYE, ICON_VIEW_CENTER, ICON_VIEW_UP);
     mcMat4Mul(this.mvpMatrix, this.projMatrix, this.viewMatrix);
-
     const internalId = window.mcGetInternalIdByName(item.name);
     if (!Number.isFinite(internalId)) throw new Error(`mcGetInternalIdByName failed for ${item.name}`);
     const mesh = window.mcBuildUiItemMesh(window.mcBlocks, internalId);
     if (!mesh) throw new Error("mcBuildUiItemMesh returned null");
-    const positions = Float32Array.from(mesh.positions);
-    const colors = Float32Array.from(mesh.colors);
-    const normals = Array.from(mesh.normals);
-    const uvs = Float32Array.from(mesh.uvs);
-    const layers = Float32Array.from(mesh.layers);
-    const count = mesh.count;
-    const normals4 = new Float32Array((normals.length / 3) * 4);
-    for (let i = 0, j = 0; i < normals.length; i += 3, j += 4) {
-      normals4[j] = normals[i];
-      normals4[j + 1] = normals[i + 1];
-      normals4[j + 2] = normals[i + 2];
-      normals4[j + 3] = 0;
+    const atlasUvs = new Float32Array(mesh.uvs.length);
+    for (let i = 0; i < mesh.layers.length; i++) {
+      const rect = textures.rectByIndex[mesh.layers[i]];
+      atlasUvs[i * 2] = rect.u0 + mesh.uvs[i * 2] * (rect.u1 - rect.u0);
+      atlasUvs[i * 2 + 1] = rect.v0 + mesh.uvs[i * 2 + 1] * (rect.v1 - rect.v0);
     }
-    // Convert tile-space UVs + tile index into absolute atlas UVs.
-    const atlasUvs = new Float32Array(uvs.length);
-    const rectByIndex = textures.rectByIndex;
-    for (let i = 0; i < layers.length; i += 1) {
-      const rect = rectByIndex[layers[i]];
-      atlasUvs[i * 2] = rect.u0 + uvs[i * 2] * (rect.u1 - rect.u0);
-      atlasUvs[i * 2 + 1] = rect.v0 + uvs[i * 2 + 1] * (rect.v1 - rect.v0);
-    }
-    const texcoords = new Float32Array(layers.length * 3);
-    for (let i = 0; i < layers.length; i += 1) {
-      texcoords[i * 3] = atlasUvs[i * 2];
-      texcoords[i * 3 + 1] = atlasUvs[i * 2 + 1];
-      texcoords[i * 3 + 2] = 0;
-    }
-
     const useLeaf = item.material === "tinted_leaf";
-    if (useLeaf) {
-      if (!this.leafProgram) {
-        throw new Error("leaf shader program unavailable for tinted items");
-      }
-      const tint = window.mcOakLeavesDefaultTint;
-      if (!Array.isArray(tint) || tint.length < 3) {
-        throw new Error("mcOakLeavesDefaultTint unavailable for tinted items");
-      }
-      gl.useProgram(this.leafProgram);
-      gl.uniform1i(this.leafTex, 0);
-      gl.uniformMatrix4fv(this.leafMvp, false, this.mvpMatrix);
-      gl.uniform1f(this.leafDebugSolid, 0.0);
-      gl.uniform3f(this.leafFogColor, 0.0, 0.0, 0.0);
-      gl.uniform1f(this.leafFogNear, 1000.0);
-      gl.uniform1f(this.leafFogFar, 2000.0);
-      gl.uniform3f(this.leafTint, tint[0], tint[1], tint[2]);
-    } else {
-      gl.useProgram(this.program);
-      gl.uniform1i(this.uTex, 0);
-      gl.uniformMatrix4fv(this.uMvp, false, this.mvpMatrix);
-      gl.uniformMatrix4fv(this.uNormalMatrix, false, this.normalMatrix);
-      gl.uniform3f(this.uLightDir, 0.4, 1.0, 0.7);
-      gl.uniform3f(this.uLightColor, 1.0, 1.0, 1.0);
-      gl.uniform3f(this.uAmbientColor, 0.2, 0.2, 0.2);
-    }
-
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.positionBuffer);
-    gl.bufferData(gl.ARRAY_BUFFER, positions, gl.DYNAMIC_DRAW);
-    if (useLeaf) {
-      gl.enableVertexAttribArray(this.leafPosition);
-      gl.vertexAttribPointer(this.leafPosition, 3, gl.FLOAT, false, 0, 0);
-    } else {
-      gl.enableVertexAttribArray(this.aPosition);
-      gl.vertexAttribPointer(this.aPosition, 3, gl.FLOAT, false, 0, 0);
-    }
-
-    if (!useLeaf) {
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.normalBuffer);
-      gl.bufferData(gl.ARRAY_BUFFER, normals4, gl.DYNAMIC_DRAW);
-      gl.enableVertexAttribArray(this.aNormal);
-      gl.vertexAttribPointer(this.aNormal, 4, gl.FLOAT, false, 0, 0);
-    }
-
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.colorBuffer);
-    gl.bufferData(gl.ARRAY_BUFFER, colors, gl.DYNAMIC_DRAW);
-    if (useLeaf) {
-      gl.enableVertexAttribArray(this.leafColor);
-      gl.vertexAttribPointer(this.leafColor, 4, gl.FLOAT, false, 0, 0);
-    } else {
-      gl.enableVertexAttribArray(this.aColor);
-      gl.vertexAttribPointer(this.aColor, 4, gl.FLOAT, false, 0, 0);
-    }
-
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.uvBuffer);
-    if (useLeaf) {
-      gl.bufferData(gl.ARRAY_BUFFER, atlasUvs, gl.DYNAMIC_DRAW);
-      gl.enableVertexAttribArray(this.leafUv);
-      gl.vertexAttribPointer(this.leafUv, 2, gl.FLOAT, false, 0, 0);
-    } else {
-      gl.bufferData(gl.ARRAY_BUFFER, texcoords, gl.DYNAMIC_DRAW);
-      gl.enableVertexAttribArray(this.aTex);
-      gl.vertexAttribPointer(this.aTex, 3, gl.FLOAT, false, 0, 0);
-    }
-
-    gl.drawArrays(gl.TRIANGLES, 0, count);
+    const data = [Float32Array.from(mesh.positions), Float32Array.from(mesh.colors), atlasUvs];
+    if (!useLeaf) data.push(Float32Array.from(mesh.normals));
+    const buffers = data.map(values => gpu.buffer(values));
+    gpu.begin([0, 0, 0, 0]);
+    gpu.draw(useLeaf ? "leaf" : "item", buffers, mesh.count, {
+      mvp: this.mvpMatrix, params: [1000, 2000, 0, 0],
+      tint: window.mcOakLeavesDefaultTint.slice(0, 3), material: [0, 0, 0, 1],
+    }, this.atlas, undefined, { cullMode: "none" });
+    gpu.end();
+    for (const buffer of buffers) gpu.release(buffer);
   }
 }
 
 let sharedRenderer = null;
+let initialization = null;
+export function initializeItemIcons() {
+  if (!initialization) initialization = (async () => {
+    const canvas = document.createElement("canvas");
+    const gpu = await createGpuRenderer(canvas, getShaderSource, ["item", "leaf"], { alpha: true });
+    sharedRenderer = new ItemIconRenderer(canvas, gpu);
+  })().catch(error => { initialization = null; throw error; });
+  return initialization;
+}
+
 function getRenderer() {
-  if (!sharedRenderer) sharedRenderer = new ItemIconRenderer();
+  if (!sharedRenderer) throw new Error("Item renderer has not been initialized.");
   return sharedRenderer;
 }
 
