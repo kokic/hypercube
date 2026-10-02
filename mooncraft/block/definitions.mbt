@@ -232,6 +232,7 @@ fn create_torch(
   Block::unsafe_create_with_specified_id(
     @genus.Torch::unique_name(base, state),
     occlusion_cull=false,
+    opacity=0,
     alpha_mode=AlphaMode::Cutout,
     luminance~,
     state~,
@@ -326,51 +327,31 @@ fn create_facing_group(
 }
 
 ///|
-fn create_slab(
-  base : String,
-  state : UInt,
-  faces : FixedArray[String],
-  id : BlockId,
-  category? : @item.Category = @item.Block,
-) -> Block {
-  Block::unsafe_create_with_specified_id(
-    @genus.Slab::unique_name(base, state),
-    occlusion_cull=state == @genus.SLAB_DOUBLE_STATE,
-    state~,
-    shape=Shape::Slab,
-    category~,
-    faces,
-    id,
-  )
-}
-
-///|
 fn create_slab_group(base : String, faces : FixedArray[String]) -> Array[Block] {
-  let id = alloc_block_id()
-  [
-    create_slab(base, 0, faces, id),
-    create_slab(base, 1, faces, id, category=@item.None),
-    create_slab(base, @genus.SLAB_DOUBLE_STATE, faces, id, category=@item.None),
-  ]
-}
-
-///|
-fn create_vertical_slab(
-  base : String,
-  state : UInt,
-  faces : FixedArray[String],
-  id : BlockId,
-  category? : @item.Category = @item.Block,
-) -> Block {
-  Block::unsafe_create_with_specified_id(
-    @genus.VerticalSlab::unique_name(base, state),
-    occlusion_cull=state == @genus.VERTICAL_SLAB_DOUBLE_STATE,
-    state~,
-    shape=Shape::VerticalSlab,
-    category~,
+  let slab = Block::create(
+    base,
+    occlusion_cull=false,
+    opacity=0,
+    shape=Shape::Slab,
     faces,
-    id,
   )
+  [
+    slab,
+    {
+      ..slab,
+      name: @genus.Slab::unique_name(base, 1),
+      state: 1,
+      category: @item.None,
+    },
+    {
+      ..slab,
+      name: @genus.Slab::unique_name(base, @genus.SLAB_DOUBLE_STATE),
+      state: @genus.SLAB_DOUBLE_STATE,
+      occlusion_cull: true,
+      opacity: 15,
+      category: @item.None,
+    },
+  ]
 }
 
 ///|
@@ -378,19 +359,32 @@ fn create_vertical_slab_group(
   base : String,
   faces : FixedArray[String],
 ) -> Array[Block] {
-  let id = alloc_block_id()
+  let slab = Block::create(
+    base,
+    occlusion_cull=false,
+    opacity=0,
+    shape=Shape::VerticalSlab,
+    faces,
+  )
   [
-    create_vertical_slab(base, 0, faces, id),
-    create_vertical_slab(base, 1, faces, id, category=@item.None),
-    create_vertical_slab(base, 2, faces, id, category=@item.None),
-    create_vertical_slab(base, 3, faces, id, category=@item.None),
-    create_vertical_slab(
-      base,
-      @genus.VERTICAL_SLAB_DOUBLE_STATE,
-      faces,
-      id,
-      category=@item.None,
-    ),
+    slab,
+    ..[1U, 2U, 3U].map(state => {
+      ..slab,
+      name: @genus.VerticalSlab::unique_name(base, state),
+      state,
+      category: @item.None,
+    }),
+    {
+      ..slab,
+      name: @genus.VerticalSlab::unique_name(
+        base,
+        @genus.VERTICAL_SLAB_DOUBLE_STATE,
+      ),
+      state: @genus.VERTICAL_SLAB_DOUBLE_STATE,
+      occlusion_cull: true,
+      opacity: 15,
+      category: @item.None,
+    },
   ]
 }
 
