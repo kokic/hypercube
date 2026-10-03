@@ -9,6 +9,7 @@ pub fn shader_source(name : String) -> String {
     "sky" => sky_source
     "outline" => outline_source
     "solid" => solid_source
+    "solid-shadow" => solid_shadow_source
     "item" => item_source
     "gltf" => gltf_source
     _ => abort("unknown shader: \{name}")

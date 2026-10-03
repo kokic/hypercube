@@ -30,7 +30,8 @@ pub fn World::get_block(self : World, x : Int, y : Int, z : Int) -> Color? {
 
 ///|
 /// Write a cube, allocating its chunk on demand. None removes a cube.
-/// Returns whether the cell changed. Adjacent chunk faces are invalidated too.
+/// Returns whether the cell changed. Neighboring faces and corner lighting are
+/// invalidated too, including across diagonal chunk boundaries.
 pub fn World::set_block(
   self : World,
   x : Int,
@@ -62,9 +63,16 @@ pub fn World::set_block(
   if chunk.count == 0 {
     self.chunks.remove(key)
   }
-  for affected in address.affected_chunks(CHUNK_SIZE) {
-    if affected == key || self.chunks.contains(affected) {
-      self.dirty[affected] = true
+  let min = @geometry.BlockAddress::new(CHUNK_SIZE, x - 1, y - 1, z - 1)
+  let max = @geometry.BlockAddress::new(CHUNK_SIZE, x + 1, y + 1, z + 1)
+  for cy in min.cy..<(max.cy + 1) {
+    for cz in min.cz..<(max.cz + 1) {
+      for cx in min.cx..<(max.cx + 1) {
+        let affected = (cx, cy, cz)
+        if affected == key || self.chunks.contains(affected) {
+          self.dirty[affected] = true
+        }
+      }
     }
   }
   true

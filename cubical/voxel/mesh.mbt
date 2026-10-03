@@ -13,6 +13,47 @@ pub struct ChunkMesh {
 }
 
 ///|
+/// Sample the three voxels outside a face that meet at one of its corners.
+/// Two occupied sides fully occlude the corner, even if the diagonal is empty.
+fn corner_ambient(
+  padded : Array[Color?],
+  stride : Int,
+  x : Int,
+  y : Int,
+  z : Int,
+  normal : (Int, Int, Int),
+  corner : (Int, Int, Int),
+) -> Float {
+  let (nx, ny, nz) = normal
+  let (cx, cy, cz) = corner
+  let ((ax, ay, az), (bx, by, bz)) = if nx != 0 {
+    ((0, cy * 2 - 1, 0), (0, 0, cz * 2 - 1))
+  } else if ny != 0 {
+    ((cx * 2 - 1, 0, 0), (0, 0, cz * 2 - 1))
+  } else {
+    ((cx * 2 - 1, 0, 0), (0, cy * 2 - 1, 0))
+  }
+  let occupied = (dx, dy, dz) => {
+    padded[((y + ny + dy + 1) * stride + z + nz + dz + 1) * stride +
+    x +
+    nx +
+    dx +
+    1]
+    is Some(_)
+  }
+  let side_a = occupied(ax, ay, az)
+  let side_b = occupied(bx, by, bz)
+  let occlusion = if side_a && side_b {
+    3
+  } else {
+    (if side_a { 1 } else { 0 }) +
+    (if side_b { 1 } else { 0 }) +
+    (if occupied(ax + bx, ay + by, az + bz) { 1 } else { 0 })
+  }
+  1.0F - Float::from_int(occlusion) * 0.18F
+}
+
+///|
 fn World::build_chunk_mesh(
   self : World,
   cx : Int,
@@ -50,14 +91,23 @@ fn World::build_chunk_mesh(
               is None else {
               continue
             }
-            let (a, b, c, d) = face.corners_at(wx, wy, wz)
-            for (vx, vy, vz) in [a, b, c, a, c, d] {
-              positions.push(vx)
-              positions.push(vy)
-              positions.push(vz)
-              colors.push(color.r)
-              colors.push(color.g)
-              colors.push(color.b)
+            let ambient = face.corners.map(corner => {
+              corner_ambient(padded, stride, x, y, z, face.normal, corner)
+            })
+            // Join the darker pair to avoid a bright seam across the quad.
+            let indices = if ambient[0] + ambient[2] > ambient[1] + ambient[3] {
+              [0, 1, 3, 1, 2, 3]
+            } else {
+              [0, 1, 2, 0, 2, 3]
+            }
+            for index in indices {
+              let (vx, vy, vz) = face.corners[index]
+              positions.push(Float::from_int(wx + vx))
+              positions.push(Float::from_int(wy + vy))
+              positions.push(Float::from_int(wz + vz))
+              colors.push(color.r * ambient[index])
+              colors.push(color.g * ambient[index])
+              colors.push(color.b * ambient[index])
               normals.push(Float::from_int(nx))
               normals.push(Float::from_int(ny))
               normals.push(Float::from_int(nz))

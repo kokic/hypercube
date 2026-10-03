@@ -29,7 +29,7 @@ const OFFSETS = { mvp: 0, model: 16, view: 32, camera: 48, fog: 52, params: 56,
   tint: 60, grid: 64, color: 68, material: 72, right: 76, up: 80, forward: 84,
   zenith: 88, horizon: 92, voidColor: 96, offset: 100 };
 const LAYOUTS = { world: [3, 4, 2], leaf: [3, 4, 2], water: [3, 4, 2],
-  item: [3, 4, 2, 3], gltf: [3, 3, 2], solid: [3, 3, 3], outline: [3], sky: [] };
+  item: [3, 4, 2, 3], gltf: [3, 3, 2], solid: [3, 3, 3], "solid-shadow": [3], outline: [3], sky: [] };
 
 export async function createGpuRenderer(canvas, shaderSource, kinds, { alpha = false } = {}) {
   const device = await requestDevice();
@@ -78,6 +78,13 @@ class GpuRenderer {
       { binding: 3, visibility: GPUShaderStage.FRAGMENT, sampler: {} },
     ] });
     this.pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [this.uniformLayout, this.textureLayout] });
+    this.shadowLayout = device.createBindGroupLayout({ entries: [
+      { binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: "depth" } },
+      { binding: 1, visibility: GPUShaderStage.FRAGMENT, sampler: { type: "comparison" } },
+    ] });
+    this.solidPipelineLayout = device.createPipelineLayout({
+      bindGroupLayouts: [this.uniformLayout, this.textureLayout, this.shadowLayout] });
+    this.shadowPipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [this.uniformLayout] });
     this.white = this.texturePixels(new Uint8Array([255, 255, 255, 255]), 1, 1);
     this.onError = event => {
       this.failure = new Error(event.error.message);
@@ -88,6 +95,7 @@ class GpuRenderer {
   }
 
   pipeline(kind, options = {}) {
+    const shadow = kind === "solid-shadow";
     const blend = options.blend ?? kind === "water";
     const frontFace = options.frontFace ?? "cw";
     const cullMode = options.cullMode ?? (kind === "sky" || kind === "outline" || kind === "item" ? "none" : "back");
@@ -100,15 +108,17 @@ class GpuRenderer {
       color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha", operation: "add" },
       alpha: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha", operation: "add" },
     };
-    const pipeline = this.device.createRenderPipeline({ label: key, layout: this.pipelineLayout,
+    const pipeline = this.device.createRenderPipeline({ label: key,
+      layout: shadow ? this.shadowPipelineLayout : kind === "solid" ? this.solidPipelineLayout : this.pipelineLayout,
       vertex: { module, entryPoint: "vs", buffers: LAYOUTS[kind].map((size, location) => ({
         arrayStride: size * 4, attributes: [{ shaderLocation: location, offset: 0, format: `float32x${size}` }],
       })) },
-      fragment: { module, entryPoint: "fs", targets: [target] },
+      fragment: shadow ? undefined : { module, entryPoint: "fs", targets: [target] },
       primitive: { topology: kind === "outline" ? "line-list" : "triangle-list", frontFace, cullMode },
-      depthStencil: { format: "depth24plus", depthWriteEnabled,
-        depthCompare: kind === "sky" ? "always" : kind === "outline" ? "less-equal" : "less" },
-      multisample: { count: 4 },
+      depthStencil: { format: shadow ? "depth32float" : "depth24plus", depthWriteEnabled,
+        depthCompare: kind === "sky" ? "always" : kind === "outline" ? "less-equal" : "less",
+        depthBias: shadow ? 2 : 0, depthBiasSlopeScale: shadow ? 2 : 0 },
+      multisample: { count: shadow ? 1 : 4 },
     });
     this.pipelines.set(key, pipeline);
     return pipeline;
@@ -145,6 +155,20 @@ class GpuRenderer {
     return result;
   }
 
+  createShadowMap(size = 2048) {
+    if (this.disposed) throw new Error("Renderer has been disposed.");
+    const texture = this.device.createTexture({ size: [size, size], format: "depth32float",
+      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT });
+    this.resources.add(texture);
+    const view = texture.createView();
+    const sampler = this.device.createSampler({ compare: "less-equal", minFilter: "linear", magFilter: "linear",
+      addressModeU: "clamp-to-edge", addressModeV: "clamp-to-edge" });
+    const group = this.device.createBindGroup({ layout: this.shadowLayout, entries: [
+      { binding: 0, resource: view }, { binding: 1, resource: sampler },
+    ] });
+    return { texture, view, group };
+  }
+
   textureImage(image, min = 9728, mag = 9728, wrapS = 33071, wrapT = 33071) {
     const addressMode = value => value === 10497 ? "repeat" : value === 33648 ? "mirror-repeat" : "clamp-to-edge";
     const width = image.naturalWidth || image.width, height = image.naturalHeight || image.height;
@@ -174,6 +198,16 @@ class GpuRenderer {
   }
 
   releaseMesh(mesh) { for (const buffer of mesh.buffers) this.release(buffer); this.release(mesh.index); }
+
+  beginShadow(shadow) {
+    if (this.failure) throw this.failure;
+    if (this.disposed) throw new Error("Renderer has been disposed.");
+    for (const page of this.pages) page.used = 0;
+    this.drawCount = 0;
+    this.encoder = this.device.createCommandEncoder();
+    this.pass = this.encoder.beginRenderPass({ colorAttachments: [],
+      depthStencilAttachment: { view: shadow.view, depthClearValue: 1, depthLoadOp: "clear", depthStoreOp: "store" } });
+  }
 
   begin(clear = [0, 0, 0, 1]) {
     if (this.failure) throw this.failure;
@@ -217,15 +251,18 @@ class GpuRenderer {
     if (!count) return;
     this.pass.setPipeline(this.pipeline(kind, options));
     this.uniforms(values);
-    let group = texture.groups.get(tint);
-    if (!group) {
-      group = this.device.createBindGroup({ layout: this.textureLayout, entries: [
-        { binding: 0, resource: texture.view }, { binding: 1, resource: texture.sampler },
-        { binding: 2, resource: tint.view }, { binding: 3, resource: tint.sampler },
-      ] });
-      texture.groups.set(tint, group);
+    if (kind !== "solid-shadow") {
+      let group = texture.groups.get(tint);
+      if (!group) {
+        group = this.device.createBindGroup({ layout: this.textureLayout, entries: [
+          { binding: 0, resource: texture.view }, { binding: 1, resource: texture.sampler },
+          { binding: 2, resource: tint.view }, { binding: 3, resource: tint.sampler },
+        ] });
+        texture.groups.set(tint, group);
+      }
+      this.pass.setBindGroup(1, group);
     }
-    this.pass.setBindGroup(1, group);
+    if (kind === "solid") this.pass.setBindGroup(2, options.shadow.group);
     buffers.forEach((buffer, slot) => this.pass.setVertexBuffer(slot, buffer));
     if (options.index) {
       this.pass.setIndexBuffer(options.index, options.indexFormat);
