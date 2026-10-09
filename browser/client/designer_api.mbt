@@ -141,41 +141,54 @@ pub fn reset_design_world(chunk : @chunk.ChunkRuntime) -> Unit {
 /// Publish the browser-side blueprint authoring API for the design world.
 pub fn register_designer_api(game : GameRuntime) -> Unit {
   @ffi.cast_global_set(
-    "mcParseBlueprintCommand",
-    @designer.parse_blueprint_command,
+    "mcParseBlueprintCommand", @designer.parse_blueprint_command,
   )
-  @ffi.cast_global_set("mcExportBlueprint", (
-    name : String,
-    x0 : Int,
-    y0 : Int,
-    z0 : Int,
-    x1 : Int,
-    y1 : Int,
-    z1 : Int,
-  ) => {
+  @ffi.cast_global_set("mcExportBlueprint", (name : String) => {
+    let half_x = @level.DESIGN_WORLD_X_SIZE / 2
+    let half_z = @level.DESIGN_WORLD_Z_SIZE / 2
     capture_design_world(
       name,
       game.chunk_runtime.chunk_map(),
       game.chunk_runtime.chunk_size,
-      x0,
-      y0,
-      z0,
-      x1,
-      y1,
-      z1,
+      -half_x,
+      @level.DESIGN_MIN_Y,
+      -half_z,
+      half_x - 1,
+      @level.DESIGN_MAX_Y,
+      half_z - 1,
       @level.DESIGN_MIN_Y,
     ).encode()
   })
-  @ffi.cast_global_set("mcLoadBlueprint", (
-    text : String,
-    wx : Int,
-    wy : Int,
-    wz : Int,
-  ) => {
-    load_blueprint_into_world(game.chunk_runtime, text, wx, wy, wz)
-    is Ok(_)
+  @ffi.cast_global_set("mcOpenBlueprint", (text : String) => {
+    FlattenResult::from(game.open_blueprint(text))
   })
-  @ffi.cast_global_set("mcResetDesignWorld", () => {
-    reset_design_world(game.chunk_runtime)
-  })
+}
+
+///|
+/// Validate before clearing the canvas. The browser supplies only file contents.
+fn GameRuntime::open_blueprint(
+  self : GameRuntime,
+  text : String,
+) -> Result[String, String] {
+  guard @designer.Blueprint::decode(text) is Some(blueprint) else {
+    Err("Blueprint failed to load")
+  }
+  guard self.raycast(
+      self.player_camera(),
+      distance=BLUEPRINT_PLACEMENT_DISTANCE,
+    )
+    is Some(hit) &&
+    !hit.prev.is_null() else {
+    Err("No block in sight for placement")
+  }
+  let target : Array[Int] = hit.prev.cast_to()
+  reset_design_world(self.chunk_runtime)
+  @designer.place_blueprint(
+    blueprint,
+    (x, y, z, id) => ignore(self.chunk_runtime.set_block(x, y, z, id)),
+    target[0],
+    target[1],
+    target[2],
+  )
+  Ok("Opened blueprint")
 }

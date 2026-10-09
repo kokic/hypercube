@@ -106,8 +106,7 @@ function drawItemIcon(ctx, textures, item, options = {}) {
   const size = Math.min(ctx.canvas.width, ctx.canvas.height) * scale;
   const x = (ctx.canvas.width - size) / 2;
   const y = (ctx.canvas.height - size) / 2 + offsetY * size;
-  const renderKind = item.kind === "flat" || item.shape === "torch" ? "flat" : item.kind;
-  if (renderKind === "flat") {
+  if (item.kind === "flat") {
     const layer = resolveTextureLayer(textures, item.texture?.name);
     const img = textures.images[layer];
     setImageSmoothingEnabled(ctx, false);

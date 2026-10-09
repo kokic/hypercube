@@ -14,7 +14,6 @@ import { createBlueprintFs } from "./blueprint-fs.js";
 import { createPauseMenu } from "./pause-menu.js";
 import { createBlockAtlasTexture } from "./block-textures.js";
 import {
-  mcCameraFromYawPitchInto as cameraFromYawPitchInto,
   mcMat4Perspective as mat4Perspective,
   mcMat4LookAt as mat4LookAt,
   mcMat4Mul as mat4Mul,
@@ -25,20 +24,6 @@ const DEFAULT_MESH_SECTION_SIZE = 8;
 
 function getBlockOutlineDesc(internalId) {
   return window.mcGetBlockOutlineDesc(internalId);
-}
-
-function getBlockIdAtOrDefault(wx, wy, wz, fallbackId) {
-  const value = window.mcGetBlockId(wx, wy, wz);
-  const num = Number(value);
-  return Number.isFinite(num) ? num : fallbackId;
-}
-
-function setBlockIdAt(wx, wy, wz, id) {
-  const value = window.mcSetBlockId(wx, wy, wz, id);
-  if (!Array.isArray(value)) {
-    throw new Error("mcSetBlockId returned non-array");
-  }
-  return value;
 }
 
 function createOutlineBuffer(gpu, bounds = { min: [0, 0, 0], max: [1, 1, 1] }, pad = {
@@ -75,15 +60,6 @@ function createOutlineBuffer(gpu, bounds = { min: [0, 0, 0], max: [1, 1, 1] }, p
   return { buffer, count: lines.length / 3 };
 }
 
-function normalizeChunkData(data, fallback = null) {
-  if (!data) return fallback;
-  if (Array.isArray(data)) return data;
-  if (data instanceof Uint32Array || typeof data.length === "number") {
-    return Array.from(data);
-  }
-  return fallback;
-}
-
 function createCanvas() {
   const canvas = document.createElement("canvas");
   canvas.tabIndex = 0;
@@ -118,19 +94,6 @@ async function renderTestChunk({
   onSaveAndQuit,
 }) {
   const { mcUpVector: UP_VECTOR } = window;
-  const cameraFromYawPitch = (out, px, py, pz, yaw, pitch) => {
-    cameraFromYawPitchInto(
-      out.position,
-      out.direction,
-      out.center,
-      px,
-      py,
-      pz,
-      yaw,
-      pitch,
-    );
-    return out;
-  };
   const canvas = createCanvas();
   let gpu;
   try {
@@ -152,13 +115,8 @@ async function renderTestChunk({
     throw new Error("Save and quit callback is unavailable");
   }
   const size = chunkSize ?? 16;
-  // Hotbar size and index clamping are owned by the MoonBit player runtime.
-  const hotbarSlotCount = Number(window.mcHotbarSlotCount ?? 9);
-  const clampHotbarIndex = (index) => window.mcClampHotbarIndex(index);
   const meshStore = createChunkMeshes(gpu, textures);
   const chunkMeshes = meshStore.meshes;
-  const rawAirLongId = Number(window.mcAirInternalId ?? 0);
-  const airLongId = Number.isFinite(rawAirLongId) ? rawAirLongId : 0;
   const meshSectionRaw = Number(window.mcChunkSectionSize ?? DEFAULT_MESH_SECTION_SIZE);
   const meshSectionSize = Number.isFinite(meshSectionRaw)
     ? Math.max(1, Math.floor(meshSectionRaw))
@@ -198,7 +156,7 @@ async function renderTestChunk({
       return window.mcGltfEntityCount(gltfEntityRenderer);
     },
   };
-  const biomeTints = createBiomeTints(gpu, textures, size);
+  const biomeTints = createBiomeTints(gpu, textures);
   const biomeTintState = biomeTints.state;
 
   // Sky palette. The horizon matches the fog color so distant geometry fades
@@ -231,14 +189,10 @@ async function renderTestChunk({
     });
   };
 
-  const getBlockId = (wx, wy, wz) =>
-    getBlockIdAtOrDefault(wx, wy, wz, airLongId);
   const player = createPlayerController({ canvas });
   let currentGameFrame = {
     player: player.state,
-    inventory: typeof window.mcPlayerInventorySnapshot === "function"
-      ? window.mcPlayerInventorySnapshot()
-      : null,
+    inventory: window.mcPlayerInventorySnapshot(),
   };
   let syncInventorySnapshot = () => { };
   let lastFrameTime = performance.now();
@@ -293,11 +247,9 @@ async function renderTestChunk({
     if (!frame?.chunk || !frame?.player || !frame?.inventory) {
       throw new Error("MoonBit game runtime emitted an invalid frame");
     }
-    // Player pose is the only state that changes every frame; apply it cheaply.
-    // Inventory/UI state only changes in response to JS events, so it is applied
-    // by those event handlers rather than re-synced to the DOM every frame.
     currentGameFrame = frame;
     player.sync(frame.player);
+    syncInventorySnapshot(frame.inventory);
     const cx = Math.floor(player.state.position[0] / size);
     const cz = Math.floor(player.state.position[2] / size);
     const renderDistance = getRenderDistance();
@@ -324,28 +276,6 @@ async function renderTestChunk({
     return out;
   };
 
-  const cloneTextureRef = (value) => ({
-    name: typeof value?.name === "string" ? value.name : "",
-  });
-
-  const cloneUiItem = (item) => {
-    if (!item || typeof item !== "object") return null;
-    return {
-      name: typeof item.name === "string" ? item.name : window.mcAirName,
-      kind: typeof item.kind === "string" ? item.kind : "flat",
-      shape: typeof item.shape === "string" ? item.shape : "normal",
-      material: typeof item.material === "string" ? item.material : "normal",
-      category: typeof item.category === "string" ? item.category : "none",
-      top: cloneTextureRef(item.top),
-      side: cloneTextureRef(item.side),
-      bottom: cloneTextureRef(item.bottom),
-      texture: cloneTextureRef(item.texture),
-    };
-  };
-
-  const normalizeUiHotbarItems = (items) =>
-    padItems(Array.isArray(items) ? items.map(cloneUiItem) : [], hotbarSlotCount);
-
   const reportMissingTextures = (items, scope) => {
     if (!textures?.textureIndex) return;
     const missing = new Set();
@@ -370,17 +300,7 @@ async function renderTestChunk({
     }
   };
 
-  const initialInventorySnapshot = getInventorySnapshot();
-  const restoredHotbarSlots = Array.isArray(initialInventorySnapshot?.hotbar_slots)
-    ? initialInventorySnapshot.hotbar_slots
-    : [];
-  const hasRestoredHotbar = restoredHotbarSlots.some((slot) => slot != null);
-  let hotbarViewItems = padItems(
-    hasRestoredHotbar
-      ? restoredHotbarSlots
-      : (window.mcCollectHotbarItems?.() ?? []),
-    hotbarSlotCount,
-  );
+  let hotbarViewItems = [];
   const isInventoryOpen = () => getInventorySnapshot()?.inventory_open === true;
   window.mcInventoryOpen = isInventoryOpen();
   const chat = createChatUI({
@@ -402,6 +322,7 @@ async function renderTestChunk({
       if (handled) return handled;
       const executeCommand = window.mcExecuteCommand;
       const result = executeCommand(text);
+      syncInventorySnapshot(window.mcPlayerInventorySnapshot());
       return {
         success: result?.success === true,
         message: typeof result?.message === "string"
@@ -410,112 +331,16 @@ async function renderTestChunk({
       };
     },
   });
-  const blueprintFs = createBlueprintFs({
-    getPlacementTarget: () => {
-      cameraFromYawPitch(
-        raycastCamera,
-        player.state.position[0],
-        player.state.position[1] + 1.65,
-        player.state.position[2],
-        player.state.yaw,
-        player.state.pitch,
-      );
-      const hit = raycastBlocks(raycastCamera.position, raycastCamera.direction, 8);
-      if (!hit) return null;
-      const prev = hit.prev;
-      return prev ? Array.from(prev).map(Number) : null;
-    },
-  });
-  const uiItemsByName = new Map();
-  const uiItemKey = (name, category) => `${category ?? "none"}:${name ?? ""}`;
-  const indexUiItems = (items) => {
-    if (!Array.isArray(items)) return;
-    for (const entry of items) {
-      const item = cloneUiItem(entry);
-      if (!item) continue;
-      const key = uiItemKey(item.name, item.category);
-      if (!uiItemsByName.has(key)) {
-        uiItemsByName.set(key, item);
-      }
-      if (item.name && item.category !== "none") {
-        const fallbackKey = uiItemKey(item.name, "none");
-        if (!uiItemsByName.has(fallbackKey)) {
-          uiItemsByName.set(fallbackKey, item);
-        }
-      }
-    }
-  };
-  const resolveSavedHotbarItem = (entry) => {
-    if (!entry || typeof entry !== "object") return null;
-    if (typeof entry.kind === "string" &&
-      typeof entry.shape === "string" &&
-      typeof entry.material === "string") {
-      return cloneUiItem(entry);
-    }
-    const name = typeof entry.name === "string" ? entry.name : "";
-    if (name.length === 0) return null;
-    const category = typeof entry.category === "string" ? entry.category : "none";
-    const exact = uiItemsByName.get(uiItemKey(name, category));
-    if (exact) return cloneUiItem(exact);
-    const byBlock = uiItemsByName.get(uiItemKey(name, "block"));
-    if (byBlock) return cloneUiItem(byBlock);
-    const byItem = uiItemsByName.get(uiItemKey(name, "item"));
-    if (byItem) return cloneUiItem(byItem);
-    const byNone = uiItemsByName.get(uiItemKey(name, "none"));
-    return byNone ? cloneUiItem(byNone) : null;
-  };
-
+  const blueprintFs = createBlueprintFs();
   const getSelectedHotbarIndex = () =>
-    clampHotbarIndex(getInventorySnapshot()?.selected_hotbar_index ?? 0);
-
-  const setHotbarItems = (items, writeRuntime = true) => {
-    hotbarViewItems = normalizeUiHotbarItems(
-      Array.isArray(items)
-        ? items.map((entry) => resolveSavedHotbarItem(entry))
-        : [],
-    );
-    indexUiItems(hotbarViewItems);
-    reportMissingTextures(hotbarViewItems, "hotbar");
-    if (typeof hotbar.setItems === "function") {
-      hotbar.setItems(hotbarViewItems, textures);
-    }
-    if (writeRuntime && typeof window.mcSetPlayerHotbarSlot === "function") {
-      hotbarViewItems.forEach((item, index) => {
-        window.mcSetPlayerHotbarSlot(index, item?.name ?? "", item?.category ?? "");
-      });
-    }
-  };
+    getInventorySnapshot().selected_hotbar_index;
 
   const setHotbarItem = (index, item) => {
-    const slot = clampHotbarIndex(index);
-    const value = resolveSavedHotbarItem(item);
-    if (value && value.category == null) {
-      console.error("[hotbar] missing category on item", item);
-      return;
-    }
-    hotbarViewItems[slot] = value;
-    indexUiItems([value]);
-    if (typeof hotbar.setItem === "function") {
-      hotbar.setItem(slot, value, textures);
-    } else if (typeof hotbar.setItems === "function") {
-      hotbar.setItems(hotbarViewItems, textures);
-    }
-    if (typeof window.mcSetPlayerHotbarSlot === "function") {
-      window.mcSetPlayerHotbarSlot(slot, value?.name ?? "", value?.category ?? "");
-    }
+    syncInventorySnapshot(window.mcSetPlayerHotbarSlot(index, item?.name ?? "", item?.category ?? ""));
   };
 
   const selectHotbarIndex = (index) => {
-    const slot = clampHotbarIndex(index);
-    const snapshot = typeof window.mcSelectPlayerHotbar === "function"
-      ? window.mcSelectPlayerHotbar(slot)
-      : null;
-    const selected = clampHotbarIndex(snapshot?.selected_hotbar_index ?? slot);
-    if (typeof hotbar.select === "function") {
-      hotbar.select(selected);
-    } else {
-      window.mcHotbarSelectedIndex = selected;
-    }
+    syncInventorySnapshot(window.mcSelectPlayerHotbar(index));
   };
 
   const inventoryColumns = window.mcInventoryGridX ?? 9;
@@ -524,8 +349,6 @@ async function renderTestChunk({
     window.mcCollectInventoryItems?.() ?? [],
     inventoryColumns * inventoryRows,
   );
-  indexUiItems(inventoryItems);
-  setHotbarItems(hotbarViewItems);
   let setInventoryOpen = (open) => {
     window.mcInventoryOpen = open === true;
   };
@@ -562,12 +385,9 @@ async function renderTestChunk({
     if (isInventoryOpen() === next && !forceRender) {
       return;
     }
-    const snapshot = typeof window.mcSetPlayerInventoryOpen === "function"
-      ? window.mcSetPlayerInventoryOpen(next)
-      : null;
-    const openState = snapshot?.inventory_open ?? next;
-    window.mcInventoryOpen = openState;
-    inventory.setOpen(openState);
+    const snapshot = window.mcSetPlayerInventoryOpen(next);
+    const openState = snapshot.inventory_open;
+    syncInventorySnapshot(snapshot);
     if (openState) {
       if (document.pointerLockElement) document.exitPointerLock();
       crosshair.style.display = "none";
@@ -579,27 +399,32 @@ async function renderTestChunk({
   };
 
   const initialInventory = getInventorySnapshot();
+  let renderedInventory = null;
   syncInventorySnapshot = (snapshot) => {
-    const next = snapshot ?? initialInventory;
-    const items = padItems(next?.hotbar_slots ?? [], hotbarSlotCount);
-    const changed = items.some((item, index) => {
+    currentGameFrame.inventory = snapshot;
+    const items = snapshot.hotbar_slots;
+    const changed = hotbarViewItems.length !== items.length || items.some((item, index) => {
       const current = hotbarViewItems[index];
       return item?.name !== current?.name || item?.category !== current?.category;
     });
     if (changed) {
-      setHotbarItems(items, false);
+      hotbarViewItems = items;
+      reportMissingTextures(items, "hotbar");
+      hotbar.setItems(items, textures);
     }
-    const selected = clampHotbarIndex(next?.selected_hotbar_index ?? 0);
-    if (typeof hotbar.select === "function") {
-      hotbar.select(selected);
+    const previous = renderedInventory;
+    renderedInventory = snapshot;
+    if (previous?.selected_hotbar_index !== snapshot.selected_hotbar_index) {
+      hotbar.select(snapshot.selected_hotbar_index);
     }
-    const open = next?.inventory_open === true;
-    window.mcInventoryOpen = open;
-    inventory.setOpen(open);
-    crosshair.style.display = open || chat.isOpen() ? "none" : "block";
+    if (previous?.inventory_open !== snapshot.inventory_open) {
+      window.mcInventoryOpen = snapshot.inventory_open;
+      inventory.setOpen(snapshot.inventory_open);
+      crosshair.style.display = snapshot.inventory_open || chat.isOpen() ? "none" : "block";
+    }
   };
   syncInventorySnapshot(initialInventory);
-  setInventoryOpen(initialInventory?.inventory_open === true, true);
+  setInventoryOpen(initialInventory.inventory_open, true);
   const pauseMenu = createPauseMenu({
     parent: document.body,
     designer,
@@ -626,143 +451,17 @@ async function renderTestChunk({
       return onSaveAndQuit(encodeSave(Date.now()));
     },
   });
-  const markEditedVoxelSections = (wx, wy, wz, keys) => {
-    if (!Array.isArray(keys) || keys.length === 0) return;
-    if (typeof window.mcMarkChunkBlockChanged === "function") {
-      window.mcMarkChunkBlockChanged(wx, wy, wz);
-    }
-  };
-
-  const drawCamera = {
-    position: [0, 0, 0],
-    direction: [0, 0, 0],
-    center: [0, 0, 0],
-  };
-  const raycastCamera = {
-    position: [0, 0, 0],
-    direction: [0, 0, 0],
-    center: [0, 0, 0],
-  };
   const projMatrix = new Float32Array(16);
   const viewMatrix = new Float32Array(16);
   const mvpMatrix = new Float32Array(16);
   let biomeHudFrame = 0;
   let biomeHudCached = "Unknown";
 
-  const setBlock = (wx, wy, wz, id) => {
-    const keys = setBlockIdAt(wx, wy, wz, id);
-    if (!Array.isArray(keys) || keys.length === 0) return false;
-    markEditedVoxelSections(wx, wy, wz, keys);
-    return true;
-  };
-
-  const raycastBlocks = (origin, dir, maxDist = 10, step = 0.05, includeLiquidHit = false) => {
-    const res = window.mcRaycastBlocks(
-      origin,
-      dir,
-      maxDist,
-      airLongId,
-      includeLiquidHit,
-    );
-    if (!res) return null;
-    const block = res.block;
-    const prev = res.prev == null ? null : res.prev;
-    const click = res.click == null ? { _0: 0.5, _1: 0.5, _2: 0.5 } : res.click;
-    return { block, prev, click };
-  };
-
-  const updateOutline = (camera) => {
-    const hit = raycastBlocks(camera.position, camera.direction);
-    if (!hit) return null;
-    const currentId = getBlockId(hit.block[0], hit.block[1], hit.block[2]);
-    if (!Number.isFinite(currentId)) return null;
-    if (currentId === airLongId) return null;
-    const renderBlock = typeof window.mcGetRenderBlockByInternalId === "function"
-      ? window.mcGetRenderBlockByInternalId(blockRegistry, currentId)
-      : null;
-    const block = renderBlock && renderBlock.block ? renderBlock.block : null;
-    const isSelectable = block
-      ? block.selectable
-      : currentId !== airLongId;
-    if (!isSelectable) return null;
-    return { pos: hit.block, internalId: currentId };
-  };
-
   const onMouseDown = (event) => {
     if (document.pointerLockElement !== canvas) return;
     event.preventDefault();
-    cameraFromYawPitch(
-      raycastCamera,
-      player.state.position[0],
-      player.state.position[1] + 1.65,
-      player.state.position[2],
-      player.state.yaw,
-      player.state.pitch,
-    );
-    if (event.button === 0) {
-      const hit = raycastBlocks(raycastCamera.position, raycastCamera.direction);
-      if (!hit) return;
-      const slotIndex = getSelectedHotbarIndex();
-      const selectedItem = hotbarViewItems[slotIndex];
-      const category = selectedItem?.category ?? "none";
-      if (selectedItem && selectedItem.category == null) {
-        console.error("[hotbar] missing category on item", selectedItem);
-        return;
-      }
-      const useItem = window.mcUseItem;
-      const applyUse = window.mcApplyUseAction;
-      if (typeof useItem === "function" && typeof applyUse === "function") {
-        const action = useItem(selectedItem?.name ?? "", category, hit.block);
-        const keys = applyUse(action);
-        if (Array.isArray(keys)) {
-          markEditedVoxelSections(hit.block[0], hit.block[1], hit.block[2], keys);
-        }
-      }
-    } else if (event.button === 2) {
-      const slotIndex = getSelectedHotbarIndex();
-      const selectedItem = hotbarViewItems[slotIndex];
-      if (!selectedItem) {
-        const emptyHit = raycastBlocks(raycastCamera.position, raycastCamera.direction, 10, 0.05, false);
-        if (emptyHit && typeof window.mcRequestZombieNavigation === "function") {
-          window.mcRequestZombieNavigation(
-            emptyHit.block[0], emptyHit.block[1], emptyHit.block[2],
-          );
-        }
-        return;
-      }
-      const category = selectedItem.category;
-      if (category == null) {
-        console.error("[hotbar] missing category on item", selectedItem);
-        return;
-      }
-      if (category !== "item" && category !== "block") return;
-      const includesLiquid = window.mcItemIncludesLiquid;
-      const includeLiquidHit = typeof includesLiquid === "function" &&
-        includesLiquid(selectedItem.name, category) === true;
-      const hit = raycastBlocks(
-        raycastCamera.position,
-        raycastCamera.direction,
-        10,
-        0.05,
-        includeLiquidHit,
-      );
-      if (!hit || !hit.prev) return;
-      const useItemOn = window.mcUseItemOn;
-      const applyUseOn = window.mcApplyUseOnAction;
-      if (typeof useItemOn === "function" && typeof applyUseOn === "function") {
-        const action = useItemOn(selectedItem.name, category, hit.block, hit.prev, hit.click);
-        const keys = applyUseOn(
-          action,
-          player.state.position,
-          player.state.entityHeight ?? 0,
-          player.state.entityRadius ?? 0,
-        );
-        if (Array.isArray(keys)) {
-          // Slabs may merge into the hit cell instead of occupying the adjacent cell.
-          markEditedVoxelSections(hit.block[0], hit.block[1], hit.block[2], keys);
-          markEditedVoxelSections(hit.prev[0], hit.prev[1], hit.prev[2], keys);
-        }
-      }
+    if (event.button === 0 || event.button === 2) {
+      window.mcInteract(event.button === 2);
     }
   };
 
@@ -840,23 +539,10 @@ async function renderTestChunk({
       }
     }
 
-    const eyeHeight = 1.65;
-    const camera = cameraFromYawPitch(
-      drawCamera,
-      player.state.position[0],
-      player.state.position[1] + eyeHeight,
-      player.state.position[2],
-      player.state.yaw,
-      player.state.pitch,
-    );
-    const isWaterAt = window.mcIsWaterAt;
-    const cameraUnderwater = typeof isWaterAt === "function" &&
-      isWaterAt(
-        Math.floor(camera.position[0]),
-        Math.floor(camera.position[1]),
-        Math.floor(camera.position[2]),
-      ) === true;
-    const outlineBlock = updateOutline(camera);
+    const view = window.mcPlayerView();
+    const camera = view.camera;
+    const cameraUnderwater = view.underwater;
+    const outlineBlock = view.outline;
     const aspect = canvasSize.width / canvasSize.height;
     const fov = (window.mcFov ?? 60) * (Math.PI / 180);
     const renderDistance = getRenderDistance();
