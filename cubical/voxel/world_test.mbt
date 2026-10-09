@@ -2,7 +2,7 @@
 test "worlds are independent and repeated writes do not rebuild" {
   let world = @voxel.World::new()
   let other = @voxel.World::new()
-  let red : @voxel.Color = { r: 1.0F, g: 0.0F, b: 0.0F, }
+  let red = @util.rgba("#ff0000")
   assert_true(world.set_block(-1, -17, 16, Some(red)))
   @test.assert_eq(world.get_block(-1, -17, 16), Some(red))
   @test.assert_eq(other.get_block(-1, -17, 16), None)
@@ -17,7 +17,7 @@ test "worlds are independent and repeated writes do not rebuild" {
 
 ///|
 test "adjacent cubes hide shared faces across each chunk boundary" {
-  let red : @voxel.Color = { r: 1.0F, g: 0.0F, b: 0.0F, }
+  let red = @util.rgba("#ff0000")
   for
     (x, y, z, dx, dy, dz) in [
       (15, 0, 0, 1, 0, 0),
@@ -46,8 +46,8 @@ test "adjacent cubes hide shared faces across each chunk boundary" {
 ///|
 test "filled cube emits only outer faces and color changes replace the mesh" {
   let world = @voxel.World::new()
-  let red : @voxel.Color = { r: 1.0F, g: 0.0F, b: 0.0F, }
-  let blue : @voxel.Color = { r: 0.0F, g: 0.0F, b: 1.0F, }
+  let red = @util.rgba("#ff0000")
+  let blue = @util.rgba("#0000ff")
   world.fill((0, 0, 0), (2, 2, 2), Some(red))
   let mesh = world.take_mesh_updates()[0]
   @test.assert_eq(mesh.count, 24 * 6)

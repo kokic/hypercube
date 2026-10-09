@@ -3,7 +3,7 @@ const CHUNK_SIZE : Int = 16
 
 ///|
 priv struct Chunk {
-  cells : Array[Color?]
+  cells : Array[@util.Rgba?]
   mut count : Int
 }
 
@@ -21,7 +21,7 @@ pub fn World::new() -> World {
 }
 
 ///|
-pub fn World::get_block(self : World, x : Int, y : Int, z : Int) -> Color? {
+pub fn World::get_block(self : World, x : Int, y : Int, z : Int) -> @util.Rgba? {
   let address = @geometry.BlockAddress::new(CHUNK_SIZE, x, y, z)
   self.chunks
   .get((address.cx, address.cy, address.cz))
@@ -37,7 +37,7 @@ pub fn World::set_block(
   x : Int,
   y : Int,
   z : Int,
-  color : Color?,
+  color : @util.Rgba?,
 ) -> Bool {
   let previous = self.get_block(x, y, z)
   guard previous != color else { false }
@@ -84,7 +84,7 @@ pub fn World::fill(
   self : World,
   min : (Int, Int, Int),
   max : (Int, Int, Int),
-  color : Color?,
+  color : @util.Rgba?,
 ) -> Unit {
   let (x0, y0, z0) = min
   let (x1, y1, z1) = max

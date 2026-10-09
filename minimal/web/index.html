@@ -5,15 +5,12 @@
 <link rel="icon" href="data:,">
 <title>Cubical · Minimal</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #17212b; color: #d5e0e8; font: 14px system-ui, sans-serif; }
+  html, body { margin: 0; height: 100%; color: #25323c; font: 14px system-ui, sans-serif; }
   canvas { display: block; width: 100%; height: 100%; touch-action: none; }
-  aside { position: fixed; left: 24px; top: 22px; pointer-events: none; }
-  strong { display: block; color: #fff; letter-spacing: .08em; font-size: 13px; }
-  p { margin: 8px 0; opacity: .7; }
-  #error { position: fixed; bottom: 24px; left: 24px; color: #ffb5a9; white-space: pre-wrap; }
+  #error { position: fixed; bottom: 24px; left: 24px; right: 24px; color: #9e2415; white-space: pre-wrap; }
+  #error:not(:empty) { padding: 12px 16px; border-radius: 8px; background: rgb(255 255 255 / 95%); }
 </style>
 <canvas aria-label="Pure-color voxel scene"></canvas>
-<aside><strong>CUBICAL / MINIMAL</strong><p>Drag to orbit · Scroll to zoom</p></aside>
 <div id="error" role="alert"></div>
 <script type="module" src="./main.js"></script>
 </html>

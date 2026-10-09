@@ -1,4 +1,5 @@
 import {
+  "kokic/cubical/util",
   "kokic/cubical/voxel/geometry",
   "kokic/cubical/voxel/storage",
 }

@@ -1,4 +1,6 @@
 import {
+  "moonbitlang/core/math",
+  "kokic/cubical/util",
   "kokic/cubical/voxel",
   "kokic/cubical/shader",
   "kokic/cubical/camera",

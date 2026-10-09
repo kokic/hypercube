@@ -1,19 +1,41 @@
-import { getShaderSource, cameraMatrix } from "./runtime.js";
+import { getShaderSource, cameraMatrix, sceneLighting } from "./runtime.js";
 import { createGpuRenderer } from "./gpu.js";
 
-export async function createRenderer(canvas) {
-  const gpu = await createGpuRenderer(canvas, getShaderSource, ["solid"]);
+export async function createRenderer(canvas, background) {
+  const gpu = await createGpuRenderer(canvas, getShaderSource, ["solid", "solid-shadow"]);
+  const shadow = gpu.createShadowMap();
   const meshes = new Map();
   const events = new AbortController();
+  const clear = [background._0, background._1, background._2, 1];
+  let lighting = null;
+  let shadowDirty = true;
   let yaw = 0.65;
-  let pitch = 0.55;
-  let distance = 32;
+  let pitch = 0.18;
+  let distance = 280;
   let pointer = null;
   let frame = 0;
   let disposed = false;
 
   function release(mesh) {
     for (const buffer of mesh.buffers) gpu.release(buffer);
+  }
+
+  function updateShadow() {
+    shadowDirty = false;
+    if (!meshes.size) return;
+    const bounds = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+    for (const mesh of meshes.values()) {
+      for (let axis = 0; axis < 3; axis++) {
+        bounds[axis] = Math.min(bounds[axis], mesh.bounds[axis]);
+        bounds[axis + 3] = Math.max(bounds[axis + 3], mesh.bounds[axis + 3]);
+      }
+    }
+    lighting = sceneLighting(bounds);
+    gpu.beginShadow(shadow);
+    for (const mesh of meshes.values()) {
+      gpu.draw("solid-shadow", [mesh.buffers[0]], mesh.count, { mvp: lighting.matrix });
+    }
+    gpu.end();
   }
 
   function draw() {
@@ -27,11 +49,16 @@ export async function createRenderer(canvas) {
       canvas.width = width;
       canvas.height = height;
     }
-    gpu.begin([0.09, 0.13, 0.17, 1]);
+    if (shadowDirty) updateShadow();
+    gpu.begin(clear);
     const radius = distance * Math.cos(pitch);
     const eye = [radius * Math.sin(yaw), 1 + distance * Math.sin(pitch), radius * Math.cos(yaw)];
     const mvp = cameraMatrix(eye, width / height);
-    for (const mesh of meshes.values()) gpu.draw("solid", mesh.buffers, mesh.count, { mvp });
+    for (const mesh of meshes.values()) {
+      gpu.draw("solid", mesh.buffers, mesh.count, {
+        mvp, view: lighting.matrix, right: lighting.direction,
+      }, undefined, undefined, { shadow });
+    }
     gpu.end();
   }
 
@@ -63,7 +90,7 @@ export async function createRenderer(canvas) {
   canvas.addEventListener("lostpointercapture", stopDrag, { signal: events.signal });
   canvas.addEventListener("wheel", event => {
     event.preventDefault();
-    distance = Math.max(5, Math.min(100, distance * Math.exp(event.deltaY * 0.001)));
+    distance = Math.max(5, Math.min(600, distance * Math.exp(event.deltaY * 0.001)));
     schedule();
   }, { signal: events.signal, passive: false });
   const resize = new ResizeObserver(schedule);
@@ -73,13 +100,21 @@ export async function createRenderer(canvas) {
     update(updates) {
       if (disposed) return;
       for (const update of updates) {
+        shadowDirty = true;
         const key = `${update.x},${update.y},${update.z}`;
         const previous = meshes.get(key);
         if (previous) release(previous);
         meshes.delete(key);
         if (update.count === 0) continue;
+        const bounds = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+        for (let i = 0; i < update.positions.length; i += 3) {
+          for (let axis = 0; axis < 3; axis++) {
+            bounds[axis] = Math.min(bounds[axis], update.positions[i + axis]);
+            bounds[axis + 3] = Math.max(bounds[axis + 3], update.positions[i + axis]);
+          }
+        }
         const buffers = [update.positions, update.colors, update.normals].map(values => gpu.buffer(new Float32Array(values)));
-        meshes.set(key, { buffers, count: update.count });
+        meshes.set(key, { buffers, bounds, count: update.count });
       }
       schedule();
     },

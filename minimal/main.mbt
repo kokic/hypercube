@@ -1,7 +1,7 @@
 ///|
 /// Each launch owns an independent scene; no global mc* browser state.
 #export_name("createScene")
-pub fn launch() -> @voxel.World {
+pub fn launch() -> Scene {
   create_scene()
 }
 
@@ -25,7 +25,7 @@ pub fn camera_matrix(eye : Array[Double], aspect : Double) -> @ffi.Float32Array 
     0.85,
     aspect,
     0.1,
-    250.0,
+    1000.0,
   )
   let view = @camera.mat4_look_at(@camera.mat4_create(), eye, [0.0, 1.0, 0.0], [
     0.0, 1.0, 0.0,

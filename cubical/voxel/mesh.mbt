@@ -16,7 +16,7 @@ pub struct ChunkMesh {
 /// Sample the three voxels outside a face that meet at one of its corners.
 /// Two occupied sides fully occlude the corner, even if the diagonal is empty.
 fn corner_ambient(
-  padded : Array[Color?],
+  padded : Array[@util.Rgba?],
   stride : Int,
   x : Int,
   y : Int,
@@ -76,7 +76,7 @@ fn World::build_chunk_mesh(
       for z in 0..<CHUNK_SIZE {
         for x in 0..<CHUNK_SIZE {
           guard chunk.cells[(y * CHUNK_SIZE + z) * CHUNK_SIZE + x]
-            is Some(color) else {
+            is Some((r, g, b, _)) else {
             continue
           }
           let wx = cx * CHUNK_SIZE + x
@@ -105,9 +105,9 @@ fn World::build_chunk_mesh(
               positions.push(Float::from_int(wx + vx))
               positions.push(Float::from_int(wy + vy))
               positions.push(Float::from_int(wz + vz))
-              colors.push(color.r * ambient[index])
-              colors.push(color.g * ambient[index])
-              colors.push(color.b * ambient[index])
+              colors.push(r * ambient[index])
+              colors.push(g * ambient[index])
+              colors.push(b * ambient[index])
               normals.push(Float::from_int(nx))
               normals.push(Float::from_int(ny))
               normals.push(Float::from_int(nz))
