@@ -32,8 +32,8 @@ fn GameRuntime::player_camera(self : GameRuntime) -> @camera.Camera {
 fn GameRuntime::raycast(
   self : GameRuntime,
   camera : @camera.Camera,
-  distance? : Double = INTERACTION_DISTANCE,
-  include_liquid? : Bool = false,
+  distance~ : Double = INTERACTION_DISTANCE,
+  include_liquid~ : Bool = false,
 ) -> @level.RaycastResult? {
   @level.raycast_blocks(
     self.chunk_runtime.chunk_map(),

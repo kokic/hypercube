@@ -3,7 +3,6 @@ import {
   "kokic/cubical/voxel/storage",
   "moonbitlang/core/hashmap",
   "moonbitlang/core/env",
-  "moonbitlang/core/json",
   "moonbitlang/core/string",
   "kokic/cubical/core/schema",
   "kokic/cubical/camera",

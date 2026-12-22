@@ -1,6 +1,6 @@
 import {
-  "moonbitlang/core/json",
   "kokic/mooncraft/level",
+  "moonbitlang/core/json",
   "kokic/mooncraft/player",
   "kokic/mooncraft/entity",
 }
