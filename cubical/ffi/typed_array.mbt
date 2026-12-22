@@ -19,6 +19,14 @@ pub extern "js" fn Uint8Array::get(self : Uint8Array, index : Int32) -> Int32 =
   #| (array, index) => array[index]
 
 ///|
+pub extern "js" fn Uint8Array::set(
+  self : Uint8Array,
+  index : Int32,
+  value : Int32,
+) -> Unit =
+  #| (array, index, value) => { array[index] = value; }
+
+///|
 pub extern "js" fn Uint8Array::buffer(self : Uint8Array) -> ArrayBuffer =
   #| (array) => array.buffer
 

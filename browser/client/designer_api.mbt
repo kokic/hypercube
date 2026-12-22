@@ -143,35 +143,52 @@ pub fn register_designer_api(game : GameRuntime) -> Unit {
   @ffi.cast_global_set(
     "mcParseBlueprintCommand", @designer.parse_blueprint_command,
   )
-  @ffi.cast_global_set("mcExportBlueprint", (
-    name : String,
-    x0 : Int32,
-    y0 : Int32,
-    z0 : Int32,
-    x1 : Int32,
-    y1 : Int32,
-    z1 : Int32,
-  ) => {
+  @ffi.cast_global_set("mcExportBlueprint", (name : String) => {
+    let half_x = @level.DESIGN_WORLD_X_SIZE / 2
+    let half_z = @level.DESIGN_WORLD_Z_SIZE / 2
     capture_design_world(
       name,
       game.chunk_runtime.chunk_map(),
       game.chunk_runtime.chunk_size,
-      x0,
-      y0,
-      z0,
-      x1,
-      y1,
-      z1,
+      -half_x,
+      @level.DESIGN_MIN_Y,
+      -half_z,
+      half_x - 1,
+      @level.DESIGN_MAX_Y,
+      half_z - 1,
       @level.DESIGN_MIN_Y,
     ).encode()
   })
-  @ffi.cast_global_set("mcLoadBlueprint", (
-    text : String,
-    wx : Int32,
-    wy : Int32,
-    wz : Int32,
-  ) => load_blueprint_into_world(game.chunk_runtime, text, wx, wy, wz) is Ok(_))
-  @ffi.cast_global_set("mcResetDesignWorld", () => {
-    reset_design_world(game.chunk_runtime)
+  @ffi.cast_global_set("mcOpenBlueprint", (text : String) => {
+    FlattenResult::from(game.open_blueprint(text))
   })
+}
+
+///|
+/// Validate before clearing the canvas. The browser supplies only file contents.
+fn GameRuntime::open_blueprint(
+  self : GameRuntime,
+  text : String,
+) -> Result[String, String] {
+  guard @designer.Blueprint::decode(text) is Some(blueprint) else {
+    Err("Blueprint failed to load")
+  }
+  guard self.raycast(
+      self.player_camera(),
+      distance=BLUEPRINT_PLACEMENT_DISTANCE,
+    )
+    is Some(hit) &&
+    !hit.prev.is_null() else {
+    Err("No block in sight for placement")
+  }
+  let target : Array[Int32] = hit.prev.cast_to()
+  reset_design_world(self.chunk_runtime)
+  @designer.place_blueprint(
+    blueprint,
+    (x, y, z, id) => ignore(self.chunk_runtime.set_block(x, y, z, id)),
+    target[0],
+    target[1],
+    target[2],
+  )
+  Ok("Opened blueprint")
 }

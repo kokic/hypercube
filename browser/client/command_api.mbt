@@ -12,19 +12,6 @@ fn register_command_api(game : GameRuntime) -> Unit {
       ),
     )
   })
-  @ffi.cast_global_set("mcRequestZombieNavigation", (
-    wx : Int32,
-    wy : Int32,
-    wz : Int32,
-  ) => {
-    game.mob_runtime.request_zombie_0_navigation(
-      game.chunk_runtime.chunk_map(),
-      game.chunk_runtime.chunk_size,
-      wx,
-      wy,
-      wz,
-    )
-  })
   @ffi.cast_global_set("mcTickEntityRuntime", (
     renderer : @gltf.GltfRenderer,
     delta : Double,

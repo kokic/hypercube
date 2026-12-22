@@ -39,9 +39,4 @@ fn register_game_tick_api(game : GameRuntime) -> Unit {
     registry : @block.RenderRegistry,
     delta : Double,
   ) => game.tick(registry, delta))
-  @ffi.cast_global_set("mcMarkChunkBlockChanged", (
-    wx : Int32,
-    wy : Int32,
-    wz : Int32,
-  ) => game.chunk_runtime.mark_block_changed(wx, wy, wz))
 }

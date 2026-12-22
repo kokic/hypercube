@@ -33,7 +33,12 @@ fn GameRuntime::load_save(
       velocity_y=saved_player.velocity_y(),
     ),
   )
-  ignore(self.player_runtime.restore_inventory(payload.inventory()))
+  let inventory = self.player_runtime.restore_inventory(payload.inventory())
+  for index, slot in inventory.hotbar_slots {
+    ignore(
+      self.player_runtime.set_hotbar_slot(index, resolve_hotbar_slot(slot)),
+    )
+  }
   for delta in payload.block_deltas() {
     self.chunk_runtime.load_block_delta(delta.x, delta.y, delta.z, delta.id)
   }

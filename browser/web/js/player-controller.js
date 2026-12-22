@@ -17,8 +17,6 @@ function createPlayerController({
     position: [0, 0, 0],
     yaw: 0,
     pitch: 0,
-    entityHeight: 1.8,
-    entityRadius: 0.3,
   };
   const keys = new Set();
   let isRun = false;
@@ -42,8 +40,6 @@ function createPlayerController({
     state.position[2] = position[2];
     state.yaw = yaw;
     state.pitch = pitch;
-    state.entityHeight = Number(snapshot?.entity_height ?? 1.8);
-    state.entityRadius = Number(snapshot?.entity_radius ?? 0.3);
     return state;
   };
 

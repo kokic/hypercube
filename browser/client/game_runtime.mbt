@@ -22,7 +22,7 @@ fn GameRuntime::tick(
   {
     chunk,
     player,
-    inventory: self.player_runtime.inventory_snapshot(),
+    inventory: self.inventory_view(),
     render_distance: self.chunk_runtime.render_distance(),
   }
 }
