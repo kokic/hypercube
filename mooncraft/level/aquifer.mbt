@@ -14,8 +14,8 @@ const AQUIFER_FIELD_BASE_DEPTH : Double = 24.0
 fn aquifer_fluid_at(
   world : World,
   column : TerrainColumn,
-  wy : Int,
-  top_solid_wy : Int,
+  wy : Int32,
+  top_solid_wy : Int32,
 ) -> TerrainFluid {
   if wy > top_solid_wy && wy <= world.sea_level() {
     return Water
@@ -39,8 +39,7 @@ fn aquifer_fluid_at(
     SEA_LEVEL.to_double() - AQUIFER_FIELD_BASE_DEPTH,
   )
   let level_amplitude = 11.0 / world.terrain_field_scale()
-  let water_level = (base_level + (level_noise * level_amplitude).round())
-    .to_int()
+  let water_level = (base_level + (level_noise * level_amplitude).round()).to_int()
   guard wy <= water_level else { Air }
   let barrier = world.terrain_noise.aquifer_barrier.gen3d(
     (x - 127.0) * 0.026,

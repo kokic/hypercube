@@ -1,5 +1,5 @@
 ///|
-fn component_count(type_name : String) -> Int raise GltfError {
+fn component_count(type_name : String) -> Int32 raise GltfError {
   match type_name {
     "SCALAR" => 1
     "VEC2" => 2
@@ -10,7 +10,7 @@ fn component_count(type_name : String) -> Int raise GltfError {
 }
 
 ///|
-fn component_byte_size(component_type : Int) -> Int raise GltfError {
+fn component_byte_size(component_type : Int32) -> Int32 raise GltfError {
   if component_type == 5120 || component_type == 5121 {
     1
   } else if component_type == 5122 || component_type == 5123 {
@@ -25,8 +25,8 @@ fn component_byte_size(component_type : Int) -> Int raise GltfError {
 ///|
 fn read_component(
   view : @ffi.DataView,
-  offset : Int,
-  component_type : Int,
+  offset : Int32,
+  component_type : Int32,
 ) -> Float {
   if component_type == 5120 {
     Float::from_int(view.get_int8(offset))
@@ -49,11 +49,11 @@ fn read_component(
 /// Raises `GltfError` when the accessor type or component type is unsupported.
 pub fn read_accessor_values(
   buffer : @ffi.ArrayBuffer,
-  component_type : Int,
+  component_type : Int32,
   type_name : String,
-  count : Int,
-  byte_offset : Int,
-  byte_stride : Int,
+  count : Int32,
+  byte_offset : Int32,
+  byte_stride : Int32,
 ) -> @ffi.Float32Array raise GltfError {
   let comps = component_count(type_name)
   let comp_bytes = component_byte_size(component_type)
@@ -77,10 +77,10 @@ pub fn read_accessor_values(
 /// Raises `GltfError` when the component type is unsupported.
 pub fn read_indices(
   buffer : @ffi.ArrayBuffer,
-  component_type : Int,
-  count : Int,
-  byte_offset : Int,
-  byte_stride : Int,
+  component_type : Int32,
+  count : Int32,
+  byte_offset : Int32,
+  byte_stride : Int32,
 ) -> @ffi.Float32Array raise GltfError {
   let comp_bytes = component_byte_size(component_type)
   let stride = if byte_stride > 0 { byte_stride } else { comp_bytes }

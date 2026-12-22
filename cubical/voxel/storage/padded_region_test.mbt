@@ -6,7 +6,7 @@ test "padded sections preserve world coordinates across negative chunk boundarie
       (2, 5, (-3, -1, 1)),
       (1, 1, (0, 0, 0)),
     ] {
-    let lookups : Map[(Int, Int, Int), Int] = Map([])
+    let lookups : Map[(Int32, Int32, Int32), Int32] = Map([])
     let data = @storage.build_padded_region(
       chunk_size,
       region_size,
@@ -49,7 +49,7 @@ test "padded sections preserve world coordinates across negative chunk boundarie
 
 ///|
 test "missing chunks are cached and use the caller's empty value" {
-  let lookups : Map[(Int, Int, Int), Int] = Map([])
+  let lookups : Map[(Int32, Int32, Int32), Int32] = Map([])
   let data = @storage.build_padded_region(2, 2, (0, 0, 0), -1, (cx, cy, cz) => {
     let key = (cx, cy, cz)
     lookups[key] = lookups.get(key).unwrap_or(0) + 1

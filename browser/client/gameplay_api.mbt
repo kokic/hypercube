@@ -18,24 +18,24 @@ pub fn register_gameplay_api(world : @level.World) -> Unit {
   @ffi.cast_global_set("mcGetBlockShapeDesc", @block.get_shape_desc)
   @ffi.cast_global_set("mcGetBlockOutlineDesc", @block.get_outline_desc)
   @ffi.cast_global_set("mcComputePlacementState", (
-    internal_id : UInt,
-    block : Array[Int],
-    previous : Array[Int],
+    internal_id : UInt32,
+    block : Array[Int32],
+    previous : Array[Int32],
   ) => @block.compute_placement_state(internal_id, block, previous))
   @ffi.cast_global_set("mcUseItemOn", @item.use_item_on)
   @ffi.cast_global_set("mcUseItem", @item.use_item)
   @ffi.cast_global_set("mcItemIncludesLiquid", @item.item_includes_liquid)
   @ffi.cast_global_set("mcGetItemDisplayName", @i18n.item_display_name)
-  @ffi.cast_global_set("mcGetBiomeName", (wx : Int, wz : Int) => {
+  @ffi.cast_global_set("mcGetBiomeName", (wx : Int32, wz : Int32) => {
     @biome.name(world.biome_at(wx, wz))
   })
-  @ffi.cast_global_set("mcGetWaterTint", (wx : Int, wz : Int) => {
+  @ffi.cast_global_set("mcGetWaterTint", (wx : Int32, wz : Int32) => {
     let sample = world.climate_sample(wx, wz)
     let biome = world.biome_at(wx, wz)
     let (r, g, b, a) = @genus.Water::tint_for_sample(biome, sample)
     [r.to_double(), g.to_double(), b.to_double(), a.to_double()]
   })
-  @ffi.cast_global_set("mcGetLeafTint", (wx : Int, wz : Int) => {
+  @ffi.cast_global_set("mcGetLeafTint", (wx : Int32, wz : Int32) => {
     let (r, g, b, a) = @genus.OakLeaves::tint_for_sample(
       world.climate_sample(wx, wz),
     )

@@ -11,7 +11,7 @@ fn World::terrain_field_scale(self : World) -> Double {
 
 ///|
 /// World Y of this world's sea level.
-pub fn World::sea_level(self : World) -> Int {
+pub fn World::sea_level(self : World) -> Int32 {
   match self.kind {
     WorldType::Finite => FINITE_SEA_LEVEL
     _ => SEA_LEVEL
@@ -20,20 +20,20 @@ pub fn World::sea_level(self : World) -> Int {
 
 ///|
 /// Canonical-field X for a world X.
-fn World::terrain_field_x(self : World, wx : Int) -> Double {
+fn World::terrain_field_x(self : World, wx : Int32) -> Double {
   wx.to_double() * self.terrain_field_scale()
 }
 
 ///|
 /// Canonical-field Z for a world Z.
-fn World::terrain_field_z(self : World, wz : Int) -> Double {
+fn World::terrain_field_z(self : World, wz : Int32) -> Double {
   wz.to_double() * self.terrain_field_scale()
 }
 
 ///|
 /// Canonical-field Y for a world Y. Finite recenters its sea level and compresses
 /// the field so its whole vertical range fits the shorter world.
-fn World::terrain_field_y(self : World, wy : Int) -> Double {
+fn World::terrain_field_y(self : World, wy : Int32) -> Double {
   match self.kind {
     WorldType::Finite =>
       SEA_LEVEL.to_double() +
@@ -56,6 +56,6 @@ fn World::terrain_wy_at_field_y(self : World, field_y : Double) -> Double {
 ///|
 /// World Y of the deepslate transition, so it keeps the same field depth in
 /// both the tall Infinite field and the compressed Finite field.
-fn World::deepslate_level(self : World) -> Int {
+fn World::deepslate_level(self : World) -> Int32 {
   self.terrain_wy_at_field_y(0.0).round().to_int()
 }

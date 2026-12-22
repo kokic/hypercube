@@ -11,27 +11,27 @@ priv enum ColumnGenerationStage {
 /// chunks remain private until every terrain and feature step finishes.
 pub struct ChunkColumnGeneration {
   column_key : String
-  advance_impl : (Int) -> Bool
+  advance_impl : (Int32) -> Bool
   completed_chunks_impl : () -> Array[Chunk]?
 }
 
 ///|
 priv struct ChunkColumnGenerationState {
   world : World
-  chunk_x : Int
-  chunk_z : Int
+  chunk_x : Int32
+  chunk_z : Int32
   chunks : Array[Chunk]
   columns : Array[TerrainColumnSample]
   palette : TerrainBlockPalette
   mut stage : ColumnGenerationStage
-  mut next_index : Int
+  mut next_index : Int32
 }
 
 ///|
 pub fn World::begin_chunk_column_generation(
   world : World,
-  chunk_x : Int,
-  chunk_z : Int,
+  chunk_x : Int32,
+  chunk_z : Int32,
 ) -> ChunkColumnGeneration {
   let chunks : Array[Chunk] = []
   let chunk_min_y = @util.floor_div(world.min_y(), CHUNK_Y_SIZE)
@@ -48,7 +48,11 @@ pub fn World::begin_chunk_column_generation(
     chunks,
     columns: [],
     palette: TerrainBlockPalette::new(),
-    stage: if generates_terrain { SampleColumns } else { Complete },
+    stage: if generates_terrain {
+      SampleColumns
+    } else {
+      Complete
+    },
     next_index: 0,
   }
   {
@@ -125,7 +129,7 @@ fn ChunkColumnGenerationState::place_trees(
 /// Returns true only after the complete vertical column is ready to publish.
 fn ChunkColumnGenerationState::advance(
   self : ChunkColumnGenerationState,
-  work_budget : Int,
+  work_budget : Int32,
 ) -> Bool {
   guard work_budget > 0 else { return self.stage is Complete }
   for _ in 0..<work_budget {
@@ -153,7 +157,7 @@ fn ChunkColumnGenerationState::completed_chunks(
 ///|
 pub fn ChunkColumnGeneration::advance(
   self : ChunkColumnGeneration,
-  work_budget : Int,
+  work_budget : Int32,
 ) -> Bool {
   (self.advance_impl)(work_budget)
 }
@@ -170,8 +174,8 @@ pub fn ChunkColumnGeneration::completed_chunks(
 /// then consumed by every chunk at that position.
 fn generate_terrain_chunk_column(
   world : World,
-  chunk_x : Int,
-  chunk_z : Int,
+  chunk_x : Int32,
+  chunk_z : Int32,
 ) -> Array[Chunk] {
   let generation = world.begin_chunk_column_generation(chunk_x, chunk_z)
   while !generation.advance(64) {

@@ -1,9 +1,9 @@
 ///|
 pub extern "js" fn notify_block_changed(
-  wx : Int,
-  wy : Int,
-  wz : Int,
-  id : UInt,
+  wx : Int32,
+  wy : Int32,
+  wz : Int32,
+  id : UInt32,
 ) -> Unit =
   #| (wx, wy, wz, id) => {
   #|   const callback = globalThis.mcOnBlockChanged;

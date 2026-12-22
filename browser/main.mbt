@@ -53,9 +53,9 @@ pub fn initialize_global_constants() -> Unit {
 /// Create the selected world and publish the complete browser client API.
 #export_name("launchGame")
 pub fn launch_game(
-  seed : UInt,
+  seed : UInt32,
   world_type_name : String,
-  height : Int,
+  height : Int32,
   save_text : String,
 ) -> Unit {
   launch_world(
@@ -85,9 +85,9 @@ pub fn decode_save_summary(text : String) -> @save.SaveSummary? {
 
 ///|
 fn launch_world(
-  seed : UInt,
+  seed : UInt32,
   world_type_name : String,
-  height : Int,
+  height : Int32,
   save_text : String,
   mode : @client.LaunchMode,
 ) -> Unit {
@@ -107,7 +107,7 @@ fn launch_world(
 /// complete, consistent client contract.
 fn initialize_client(
   world : @level.World,
-  chunk_data : Array[UInt],
+  chunk_data : Array[UInt32],
   save_text : String,
   mob_runtime : @mob.MobRuntime,
   mode : @client.LaunchMode,

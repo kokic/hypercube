@@ -1,20 +1,20 @@
 ///|
 pub(all) struct TerrainColumn {
-  wx : Int
-  wz : Int
+  wx : Int32
+  wz : Int32
   sample : @biome.BiomeSample
   biome : @biome.Biome
   surface_biome : @biome.Biome
-  plain : Int
-  surface : Int
+  plain : Int32
+  surface : Int32
 }
 
 ///|
 /// Sample the same climate coordinates used by this world's terrain generator.
 pub fn World::climate_sample(
   self : World,
-  wx : Int,
-  wz : Int,
+  wx : Int32,
+  wz : Int32,
 ) -> @biome.BiomeSample {
   match self.kind {
     Infinite | Finite =>
@@ -27,7 +27,7 @@ pub fn World::climate_sample(
 }
 
 ///|
-fn terrain_column(world : World, wx : Int, wz : Int) -> TerrainColumn {
+fn terrain_column(world : World, wx : Int32, wz : Int32) -> TerrainColumn {
   let sample = world.climate_sample(wx, wz)
   let shape = TerrainShape::from_climate(sample)
   let surface = preliminary_surface_height(shape, world)
@@ -39,7 +39,7 @@ fn terrain_column(world : World, wx : Int, wz : Int) -> TerrainColumn {
 
 ///|
 /// Surface biome used by this world's terrain palette and vegetation.
-pub fn World::biome_at(self : World, wx : Int, wz : Int) -> @biome.Biome {
+pub fn World::biome_at(self : World, wx : Int32, wz : Int32) -> @biome.Biome {
   match self.kind {
     Infinite | Finite => terrain_column(self, wx, wz).surface_biome
     _ => @biome.biome_from_sample(self.climate_sample(wx, wz))

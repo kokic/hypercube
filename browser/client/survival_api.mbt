@@ -10,5 +10,5 @@ pub fn register_survival_api(game : GameRuntime) -> Unit {
   @ffi.cast_global_set("mcHealPlayer", (amount : Double) => {
     game.player_runtime.heal(amount)
   })
-  @ffi.cast_global_set("mcRespawnPlayer", () => { game.player_runtime.respawn() })
+  @ffi.cast_global_set("mcRespawnPlayer", () => game.player_runtime.respawn())
 }

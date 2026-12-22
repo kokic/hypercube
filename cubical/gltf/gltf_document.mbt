@@ -28,7 +28,7 @@ fn parse_nodes(root : Json) -> Array[GltfNode] {
 ///|
 priv struct GltfMaterialMeta {
   name : String?
-  texture_index : Int
+  texture_index : Int32
   factor_r : Float
   factor_g : Float
   factor_b : Float
@@ -40,7 +40,7 @@ priv struct GltfMaterialMeta {
 
 ///|
 /// Shared material metadata extraction (base color factor, alpha mode, etc.).
-fn parse_material_meta(root : Json, index : Int) -> GltfMaterialMeta {
+fn parse_material_meta(root : Json, index : Int32) -> GltfMaterialMeta {
   let definitions = json_array(json_field(json_object(root), "materials"))
   guard definitions.get(index) is Some(definition) else {
     return GltfMaterialMeta::{
@@ -81,7 +81,7 @@ fn parse_material_meta(root : Json, index : Int) -> GltfMaterialMeta {
 }
 
 ///|
-fn parse_roots(root : Json) -> Array[Int] {
+fn parse_roots(root : Json) -> Array[Int32] {
   let root_json = json_object(root)
   let scenes = json_array(json_field(root_json, "scenes"))
   let scene_index = json_int(json_field(root_json, "scene"))

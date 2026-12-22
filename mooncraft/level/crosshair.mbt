@@ -1,7 +1,7 @@
 ///|
 pub fn crosshair_block(
-  chunk_map~ : @hashmap.HashMap[String, Array[UInt]],
-  chunk_size~ : Int,
+  chunk_map~ : @hashmap.HashMap[String, Array[UInt32]],
+  chunk_size~ : Int32,
   player_position~ : Array[Double],
   player_eye_height~ : Double,
   player_yaw~ : Double,

@@ -2,8 +2,8 @@
 pub fn use_item_on(
   name : String,
   category : String,
-  block : Array[Int],
-  prev : Array[Int],
+  block : Array[Int32],
+  prev : Array[Int32],
   click : (Float, Float, Float),
 ) -> UseOnAction {
   // STATUS: COMPLETE - dispatches current block placement and item-on-block

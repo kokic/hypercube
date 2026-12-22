@@ -6,31 +6,31 @@
 pub let crop_circle_texts : Array[String] = []
 
 ///|
-const GLYPH_WIDTH : Int = 5
+const GLYPH_WIDTH : Int32 = 5
 
 ///|
-const GLYPH_HEIGHT : Int = 7
+const GLYPH_HEIGHT : Int32 = 7
 
 ///|
-const GLYPH_ADVANCE : Int = GLYPH_WIDTH + 1
+const GLYPH_ADVANCE : Int32 = GLYPH_WIDTH + 1
 
 ///|
-const CROP_TEXT_X_MIN : Int = -64
+const CROP_TEXT_X_MIN : Int32 = -64
 
 ///|
-const CROP_TEXT_X_MAX : Int = 64
+const CROP_TEXT_X_MAX : Int32 = 64
 
 ///|
-const CROP_TEXT_Z_START : Int = -108
+const CROP_TEXT_Z_START : Int32 = -108
 
 ///|
-const CROP_TEXT_Z_STEP : Int = 72
+const CROP_TEXT_Z_STEP : Int32 = 72
 
 ///|
-const CROP_TEXT_Z_JITTER : Int = 2
+const CROP_TEXT_Z_JITTER : Int32 = 2
 
 ///|
-fn hash01(seed : Int, salt : Int) -> Double {
+fn hash01(seed : Int32, salt : Int32) -> Double {
   let n = seed * 110351 + salt * 92317 + 7919
   @util.clamp01((@util.Noise::fast(n) + 1.0) * 0.5)
 }
@@ -105,7 +105,7 @@ fn glyph_for_code(code : UInt16) -> Array[String]? {
 }
 
 ///|
-fn text_pixel_width(text : String) -> Int {
+fn text_pixel_width(text : String) -> Int32 {
   let mut width = 0
   for i in 0..<text.length() {
     let glyph_width = glyph_for_code(text[i]).map_or(3, _ => GLYPH_ADVANCE)
@@ -116,11 +116,11 @@ fn text_pixel_width(text : String) -> Int {
 
 ///|
 fn place_pixel_text(
-  set_block : (Int, Int, Int, UInt) -> Unit,
+  set_block : (Int32, Int32, Int32, UInt32) -> Unit,
   text : String,
-  start_x : Int,
-  y : Int,
-  start_z : Int,
+  start_x : Int32,
+  y : Int32,
+  start_z : Int32,
   filler : @block.BlockId,
 ) -> Unit {
   let mut cursor = 0
@@ -146,10 +146,10 @@ fn place_pixel_text(
 /// Place seed-stable crop-circle text once per configured line.
 /// Caller can invoke per chunk; set_block should clip to local chunk.
 pub fn place_crop_circle_texts_flat(
-  set_block : (Int, Int, Int, UInt) -> Unit,
-  world_seed : Int,
-  surface_y : Int,
-  filler? : @block.BlockId = @block.lookup_by_name("grass_path")
+  set_block : (Int32, Int32, Int32, UInt32) -> Unit,
+  world_seed : Int32,
+  surface_y : Int32,
+  filler~ : @block.BlockId = @block.lookup_by_name("grass_path")
     .unwrap()
     .internal_id(),
 ) -> Unit {

@@ -1,7 +1,10 @@
 ///|
-fn collected_blocks() -> (Array[Array[Int]], (Int, Int, Int, UInt) -> Unit) {
-  let out : Array[Array[Int]] = []
-  let set_block = (x : Int, y : Int, z : Int, id : UInt) => {
+fn collected_blocks() -> (
+  Array[Array[Int32]],
+  (Int32, Int32, Int32, UInt32) -> Unit,
+) {
+  let out : Array[Array[Int32]] = []
+  let set_block = (x : Int32, y : Int32, z : Int32, id : UInt32) => {
     out.push([x, y, z, id.reinterpret_as_int()])
   }
   (out, set_block)

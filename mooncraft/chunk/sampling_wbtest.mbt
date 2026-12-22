@@ -9,8 +9,12 @@ test "section sampling includes adjacent chunks and missing cells are air" {
     render_distance=0,
   )
   runtime.chunk_map.clear()
-  runtime.chunk_map[@level.chunk_key_by_chunk_xyz(-1, 0, 0)] = Array::make(4096, stone)
-  runtime.chunk_map[@level.chunk_key_by_chunk_xyz(0, 0, 0)] = Array::make(4096, water)
+  runtime.chunk_map[@level.chunk_key_by_chunk_xyz(-1, 0, 0)] = Array::make(
+    4096, stone,
+  )
+  runtime.chunk_map[@level.chunk_key_by_chunk_xyz(0, 0, 0)] = Array::make(
+    4096, water,
+  )
   let section : ChunkSection = {
     chunk_key: @level.chunk_key_by_chunk_xyz(-1, 0, 0),
     x: 1,

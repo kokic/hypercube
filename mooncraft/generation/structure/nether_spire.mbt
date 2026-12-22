@@ -2,13 +2,13 @@
 // STATUS: COMPLETE - fixed blueprint structure used by finite-world generation.
 // STATUS: NEEDS_ADJUSTMENT - placement is authored as one hard-coded structure;
 // add rotation/variants before reusing it as a general structure system.
-pub const NETHER_SPIRE_SIZE : Int = 17
+pub const NETHER_SPIRE_SIZE : Int32 = 17
 
 ///|
-pub const NETHER_SPIRE_HEIGHT : Int = 35
+pub const NETHER_SPIRE_HEIGHT : Int32 = 35
 
 ///|
-pub const NETHER_SPIRE_LAYER_Y_MIN : Int = -4
+pub const NETHER_SPIRE_LAYER_Y_MIN : Int32 = -4
 
 ///|
 /// Blueprint mark
@@ -219,11 +219,11 @@ let layers : Array[Array[String]] = [
 ///|
 /// Place a 17x35x17 netherrack spire from blueprint (no reactor core).
 pub fn place_nether_spire(
-  set_block : (Int, Int, Int, UInt) -> Unit,
-  center_x : Int,
-  base_y : Int,
-  center_z : Int,
-  filler? : @block.BlockId = @block.lookup_by_name("netherrack")
+  set_block : (Int32, Int32, Int32, UInt32) -> Unit,
+  center_x : Int32,
+  base_y : Int32,
+  center_z : Int32,
+  filler~ : @block.BlockId = @block.lookup_by_name("netherrack")
     .unwrap()
     .internal_id(),
 ) -> Unit {

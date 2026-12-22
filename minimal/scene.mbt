@@ -5,7 +5,7 @@ pub struct Scene {
 }
 
 ///|
-pub fn Scene::new(background? : String = "#000000") -> Scene {
+pub fn Scene::new(background~ : String = "#000000") -> Scene {
   { world: @voxel.World::new(), background: @util.rgba(background), }
 }
 

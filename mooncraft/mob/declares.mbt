@@ -18,9 +18,9 @@ pub fn MobSpawnRequest::new(
   x : Double,
   y : Double,
   z : Double,
-  animation? : String = "none",
-  upside_down? : Bool = false,
-  yaw? : Double = 0.0,
+  animation~ : String = "none",
+  upside_down~ : Bool = false,
+  yaw~ : Double = 0.0,
   scale : Array[Double],
 ) -> MobSpawnRequest {
   { id, kind, x, y, z, animation, upside_down, yaw, scale, }

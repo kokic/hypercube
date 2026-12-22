@@ -13,7 +13,7 @@ pub(all) enum LaunchMode {
 /// Create the authoritative CPU-side runtime and publish its stateful API.
 pub fn register_runtime_api(
   world : @level.World,
-  chunk_data : Array[UInt],
+  chunk_data : Array[UInt32],
   save_text : String,
   mob_runtime : @mob.MobRuntime,
   mode : LaunchMode,
@@ -38,14 +38,10 @@ fn register_game_tick_api(game : GameRuntime) -> Unit {
   @ffi.cast_global_set("mcTickGame", (
     registry : @block.RenderRegistry,
     delta : Double,
-  ) => {
-    game.tick(registry, delta)
-  })
+  ) => game.tick(registry, delta))
   @ffi.cast_global_set("mcMarkChunkBlockChanged", (
-    wx : Int,
-    wy : Int,
-    wz : Int,
-  ) => {
-    game.chunk_runtime.mark_block_changed(wx, wy, wz)
-  })
+    wx : Int32,
+    wy : Int32,
+    wz : Int32,
+  ) => game.chunk_runtime.mark_block_changed(wx, wy, wz))
 }

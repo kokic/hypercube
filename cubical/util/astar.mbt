@@ -2,10 +2,11 @@
 /// A weighted edge from the current node to `node`.
 ///
 /// `cost` must be non-negative for A*'s optimality guarantee to hold.
+#derive(Debug)
 pub(all) struct AStarNeighbor[Node] {
   node : Node
   cost : Double
-} derive(Debug)
+}
 
 ///|
 pub extend AStarNeighbor with Debug::{to_repr}
@@ -23,10 +24,11 @@ pub fn[Node] AStarNeighbor::new(
 ///
 /// `nodes` includes both the start node and the goal node. `cost` is the total
 /// path cost accumulated from neighbor edge costs.
+#derive(Debug)
 pub(all) struct AStarPath[Node] {
   nodes : Array[Node]
   cost : Double
-} derive(Debug)
+}
 
 ///|
 pub extend AStarPath with Debug::{to_repr}
@@ -40,7 +42,9 @@ priv struct AStarOpenEntry[Node, Key] {
 }
 
 ///|
-fn[Node, Key] best_open_index(open : Array[AStarOpenEntry[Node, Key]]) -> Int? {
+fn[Node, Key] best_open_index(
+  open : Array[AStarOpenEntry[Node, Key]],
+) -> Int32? {
   guard !open.is_empty() else { None }
   let mut best = 0
   for i in 1..<open.length() {

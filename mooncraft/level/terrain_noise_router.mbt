@@ -24,7 +24,7 @@ pub struct TerrainNoiseRouter {
 }
 
 ///|
-fn salted_seed(seed : UInt, salt : UInt) -> UInt {
+fn salted_seed(seed : UInt32, salt : UInt32) -> UInt32 {
   let mut value = seed ^ salt
   value = (value ^ (value >> 16)) * 0x7feb352dU
   value = (value ^ (value >> 15)) * 0x846ca68bU
@@ -32,8 +32,8 @@ fn salted_seed(seed : UInt, salt : UInt) -> UInt {
 }
 
 ///|
-fn TerrainNoiseRouter::new(seed : UInt) -> TerrainNoiseRouter {
-  let source = (salt : UInt) => {
+fn TerrainNoiseRouter::new(seed : UInt32) -> TerrainNoiseRouter {
+  let source = (salt : UInt32) => {
     @util.PerlinNoise::new(seed=salted_seed(seed, salt))
   }
   {

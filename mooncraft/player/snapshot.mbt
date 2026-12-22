@@ -1,4 +1,5 @@
 ///|
+#derive(Debug)
 pub struct PlayerSnapshot {
   position : Array[Double]
   yaw : Double
@@ -13,7 +14,7 @@ pub struct PlayerSnapshot {
   hunger : Double
   air : Double
   dead : Bool
-} derive(Debug)
+}
 
 ///|
 pub extend PlayerSnapshot with Debug::{to_repr}

@@ -1,7 +1,7 @@
 ///|
 priv struct SectionMeshes {
-  mut mesh_min_y : Int
-  mut mesh_max_y : Int
+  mut mesh_min_y : Int32
+  mut mesh_max_y : Int32
   dirty_sections : @hashmap.HashMap[String, ChunkSection]
   rendered_sections : @hashmap.HashMap[String, ChunkSection]
   dirty_colors : @hashmap.HashMap[String, ChunkSection]
@@ -10,8 +10,8 @@ priv struct SectionMeshes {
 ///|
 fn ChunkRuntime::mark_loaded_neighbor_boundaries_dirty(
   self : ChunkRuntime,
-  x : Int,
-  z : Int,
+  x : Int32,
+  z : Int32,
 ) -> Unit {
   for offset in [(-1, 0, 0), (1, 0, 0), (0, 0, -1), (0, 0, 1)] {
     let (dx, _, dz) = offset
@@ -42,9 +42,9 @@ fn ChunkRuntime::remove_chunk_sections(
 ///|
 fn ChunkRuntime::mark_section_by_world(
   self : ChunkRuntime,
-  wx : Int,
-  wy : Int,
-  wz : Int,
+  wx : Int32,
+  wy : Int32,
+  wz : Int32,
 ) -> Unit {
   let address = @level.BlockAddress::new(self.chunk_size, wx, wy, wz)
   let chunk_key = address.chunk_key()
@@ -84,9 +84,9 @@ fn ChunkRuntime::section_has_non_air(
 fn ChunkRuntime::mark_section_dirty(
   self : ChunkRuntime,
   chunk_key : String,
-  sx : Int,
-  sy : Int,
-  sz : Int,
+  sx : Int32,
+  sy : Int32,
+  sz : Int32,
 ) -> Unit {
   let section = ChunkSection::{ chunk_key, x: sx, y: sy, z: sz, }
   guard self.section_in_mesh_window(section) else { return }
@@ -106,13 +106,14 @@ fn ChunkRuntime::section_in_mesh_window(
   let (_, chunk_y, _) = @level.chunk_xyz_by_chunk_key(section.chunk_key)
   let section_min_y = chunk_y * self.chunk_size + section.y * self.section_size
   let section_max_y = section_min_y + self.section_size - 1
-  section_max_y >= self.meshes.mesh_min_y && section_min_y <= self.meshes.mesh_max_y
+  section_max_y >= self.meshes.mesh_min_y &&
+  section_min_y <= self.meshes.mesh_max_y
 }
 
 ///|
 fn ChunkRuntime::refresh_mesh_window(
   self : ChunkRuntime,
-  center_y : Int,
+  center_y : Int32,
 ) -> Unit {
   self.lighting.light_center_y = center_y
   let min_y = (center_y - VERTICAL_MESH_RADIUS).clamp(
@@ -123,9 +124,17 @@ fn ChunkRuntime::refresh_mesh_window(
     min=self.world.min_y(),
     max=self.world.max_y(),
   )
-  guard min_y != self.meshes.mesh_min_y || max_y != self.meshes.mesh_max_y else { return }
-  let old_min_section = @util.floor_div(self.meshes.mesh_min_y, self.section_size)
-  let old_max_section = @util.floor_div(self.meshes.mesh_max_y, self.section_size)
+  guard min_y != self.meshes.mesh_min_y || max_y != self.meshes.mesh_max_y else {
+    return
+  }
+  let old_min_section = @util.floor_div(
+    self.meshes.mesh_min_y,
+    self.section_size,
+  )
+  let old_max_section = @util.floor_div(
+    self.meshes.mesh_max_y,
+    self.section_size,
+  )
   self.meshes.mesh_min_y = min_y
   self.meshes.mesh_max_y = max_y
   let min_section = @util.floor_div(min_y, self.section_size)
@@ -175,10 +184,10 @@ fn ChunkRuntime::mark_chunk_sections_dirty(
 ///|
 fn ChunkRuntime::mark_column_boundary_dirty(
   self : ChunkRuntime,
-  x : Int,
-  z : Int,
-  dx : Int,
-  dz : Int,
+  x : Int32,
+  z : Int32,
+  dx : Int32,
+  dz : Int32,
 ) -> Unit {
   let max_section = self.sections_per_axis - 1
   for y in self.chunk_min_y..<=self.chunk_max_y {
@@ -205,8 +214,8 @@ fn ChunkRuntime::mark_column_boundary_dirty(
 ///|
 fn ChunkRuntime::mark_column_chunks_dirty(
   self : ChunkRuntime,
-  x : Int,
-  z : Int,
+  x : Int32,
+  z : Int32,
 ) -> Unit {
   for y in self.chunk_min_y..<=self.chunk_max_y {
     let key = @level.chunk_key_by_chunk_xyz(x, y, z)
@@ -234,7 +243,7 @@ pub fn ChunkRuntime::invalidate_loaded_sections(self : ChunkRuntime) -> Unit {
 }
 
 ///|
-fn SectionMeshes::new(min_y : Int, max_y : Int) -> SectionMeshes {
+fn SectionMeshes::new(min_y : Int32, max_y : Int32) -> SectionMeshes {
   {
     mesh_min_y: min_y,
     mesh_max_y: max_y,

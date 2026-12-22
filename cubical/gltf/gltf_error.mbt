@@ -11,7 +11,7 @@
 pub suberror GltfError {
   InvalidGlb(String)
   UnsupportedAccessorType(String)
-  UnsupportedComponentType(Int)
+  UnsupportedComponentType(Int32)
 }
 
 ///|

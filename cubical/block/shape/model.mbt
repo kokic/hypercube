@@ -1,7 +1,7 @@
 ///|
 pub(all) struct FaceSource {
   faces : FaceLayerIndices
-  state : UInt
+  state : UInt32
 }
 
 ///|
@@ -14,7 +14,7 @@ pub(all) struct FaceOcclusion {
 pub type Vertex = (Float, Float, Float)
 
 ///|
-pub type FaceNormal = (Int, Int, Int)
+pub type FaceNormal = (Int32, Int32, Int32)
 
 ///|
 pub type FaceLayer = Float
@@ -42,11 +42,11 @@ pub type FaceEmitter = (
 ) -> Unit
 
 ///|
-pub type ColorEmitter = (Int, Float) -> Unit
+pub type ColorEmitter = (Int32, Float) -> Unit
 
 ///|
 pub(all) struct Model {
-  face_layer : (FaceSource, FaceName) -> Int
+  face_layer : (FaceSource, FaceName) -> Int32
   face_box : (FaceSource, FaceName) -> (
     (Float, Float, Float),
     (Float, Float, Float),

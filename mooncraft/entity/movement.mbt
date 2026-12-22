@@ -4,7 +4,7 @@ const POSITION_EPSILON : Double = 0.00001
 ///|
 priv struct MovementPlan {
   waypoints : Array[EntityPosition]
-  mut next_index : Int
+  mut next_index : Int32
   mut started : Bool
 }
 

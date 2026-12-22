@@ -1,18 +1,18 @@
 ///|
-const CHUNK_SIZE : Int = 16
+const CHUNK_SIZE : Int32 = 16
 
 ///|
 priv struct Chunk {
   cells : Array[@util.Rgba?]
-  mut count : Int
+  mut count : Int32
 }
 
 ///|
 /// Sparse, editable voxel storage. Missing cells are air. Each world owns its
 /// data and pending mesh updates; it has no game registry or browser callbacks.
 pub struct World {
-  priv chunks : Map[(Int, Int, Int), Chunk]
-  priv dirty : Map[(Int, Int, Int), Bool]
+  priv chunks : Map[(Int32, Int32, Int32), Chunk]
+  priv dirty : Map[(Int32, Int32, Int32), Bool]
 }
 
 ///|
@@ -21,7 +21,12 @@ pub fn World::new() -> World {
 }
 
 ///|
-pub fn World::get_block(self : World, x : Int, y : Int, z : Int) -> @util.Rgba? {
+pub fn World::get_block(
+  self : World,
+  x : Int32,
+  y : Int32,
+  z : Int32,
+) -> @util.Rgba? {
   let address = @geometry.BlockAddress::new(CHUNK_SIZE, x, y, z)
   self.chunks
   .get((address.cx, address.cy, address.cz))
@@ -34,9 +39,9 @@ pub fn World::get_block(self : World, x : Int, y : Int, z : Int) -> @util.Rgba? 
 /// invalidated too, including across diagonal chunk boundaries.
 pub fn World::set_block(
   self : World,
-  x : Int,
-  y : Int,
-  z : Int,
+  x : Int32,
+  y : Int32,
+  z : Int32,
   color : @util.Rgba?,
 ) -> Bool {
   let previous = self.get_block(x, y, z)
@@ -82,8 +87,8 @@ pub fn World::set_block(
 /// Fill a half-open box [min, max). Reversed or empty bounds do no work.
 pub fn World::fill(
   self : World,
-  min : (Int, Int, Int),
-  max : (Int, Int, Int),
+  min : (Int32, Int32, Int32),
+  max : (Int32, Int32, Int32),
   color : @util.Rgba?,
 ) -> Unit {
   let (x0, y0, z0) = min

@@ -2,7 +2,7 @@
 pub type Log
 
 ///|
-pub fn Log::unique_name(base : String, state : UInt) -> String {
+pub fn Log::unique_name(base : String, state : UInt32) -> String {
   match state {
     1 => "\{base}:x"
     2 => "\{base}:z"
@@ -14,9 +14,9 @@ pub fn Log::unique_name(base : String, state : UInt) -> String {
 /// Infer log placement state (axis) from the target block and previous hit.
 /// 0 => Y, 1 => X, 2 => Z
 pub fn Log::log_state_from_placement(
-  block : Array[Int],
-  prev : Array[Int],
-) -> UInt {
+  block : Array[Int32],
+  prev : Array[Int32],
+) -> UInt32 {
   @shape.FaceName::from_adjacent_blocks(block, prev)
   .map(face => @shape.FaceName::axis_index(face).reinterpret_as_uint())
   .unwrap_or(0)
@@ -24,7 +24,7 @@ pub fn Log::log_state_from_placement(
 
 ///|
 /// 0 => Y, 1 => X, 2 => Z
-pub fn Log::axis_from_state(state : UInt) -> Int {
+pub fn Log::axis_from_state(state : UInt32) -> Int32 {
   match state.reinterpret_as_int() {
     1 => 1
     2 => 2
@@ -33,7 +33,7 @@ pub fn Log::axis_from_state(state : UInt) -> Int {
 }
 
 ///|
-fn axis_from_dir(dx : Int, dy : Int, dz : Int) -> Int {
+fn axis_from_dir(dx : Int32, dy : Int32, dz : Int32) -> Int32 {
   if dx != 0 {
     1
   } else if dy != 0 {
@@ -46,7 +46,7 @@ fn axis_from_dir(dx : Int, dy : Int, dz : Int) -> Int {
 }
 
 ///|
-pub fn Log::rotate_uv(face : @shape.FaceGeom, state : UInt) -> Bool {
+pub fn Log::rotate_uv(face : @shape.FaceGeom, state : UInt32) -> Bool {
   let axis = Log::axis_from_state(state)
   let is_end_face = match axis {
     1 =>
@@ -73,7 +73,7 @@ pub fn Log::rotate_uv(face : @shape.FaceGeom, state : UInt) -> Bool {
 }
 
 ///|
-fn face_layer_log(info : @shape.FaceSource, face : @shape.FaceName) -> Int {
+fn face_layer_log(info : @shape.FaceSource, face : @shape.FaceName) -> Int32 {
   let end_layer = info.faces.pos_y
   let side_layer = info.faces.pos_x
   let axis = Log::axis_from_state(info.state)

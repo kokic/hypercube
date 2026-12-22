@@ -3,27 +3,27 @@ struct LightColumn {
   opacity : FixedArray[Byte]
   luminance : FixedArray[Byte]
   sky : FixedArray[Byte]
-  seeds : FixedArray[Int]
+  seeds : FixedArray[Int32]
 }
 
 ///|
 /// Derived optical data and direct sky, updated when terrain changes rather
 /// than re-reading the entire world height for every propagation task.
 pub struct LightCache {
-  size : Int
-  min_cy : Int
-  max_cy : Int
+  size : Int32
+  min_cy : Int32
+  max_cy : Int32
   columns : @hashmap.HashMap[String, LightColumn]
-  lookup : @hashmap.HashMap[UInt, (Byte, Byte)]
+  lookup : @hashmap.HashMap[UInt32, (Byte, Byte)]
 }
 
 ///|
 pub fn LightCache::new(
-  size : Int,
-  world_min_y : Int,
-  world_max_y : Int,
+  size : Int32,
+  world_min_y : Int32,
+  world_max_y : Int32,
 ) -> LightCache {
-  let lookup : @hashmap.HashMap[UInt, (Byte, Byte)] = @hashmap.HashMap([])
+  let lookup : @hashmap.HashMap[UInt32, (Byte, Byte)] = @hashmap.HashMap([])
   for entry in @block.collect_block_light_info() {
     lookup[entry[0].reinterpret_as_uint()] = (
       entry[1].to_byte(),
@@ -40,7 +40,7 @@ pub fn LightCache::new(
 }
 
 ///|
-fn direct_sky_below(above : Int, opacity : Int) -> Int {
+fn direct_sky_below(above : Int32, opacity : Int32) -> Int32 {
   if opacity >= MAX_LIGHT {
     0
   } else if opacity == 0 && (above == MAX_LIGHT || !ENABLE_SKY_FLOOD_FILL) {
@@ -59,7 +59,7 @@ fn direct_sky_below(above : Int, opacity : Int) -> Int {
 fn LightCache::refresh_shaft(
   self : LightCache,
   column : LightColumn,
-  xz : Int,
+  xz : Int32,
 ) -> Unit {
   let plane = self.size * self.size
   for i = column.sky.length() - plane + xz; i >= 0; i = i - plane {
@@ -83,9 +83,9 @@ fn LightCache::refresh_shaft(
 ///|
 pub fn LightCache::update_column(
   self : LightCache,
-  chunks : @hashmap.HashMap[String, Array[UInt]],
-  x : Int,
-  z : Int,
+  chunks : @hashmap.HashMap[String, Array[UInt32]],
+  x : Int32,
+  z : Int32,
 ) -> Unit {
   let cells = self.size * self.size * self.size
   let count = (self.max_cy - self.min_cy + 1) * cells
@@ -120,10 +120,10 @@ pub fn LightCache::update_column(
 /// Return whether opacity changed, requiring a vertical sky invalidation.
 pub fn LightCache::update_block(
   self : LightCache,
-  wx : Int,
-  wy : Int,
-  wz : Int,
-  id : UInt,
+  wx : Int32,
+  wy : Int32,
+  wz : Int32,
+  id : UInt32,
 ) -> Bool {
   let cx = @util.floor_div(wx, self.size)
   let cz = @util.floor_div(wz, self.size)
@@ -150,7 +150,11 @@ pub fn LightCache::update_block(
 }
 
 ///|
-pub fn LightCache::remove_column(self : LightCache, x : Int, z : Int) -> Unit {
+pub fn LightCache::remove_column(
+  self : LightCache,
+  x : Int32,
+  z : Int32,
+) -> Unit {
   self.columns.remove(chunk_column_key_by_chunk_xz(x, z))
 }
 

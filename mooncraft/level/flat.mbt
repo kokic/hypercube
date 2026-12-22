@@ -9,7 +9,7 @@ let default_flat_layer_blocks : Array[String] = [
 fn fill_flat(
   _world : World,
   chunk : Chunk,
-  flat_layer_names? : Array[String] = default_flat_layer_blocks,
+  flat_layer_names~ : Array[String] = default_flat_layer_blocks,
 ) -> Chunk {
   let air = @schema.AIR_ID
   let layer_ids = flat_layer_internal_ids(flat_layer_names)
@@ -34,7 +34,7 @@ fn fill_flat(
 
 ///|
 /// Resolve flat-layer names to long IDs (unknown names become air).
-fn flat_layer_internal_ids(flat_layer_blocks : Array[String]) -> Array[UInt] {
+fn flat_layer_internal_ids(flat_layer_blocks : Array[String]) -> Array[UInt32] {
   flat_layer_blocks.map(name => {
     @block.lookup_by_name(name)
     .map(block => block.internal_id())
@@ -44,6 +44,6 @@ fn flat_layer_internal_ids(flat_layer_blocks : Array[String]) -> Array[UInt] {
 
 ///|
 /// World Y of the top solid layer (grass) for the default flat world.
-pub fn flat_surface_height() -> Int {
+pub fn flat_surface_height() -> Int32 {
   default_flat_layer_blocks.length() - 1
 }

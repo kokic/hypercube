@@ -1,9 +1,9 @@
 ///|
 pub(all) struct ChunkEntry {
-  x : Int
-  y : Int
-  z : Int
-  data : Array[UInt]
+  x : Int32
+  y : Int32
+  z : Int32
+  data : Array[UInt32]
   light : Bytes
 }
 
@@ -14,7 +14,7 @@ pub(all) struct MeshData {
   layers : Array[Float]
   colors : Array[Float]
   normals : Array[Float]
-  count : Int
+  count : Int32
 }
 
 ///|

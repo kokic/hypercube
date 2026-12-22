@@ -1,8 +1,9 @@
 ///|
+#derive(Debug)
 pub struct Vec2[T] {
   x : T
   y : T
-} derive(Debug)
+}
 
 ///|
 pub extend Vec2 with Debug::{to_repr}

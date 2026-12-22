@@ -2,7 +2,7 @@
 const ZOMBIE_0_ID : String = "zombie_0"
 
 ///|
-fn demo_spawn_base_xz(world : @level.World) -> (Int, Int) {
+fn demo_spawn_base_xz(world : @level.World) -> (Int32, Int32) {
   let (chunk_x, chunk_z) = world.spawn_chunk_xz()
   let base_x = chunk_x * @level.CHUNK_X_SIZE + @player.SPAWN_LOCAL_X
   let base_z = chunk_z * @level.CHUNK_Z_SIZE + @player.SPAWN_LOCAL_Z

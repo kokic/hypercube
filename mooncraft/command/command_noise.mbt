@@ -1,18 +1,18 @@
 ///|
 /// width and depth of the generated square terrain plane (in blocks)
-const NOISE_DEFAULT_SIZE : Int = 16
+const NOISE_DEFAULT_SIZE : Int32 = 16
 
 ///|
 /// maximum terrain plane size (in blocks)
-const NOISE_MAX_SIZE : Int = 64
+const NOISE_MAX_SIZE : Int32 = 64
 
 ///|
 /// number of stacked noise layers; more octaves produces finer detail and more rugged terrain
-const NOISE_DEFAULT_OCTAVES : Int = 4
+const NOISE_DEFAULT_OCTAVES : Int32 = 4
 
 ///|
 /// maximum number of octaves
-const NOISE_MAX_OCTAVES : Int = 8
+const NOISE_MAX_OCTAVES : Int32 = 8
 
 ///|
 /// base spatial frequency of the noise; lower values yield smoother, broader features
@@ -36,34 +36,34 @@ const NOISE_MAX_AMPLITUDE : Double = 128.0
 
 ///|
 /// number of dirt/soil blocks placed above the stone layer, with grass on the very top
-const NOISE_DEFAULT_SOIL_DEPTH : Int = 3
+const NOISE_DEFAULT_SOIL_DEPTH : Int32 = 3
 
 ///|
 /// minimum soil layer thickness (in blocks)
-const NOISE_MIN_SOIL_DEPTH : Int = 1
+const NOISE_MIN_SOIL_DEPTH : Int32 = 1
 
 ///|
 /// maximum soil layer thickness (in blocks)
-const NOISE_MAX_SOIL_DEPTH : Int = 10
+const NOISE_MAX_SOIL_DEPTH : Int32 = 10
 
 ///|
 priv struct NoiseTarget {
   position : @schema.BlockPos
-  size : Int
-  seed : UInt
+  size : Int32
+  seed : UInt32
   frequency : Double
-  octaves : Int
+  octaves : Int32
   amplitude : Double
-  soil_depth : Int
+  soil_depth : Int32
 }
 
 ///|
-fn NoiseTarget::center_x(target : NoiseTarget) -> Int {
+fn NoiseTarget::center_x(target : NoiseTarget) -> Int32 {
   target.position.x + target.size / 2
 }
 
 ///|
-fn NoiseTarget::center_z(target : NoiseTarget) -> Int {
+fn NoiseTarget::center_z(target : NoiseTarget) -> Int32 {
   target.position.z + target.size / 2
 }
 

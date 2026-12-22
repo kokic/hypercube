@@ -23,7 +23,7 @@ pub type SixFacing
 ///    - source face lookup
 ///    - UV transform flags
 ///    so runtime mesh emission only does table lookups.
-const SIX_FACING_FACE_COUNT : Int = 6
+const SIX_FACING_FACE_COUNT : Int32 = 6
 
 ///|
 let all_faces : Array[@shape.FaceName] = [
@@ -36,12 +36,12 @@ let all_faces : Array[@shape.FaceName] = [
 ]
 
 ///|
-let all_states : Array[UInt] = [0, 1, 2, 3, 4, 5]
+let all_states : Array[UInt32] = [0, 1, 2, 3, 4, 5]
 
 ///|
 /// Six-way facing states:
 /// 0 => +X, 1 => -X, 2 => +Y, 3 => -Y, 4 => +Z, 5 => -Z
-pub fn SixFacing::unique_name(base : String, state : UInt) -> String {
+pub fn SixFacing::unique_name(base : String, state : UInt32) -> String {
   match state {
     1 => "\{base}:x_neg"
     2 => "\{base}:y_pos"
@@ -53,7 +53,7 @@ pub fn SixFacing::unique_name(base : String, state : UInt) -> String {
 }
 
 ///|
-pub fn SixFacing::state_from_face(face : @shape.FaceName) -> UInt {
+pub fn SixFacing::state_from_face(face : @shape.FaceName) -> UInt32 {
   match face {
     @shape.FaceName::PosX => 0
     @shape.FaceName::NegX => 1
@@ -65,7 +65,7 @@ pub fn SixFacing::state_from_face(face : @shape.FaceName) -> UInt {
 }
 
 ///|
-pub fn SixFacing::face_from_state(state : UInt) -> @shape.FaceName {
+pub fn SixFacing::face_from_state(state : UInt32) -> @shape.FaceName {
   match state.reinterpret_as_int() {
     1 => @shape.FaceName::NegX
     2 => @shape.FaceName::PosY
@@ -78,7 +78,10 @@ pub fn SixFacing::face_from_state(state : UInt) -> @shape.FaceName {
 
 ///|
 /// Infer facing from hit data (`block` is target, `prev` is placement position).
-pub fn SixFacing::state_from_hit(block : Array[Int], prev : Array[Int]) -> UInt {
+pub fn SixFacing::state_from_hit(
+  block : Array[Int32],
+  prev : Array[Int32],
+) -> UInt32 {
   @shape.FaceName::from_adjacent_blocks(block, prev)
   .map(SixFacing::state_from_face)
   .unwrap_or(0)
@@ -89,7 +92,7 @@ pub fn SixFacing::state_from_hit(block : Array[Int], prev : Array[Int]) -> UInt 
 /// Source default orientation uses +X as "front".
 fn calc_source_face_for_world_face(
   world_face : @shape.FaceName,
-  state : UInt,
+  state : UInt32,
 ) -> @shape.FaceName {
   let world_dir = @shape.FaceName::normal(world_face)
   for source_face in all_faces {
@@ -102,7 +105,7 @@ fn calc_source_face_for_world_face(
 }
 
 ///|
-fn state_index(state : UInt) -> Int {
+fn state_index(state : UInt32) -> Int32 {
   match state.reinterpret_as_int() {
     1 => 1
     2 => 2
@@ -114,7 +117,7 @@ fn state_index(state : UInt) -> Int {
 }
 
 ///|
-fn table_index(state : UInt, face : @shape.FaceName) -> Int {
+fn table_index(state : UInt32, face : @shape.FaceName) -> Int32 {
   state_index(state) * SIX_FACING_FACE_COUNT + @shape.FaceName::index(face)
 }
 
@@ -137,7 +140,7 @@ let source_face_table : Array[@shape.FaceName] = {
 ///|
 pub fn SixFacing::source_face_for_world_face(
   world_face : @shape.FaceName,
-  state : UInt,
+  state : UInt32,
 ) -> @shape.FaceName {
   source_face_table[table_index(state, world_face)]
 }
@@ -145,9 +148,9 @@ pub fn SixFacing::source_face_for_world_face(
 ///|
 pub fn SixFacing::face_layer(
   faces : @shape.FaceLayerIndices,
-  state : UInt,
+  state : UInt32,
   world_face : @shape.FaceName,
-) -> Int {
+) -> Int32 {
   let source_face = SixFacing::source_face_for_world_face(world_face, state)
   match source_face {
     @shape.FaceName::PosX => faces.pos_x
@@ -172,7 +175,10 @@ fn face_flip_v(face : @shape.FaceName) -> Bool {
 
 ///|
 /// Rotate source-space direction into world-space for the given facing state.
-fn rotate_dir_by_state(state : UInt, dir : (Int, Int, Int)) -> (Int, Int, Int) {
+fn rotate_dir_by_state(
+  state : UInt32,
+  dir : (Int32, Int32, Int32),
+) -> (Int32, Int32, Int32) {
   let (x, y, z) = dir
   match state.reinterpret_as_int() {
     1 => (-x, y, -z)
@@ -190,27 +196,30 @@ fn face_geom_by_name(face : @shape.FaceName) -> @shape.FaceGeom {
 }
 
 ///|
-fn dir_neg(dir : (Int, Int, Int)) -> (Int, Int, Int) {
+fn dir_neg(dir : (Int32, Int32, Int32)) -> (Int32, Int32, Int32) {
   let (x, y, z) = dir
   (-x, -y, -z)
 }
 
 ///|
-fn dir_eq(a : (Int, Int, Int), b : (Int, Int, Int)) -> Bool {
+fn dir_eq(a : (Int32, Int32, Int32), b : (Int32, Int32, Int32)) -> Bool {
   let (ax, ay, az) = a
   let (bx, by, bz) = b
   ax == bx && ay == by && az == bz
 }
 
 ///|
-fn dir_dot(a : (Int, Int, Int), b : (Int, Int, Int)) -> Int {
+fn dir_dot(a : (Int32, Int32, Int32), b : (Int32, Int32, Int32)) -> Int32 {
   let (ax, ay, az) = a
   let (bx, by, bz) = b
   ax * bx + ay * by + az * bz
 }
 
 ///|
-fn dir_cross(a : (Int, Int, Int), b : (Int, Int, Int)) -> (Int, Int, Int) {
+fn dir_cross(
+  a : (Int32, Int32, Int32),
+  b : (Int32, Int32, Int32),
+) -> (Int32, Int32, Int32) {
   let (ax, ay, az) = a
   let (bx, by, bz) = b
   (ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx)
@@ -219,9 +228,9 @@ fn dir_cross(a : (Int, Int, Int), b : (Int, Int, Int)) -> (Int, Int, Int) {
 ///|
 /// Rotate `dir` around axis `axis` by +90° (right-hand rule).
 fn rotate_dir_90(
-  axis : (Int, Int, Int),
-  dir : (Int, Int, Int),
-) -> (Int, Int, Int) {
+  axis : (Int32, Int32, Int32),
+  dir : (Int32, Int32, Int32),
+) -> (Int32, Int32, Int32) {
   let dot = dir_dot(axis, dir)
   let (cx, cy, cz) = dir_cross(axis, dir)
   let (ax, ay, az) = axis
@@ -230,10 +239,10 @@ fn rotate_dir_90(
 
 ///|
 fn rotate_dir_about_axis_quarters(
-  axis : (Int, Int, Int),
-  quarters : Int,
-  dir : (Int, Int, Int),
-) -> (Int, Int, Int) {
+  axis : (Int32, Int32, Int32),
+  quarters : Int32,
+  dir : (Int32, Int32, Int32),
+) -> (Int32, Int32, Int32) {
   match quarters {
     1 => rotate_dir_90(axis, dir)
     2 => rotate_dir_90(axis, rotate_dir_90(axis, dir))
@@ -246,7 +255,7 @@ fn rotate_dir_about_axis_quarters(
 /// Canonical UV roll for source-space faces when front is +X.
 /// This matches the expected cube texturing convention used by
 /// direction-sensitive side textures (e.g. piston side).
-fn source_face_roll_quarters(face : @shape.FaceName) -> Int {
+fn source_face_roll_quarters(face : @shape.FaceName) -> Int32 {
   match face {
     @shape.FaceName::PosZ => 1
     @shape.FaceName::NegZ => 3
@@ -259,9 +268,9 @@ fn source_face_roll_quarters(face : @shape.FaceName) -> Int {
 /// Extra per-world-face correction:
 /// when facing ±Y, only world Z side faces need +180deg.
 fn world_face_extra_roll_quarters(
-  state : UInt,
+  state : UInt32,
   world_face : @shape.FaceName,
-) -> Int {
+) -> Int32 {
   match state.reinterpret_as_int() {
     2 | 3 =>
       match world_face {
@@ -273,7 +282,9 @@ fn world_face_extra_roll_quarters(
 }
 
 ///|
-fn face_uv_axes(face : @shape.FaceName) -> ((Int, Int, Int), (Int, Int, Int)) {
+fn face_uv_axes(
+  face : @shape.FaceName,
+) -> ((Int32, Int32, Int32), (Int32, Int32, Int32)) {
   let geom = face_geom_by_name(face)
   let (ax, ay, az) = geom.corners[0]
   let (bx, by, bz) = geom.corners[1]
@@ -286,7 +297,7 @@ fn face_uv_axes(face : @shape.FaceName) -> ((Int, Int, Int), (Int, Int, Int)) {
 /// consistent with the oriented source face.
 fn calc_uv_transform(
   world_face : @shape.FaceName,
-  state : UInt,
+  state : UInt32,
 ) -> (Bool, Bool, Bool) {
   let source_face = SixFacing::source_face_for_world_face(world_face, state)
   let (source_u_raw, source_v_raw) = face_uv_axes(source_face)
@@ -350,7 +361,7 @@ let uv_transform_table : Array[(Bool, Bool, Bool)] = {
 ///|
 fn solve_uv_transform(
   world_face : @shape.FaceName,
-  state : UInt,
+  state : UInt32,
 ) -> (Bool, Bool, Bool) {
   uv_transform_table[table_index(state, world_face)]
 }

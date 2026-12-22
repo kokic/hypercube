@@ -16,7 +16,7 @@ pub(all) enum FaceName {
 }
 
 ///|
-pub fn FaceName::index(face : FaceName) -> Int {
+pub fn FaceName::index(face : FaceName) -> Int32 {
   match face {
     FaceName::PosX => 0
     FaceName::NegX => 1
@@ -28,7 +28,7 @@ pub fn FaceName::index(face : FaceName) -> Int {
 }
 
 ///|
-pub fn FaceName::normal(face : FaceName) -> (Int, Int, Int) {
+pub fn FaceName::normal(face : FaceName) -> (Int32, Int32, Int32) {
   match face {
     FaceName::PosX => (1, 0, 0)
     FaceName::NegX => (-1, 0, 0)
@@ -43,10 +43,10 @@ pub fn FaceName::normal(face : FaceName) -> (Int, Int, Int) {
 /// Whether this face of a local voxel lies on the boundary of its chunk.
 pub fn FaceName::touches_chunk_boundary(
   self : FaceName,
-  x : Int,
-  y : Int,
-  z : Int,
-  size : Int,
+  x : Int32,
+  y : Int32,
+  z : Int32,
+  size : Int32,
 ) -> Bool {
   match self {
     PosX => x == size - 1
@@ -59,7 +59,7 @@ pub fn FaceName::touches_chunk_boundary(
 }
 
 ///|
-pub fn FaceName::axis_index(face : FaceName) -> Int {
+pub fn FaceName::axis_index(face : FaceName) -> Int32 {
   match face {
     FaceName::PosX | FaceName::NegX => 1
     FaceName::PosY | FaceName::NegY => 0
@@ -68,7 +68,11 @@ pub fn FaceName::axis_index(face : FaceName) -> Int {
 }
 
 ///|
-pub fn FaceName::from_hit_delta(dx : Int, dy : Int, dz : Int) -> FaceName? {
+pub fn FaceName::from_hit_delta(
+  dx : Int32,
+  dy : Int32,
+  dz : Int32,
+) -> FaceName? {
   if dx == -1 {
     Some(FaceName::PosX)
   } else if dx == 1 {
@@ -88,8 +92,8 @@ pub fn FaceName::from_hit_delta(dx : Int, dy : Int, dz : Int) -> FaceName? {
 
 ///|
 pub fn FaceName::from_adjacent_blocks(
-  block : Array[Int],
-  prev : Array[Int],
+  block : Array[Int32],
+  prev : Array[Int32],
 ) -> FaceName? {
   guard block.length() >= 3 && prev.length() >= 3 else { None }
   FaceName::from_hit_delta(
@@ -103,8 +107,8 @@ pub fn FaceName::from_adjacent_blocks(
 /// Geometric definition for a cube face (normal + corners).
 pub struct FaceGeom {
   name : FaceName
-  normal : (Int, Int, Int)
-  corners : Array[(Int, Int, Int)]
+  normal : (Int32, Int32, Int32)
+  corners : Array[(Int32, Int32, Int32)]
 }
 
 ///|

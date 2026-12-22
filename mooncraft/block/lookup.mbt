@@ -1,7 +1,7 @@
 ///|
-let texture_index : @hashmap.HashMap[String, Int] = {
+let texture_index : @hashmap.HashMap[String, Int32] = {
   let names = collect_texture_names()
-  let idx : @hashmap.HashMap[String, Int] = @hashmap.HashMap([])
+  let idx : @hashmap.HashMap[String, Int32] = @hashmap.HashMap([])
   for i in 0..<names.length() {
     idx[names[i]] = i
   }

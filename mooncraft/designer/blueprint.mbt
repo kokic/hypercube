@@ -3,13 +3,14 @@
 /// `cells` is a flat array indexed `(y * depth + z) * width + x`; a value of
 /// `-1` means air. `palette` holds block base names, optionally suffixed with
 /// `:state` (e.g. `"classic.oak_log:1"`).
+#derive(Debug, ToJson, FromJson)
 pub struct Blueprint {
   name : String
-  size : Array[Int]
-  anchor : Array[Int]
+  size : Array[Int32]
+  anchor : Array[Int32]
   palette : Array[String]
-  cells : Array[Int]
-} derive(Debug, ToJson, FromJson)
+  cells : Array[Int32]
+}
 
 ///|
 pub extend Blueprint with Debug::{to_repr}
@@ -23,9 +24,9 @@ pub extend Blueprint with FromJson::{from_json}
 ///|
 pub fn Blueprint::new(
   name : String,
-  size : Array[Int],
-  anchor : Array[Int],
-  palette? : Array[String] = [],
+  size : Array[Int32],
+  anchor : Array[Int32],
+  palette~ : Array[String] = [],
 ) -> Blueprint {
   let width = size[0]
   let height = size[1]
@@ -40,42 +41,47 @@ pub fn Blueprint::new(
 }
 
 ///|
-pub fn Blueprint::width(self : Blueprint) -> Int {
+pub fn Blueprint::width(self : Blueprint) -> Int32 {
   self.size[0]
 }
 
 ///|
-pub fn Blueprint::height(self : Blueprint) -> Int {
+pub fn Blueprint::height(self : Blueprint) -> Int32 {
   self.size[1]
 }
 
 ///|
-pub fn Blueprint::depth(self : Blueprint) -> Int {
+pub fn Blueprint::depth(self : Blueprint) -> Int32 {
   self.size[2]
 }
 
 ///|
 pub fn Blueprint::cell_index(
   self : Blueprint,
-  x : Int,
-  y : Int,
-  z : Int,
-) -> Int {
+  x : Int32,
+  y : Int32,
+  z : Int32,
+) -> Int32 {
   (y * self.depth() + z) * self.width() + x
 }
 
 ///|
-pub fn Blueprint::cell(self : Blueprint, x : Int, y : Int, z : Int) -> Int {
+pub fn Blueprint::cell(
+  self : Blueprint,
+  x : Int32,
+  y : Int32,
+  z : Int32,
+) -> Int32 {
   self.cells[self.cell_index(x, y, z)]
 }
 
 ///|
 pub fn Blueprint::set_cell(
   self : Blueprint,
-  x : Int,
-  y : Int,
-  z : Int,
-  v : Int,
+  x : Int32,
+  y : Int32,
+  z : Int32,
+  v : Int32,
 ) -> Unit {
   self.cells[self.cell_index(x, y, z)] = v
 }

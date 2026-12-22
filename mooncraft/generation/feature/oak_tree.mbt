@@ -1,10 +1,10 @@
 ///|
 fn feature_noise(
-  seed : UInt,
-  center_x : Int,
-  base_y : Int,
-  center_z : Int,
-  salt : Int,
+  seed : UInt32,
+  center_x : Int32,
+  base_y : Int32,
+  center_z : Int32,
+  salt : Int32,
 ) -> Double {
   let coordinate_seed = seed.reinterpret_as_int() ^
     (center_x * 73856093) ^
@@ -16,15 +16,15 @@ fn feature_noise(
 
 ///|
 pub fn place_oak_tree_genus(
-  set_block : (Int, Int, Int, UInt) -> Unit,
-  center_x : Int,
-  base_y : Int,
-  center_z : Int,
-  filler_log? : @block.Block = @block.lookup_by_name("classic.oak_log").unwrap(),
-  filler_leaves? : @schema.InternalID = @block.lookup_by_name("oak_leaves")
+  set_block : (Int32, Int32, Int32, UInt32) -> Unit,
+  center_x : Int32,
+  base_y : Int32,
+  center_z : Int32,
+  filler_log~ : @block.Block = @block.lookup_by_name("classic.oak_log").unwrap(),
+  filler_leaves~ : @schema.InternalID = @block.lookup_by_name("oak_leaves")
     .unwrap()
     .internal_id(),
-  seed? : UInt = 0U,
+  seed~ : UInt32 = 0U,
 ) -> Unit {
   let filler_log_id = filler_log.internal_id()
 
@@ -103,10 +103,10 @@ pub fn place_oak_tree_genus(
 
 ///|
 fn cross_leaves(
-  set_block : (Int, Int, Int, UInt) -> Unit,
-  center_x : Int,
-  y : Int,
-  center_z : Int,
+  set_block : (Int32, Int32, Int32, UInt32) -> Unit,
+  center_x : Int32,
+  y : Int32,
+  center_z : Int32,
   filler_leaves : @schema.InternalID,
 ) -> Unit {
   set_block(center_x - 1, y, center_z, filler_leaves)
@@ -118,12 +118,12 @@ fn cross_leaves(
 
 ///|
 pub fn place_fallen_oak_tree(
-  set_block : (Int, Int, Int, UInt) -> Unit,
-  center_x : Int,
-  base_y : Int,
-  center_z : Int,
-  filler_log? : @block.Block = @block.lookup_by_name("classic.oak_log").unwrap(),
-  seed? : UInt = 0U,
+  set_block : (Int32, Int32, Int32, UInt32) -> Unit,
+  center_x : Int32,
+  base_y : Int32,
+  center_z : Int32,
+  filler_log~ : @block.Block = @block.lookup_by_name("classic.oak_log").unwrap(),
+  seed~ : UInt32 = 0U,
 ) -> Unit {
   let amount = match feature_noise(seed, center_x, base_y, center_z, 41) {
     p if p < -0.5 => 4

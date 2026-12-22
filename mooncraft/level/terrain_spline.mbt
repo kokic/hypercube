@@ -71,7 +71,8 @@ const TERRAIN_OFFSET_AT_SEA_LEVEL : Double = 0.50375
 
 ///|
 fn TerrainShape::from_climate(sample : @biome.BiomeSample) -> TerrainShape {
-  let offset = terrain_offset_spline.sample(sample) - TERRAIN_OFFSET_AT_SEA_LEVEL
+  let offset = terrain_offset_spline.sample(sample) -
+    TERRAIN_OFFSET_AT_SEA_LEVEL
   let river_bed_offset = (SEA_LEVEL.to_double() - 6.0 - 128.0) / 128.0
   let river = river_valley_weight(sample)
   {

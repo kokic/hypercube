@@ -3,10 +3,10 @@
 /// depends on its contents. Returns `false` when the target chunk is absent.
 pub fn ChunkRuntime::set_block(
   self : ChunkRuntime,
-  wx : Int,
-  wy : Int,
-  wz : Int,
-  id : UInt,
+  wx : Int32,
+  wy : Int32,
+  wz : Int32,
+  id : UInt32,
 ) -> Bool {
   guard @level.get_block_id(self.chunk_map, self.chunk_size, wx, wy, wz)
     is Some(current_id) else {
@@ -54,10 +54,10 @@ pub fn ChunkRuntime::apply_block_deltas(
 ///|
 fn ChunkRuntime::record_block_delta(
   self : ChunkRuntime,
-  x : Int,
-  y : Int,
-  z : Int,
-  id : UInt,
+  x : Int32,
+  y : Int32,
+  z : Int32,
+  id : UInt32,
 ) -> Unit {
   let name = @block.lookup_by_internal_id(id)
     .map(b => b.name)
@@ -70,9 +70,9 @@ fn ChunkRuntime::record_block_delta(
 /// chunk is already resident.
 pub fn ChunkRuntime::load_block_delta(
   self : ChunkRuntime,
-  x : Int,
-  y : Int,
-  z : Int,
+  x : Int32,
+  y : Int32,
+  z : Int32,
   id : String,
 ) -> Unit {
   self.edits.record(self.chunk_size, @level.BlockDelta::new(x, y, z, id))
@@ -81,6 +81,7 @@ pub fn ChunkRuntime::load_block_delta(
   data[address.index(self.chunk_size)] = @block.name_to_internal_id(id)
   self.mark_block_changed(x, y, z)
 }
+
 ///|
 pub fn ChunkRuntime::block_deltas(
   self : ChunkRuntime,
@@ -100,9 +101,9 @@ pub fn ChunkRuntime::clear_block_edits(self : ChunkRuntime) -> Unit {
 /// section that can expose a changed face and the affected lighting region.
 pub fn ChunkRuntime::mark_block_changed(
   self : ChunkRuntime,
-  wx : Int,
-  wy : Int,
-  wz : Int,
+  wx : Int32,
+  wy : Int32,
+  wz : Int32,
 ) -> Unit {
   for
     offset in [

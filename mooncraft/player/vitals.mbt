@@ -68,6 +68,7 @@ const HURT_INVULNERABILITY : Double = 0.5
 
 ///|
 /// Survival state for one player: hit points, food, breath, and timers.
+#derive(Debug, ToJson, FromJson)
 pub struct Vitals {
   health : Double
   hunger : Double
@@ -76,7 +77,7 @@ pub struct Vitals {
   air : Double
   hurt_timer : Double
   dead : Bool
-} derive(Debug, ToJson, FromJson)
+}
 
 ///|
 pub extend Vitals with Debug::{to_repr}
@@ -89,6 +90,7 @@ pub extend Vitals with FromJson::{from_json}
 
 ///|
 /// The player's surroundings and motion for one survival tick.
+#derive(Debug)
 struct VitalsContext {
   game_mode : String
   moved : Bool
@@ -100,7 +102,7 @@ struct VitalsContext {
   in_lava : Bool
   on_cactus : Bool
   below_world : Bool
-} derive(Debug)
+}
 
 ///|
 pub extend VitalsContext with Debug::{to_repr}

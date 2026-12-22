@@ -2,7 +2,7 @@
 pub type Torch
 
 ///|
-pub fn Torch::unique_name(base : String, state : UInt) -> String {
+pub fn Torch::unique_name(base : String, state : UInt32) -> String {
   match state {
     1 => "\{base}:north"
     2 => "\{base}:south"
@@ -13,7 +13,7 @@ pub fn Torch::unique_name(base : String, state : UInt) -> String {
 }
 
 ///|
-fn torch_state_from_face(face : @shape.FaceName) -> UInt {
+fn torch_state_from_face(face : @shape.FaceName) -> UInt32 {
   match face {
     @shape.FaceName::PosZ => 1
     @shape.FaceName::NegZ => 2
@@ -26,9 +26,9 @@ fn torch_state_from_face(face : @shape.FaceName) -> UInt {
 ///|
 /// Infer torch placement state from the target block and the previous hit.
 pub fn Torch::torch_state_from_placement(
-  block : Array[Int],
-  prev : Array[Int],
-) -> UInt {
+  block : Array[Int32],
+  prev : Array[Int32],
+) -> UInt32 {
   @shape.FaceName::from_adjacent_blocks(block, prev)
   .map(torch_state_from_face)
   .unwrap_or(0)
@@ -128,7 +128,7 @@ struct TorchTransform {
 }
 
 ///|
-pub fn TorchTransform::from(state : Int) -> TorchTransform {
+pub fn TorchTransform::from(state : Int32) -> TorchTransform {
   let mut rot_x = 0.0F
   let mut rot_z = 0.0F
   let mut off_x = 0.0F
@@ -232,7 +232,7 @@ fn face_shades() -> (Float, Float, Float, Float, Float, Float) {
 
 ///|
 pub fn Torch::append_mesh(
-  state : UInt,
+  state : UInt32,
   layer_f : Float,
   bx : Float,
   by : Float,
@@ -242,7 +242,7 @@ pub fn Torch::append_mesh(
     (Float, Float, Float),
     (Float, Float, Float),
     (Float, Float, Float),
-    (Int, Int, Int),
+    (Int32, Int32, Int32),
     Float,
     (Float, Float, Float, Float),
     Bool,
@@ -259,7 +259,7 @@ pub fn Torch::append_mesh(
   let (shade_xp, shade_xn, shade_yp, shade_yn, shade_zp, shade_zn) = face_shades()
   let push = fn(
     corners : Array[(Float, Float, Float)],
-    normal : (Int, Int, Int),
+    normal : (Int32, Int32, Int32),
     uv_rect : (Float, Float, Float, Float),
     flip_v : Bool,
     shade : Float,
@@ -321,7 +321,7 @@ pub fn Torch::append_mesh(
 }
 
 ///|
-pub fn Torch::append_colors(push_color : (Int, Float) -> Unit) -> Unit {
+pub fn Torch::append_colors(push_color : (Int32, Float) -> Unit) -> Unit {
   let (shade_xp, shade_xn, shade_yp, shade_yn, shade_zp, shade_zn) = face_shades()
   push_color(6, shade_xp)
   push_color(6, shade_xn)
@@ -332,7 +332,9 @@ pub fn Torch::append_colors(push_color : (Int, Float) -> Unit) -> Unit {
 }
 
 ///|
-pub fn Torch::append_classic_colors(push_color : (Int, Float) -> Unit) -> Unit {
+pub fn Torch::append_classic_colors(
+  push_color : (Int32, Float) -> Unit,
+) -> Unit {
   let (shade_xp, shade_xn, shade_yp, shade_yn, shade_zp, shade_zn) = face_shades()
   push_color(6, shade_yp)
   push_color(6, shade_yn)
@@ -388,7 +390,7 @@ pub let torch_model : @shape.Model = @shape.Model::{
 }
 
 ///|
-pub fn torch_bounds_index(state : UInt) -> Int {
+pub fn torch_bounds_index(state : UInt32) -> Int32 {
   match state.reinterpret_as_int() {
     1 => 2 // north
     2 => 4 // south
@@ -399,7 +401,7 @@ pub fn torch_bounds_index(state : UInt) -> Int {
 }
 
 ///|
-pub fn Torch::shape_box_by_state(state : UInt) -> @shape.Box {
+pub fn Torch::shape_box_by_state(state : UInt32) -> @shape.Box {
   let bounds = Torch::collect_bounds()
   let idx = torch_bounds_index(state)
   @shape.Box::{ min: bounds[idx], max: bounds[idx + 1], }

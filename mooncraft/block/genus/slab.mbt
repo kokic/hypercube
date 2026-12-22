@@ -6,7 +6,7 @@ pub type Slab
 pub const SLAB_MAX_Y : Float = 0.5F
 
 ///|
-pub const SLAB_DOUBLE_STATE : UInt = 2
+pub const SLAB_DOUBLE_STATE : UInt32 = 2
 
 ///|
 pub struct SlabModelData {
@@ -17,7 +17,7 @@ pub struct SlabModelData {
 pub let slab_data : SlabModelData = SlabModelData::{ max_y: SLAB_MAX_Y, }
 
 ///|
-pub fn Slab::unique_name(base : String, state : UInt) -> String {
+pub fn Slab::unique_name(base : String, state : UInt32) -> String {
   match state {
     1 => "\{base}:top"
     SLAB_DOUBLE_STATE => "\{base}:double"
@@ -26,7 +26,7 @@ pub fn Slab::unique_name(base : String, state : UInt) -> String {
 }
 
 ///|
-pub fn Slab::box(state : UInt) -> @shape.Box {
+pub fn Slab::box(state : UInt32) -> @shape.Box {
   match state {
     SLAB_DOUBLE_STATE =>
       @shape.Box::{ min: [0.0F, 0.0F, 0.0F], max: [1.0F, 1.0F, 1.0F], }
@@ -37,7 +37,7 @@ pub fn Slab::box(state : UInt) -> @shape.Box {
 
 ///|
 pub fn Slab::face_box(
-  state : UInt,
+  state : UInt32,
 ) -> ((Float, Float, Float), (Float, Float, Float))? {
   match state {
     SLAB_DOUBLE_STATE => Some(((0.0F, 0.0F, 0.0F), (1.0F, 1.0F, 1.0F)))
@@ -59,10 +59,10 @@ fn slab_face_box(
 /// gets the bottom half, its underside gets the top half, and side faces pick
 /// the half from the click height.
 pub fn Slab::state_from_placement(
-  block : Array[Int],
-  prev : Array[Int],
+  block : Array[Int32],
+  prev : Array[Int32],
   click : (Float, Float, Float),
-) -> UInt {
+) -> UInt32 {
   guard @shape.FaceName::from_adjacent_blocks(block, prev) is Some(face) else {
     0
   }
@@ -77,7 +77,7 @@ pub fn Slab::state_from_placement(
 /// Side faces render only the texture strip that occupies the slab's height:
 /// the bottom half for the lower slab and the top half for the upper slab.
 pub fn Slab::uv_rect(
-  state : UInt,
+  state : UInt32,
   face : @shape.FaceName,
 ) -> (Float, Float, Float, Float) {
   guard state != SLAB_DOUBLE_STATE else { (0.0F, 0.0F, 1.0F, 1.0F) }

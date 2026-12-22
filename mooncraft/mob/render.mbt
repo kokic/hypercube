@@ -15,18 +15,27 @@ fn MobFrame::apply(self : MobFrame, renderer : @gltf.GltfRenderer) -> Unit {
     ignore(@gltf.gltf_set_animation(renderer, id, animation))
   }
   for snapshot in self.snapshots {
-    ignore(@gltf.gltf_set_position(
-      renderer,
-      snapshot.id,
-      snapshot.position.x,
-      snapshot.position.y + snapshot.render_y_offset,
-      snapshot.position.z,
-    ))
+    ignore(
+      @gltf.gltf_set_position(
+        renderer,
+        snapshot.id,
+        snapshot.position.x,
+        snapshot.position.y + snapshot.render_y_offset,
+        snapshot.position.z,
+      ),
+    )
     if snapshot.upside_down {
       let rotation = mob_rotation(snapshot.yaw, true)
-      ignore(@gltf.gltf_set_rotation(
-        renderer, snapshot.id, rotation[0], rotation[1], rotation[2], rotation[3],
-      ))
+      ignore(
+        @gltf.gltf_set_rotation(
+          renderer,
+          snapshot.id,
+          rotation[0],
+          rotation[1],
+          rotation[2],
+          rotation[3],
+        ),
+      )
     } else {
       ignore(@gltf.gltf_set_yaw(renderer, snapshot.id, snapshot.yaw))
     }

@@ -1,5 +1,8 @@
 ///|
-fn face_layer_default(info : @shape.FaceSource, face : @shape.FaceName) -> Int {
+fn face_layer_default(
+  info : @shape.FaceSource,
+  face : @shape.FaceName,
+) -> Int32 {
   match face {
     @shape.FaceName::PosX => info.faces.pos_x
     @shape.FaceName::NegX => info.faces.neg_x

@@ -18,9 +18,9 @@ pub struct TerrainBlendedNoise {
 
 ///|
 fn terrain_noise_octaves(
-  seed : UInt,
-  salt : UInt,
-  count : Int,
+  seed : UInt32,
+  salt : UInt32,
+  count : Int32,
 ) -> Array[TerrainNoiseOctave] {
   let result : Array[TerrainNoiseOctave] = []
   for index in 0..<count {
@@ -39,7 +39,7 @@ fn terrain_noise_octaves(
 }
 
 ///|
-fn TerrainBlendedNoise::new(seed : UInt) -> TerrainBlendedNoise {
+fn TerrainBlendedNoise::new(seed : UInt32) -> TerrainBlendedNoise {
   {
     lower: terrain_noise_octaves(seed, 0x201U, 16),
     upper: terrain_noise_octaves(seed, 0x202U, 16),

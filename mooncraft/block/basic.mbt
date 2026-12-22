@@ -4,14 +4,14 @@
 pub struct Block {
   name : @schema.UniqueID
   priv id : BlockId
-  state : UInt
+  state : UInt32
   occlusion_cull : Bool
   /// Eliminate coplanarity between adjacent blocks
   inter_cull : Bool
   /// [0, 15]
-  luminance : Int
+  luminance : Int32
   /// [0, 15]
-  opacity : Int
+  opacity : Int32
   alpha_mode : AlphaMode
   shape : Shape
   facing : Facing
@@ -21,7 +21,7 @@ pub struct Block {
 }
 
 ///|
-pub type BlockId = UInt
+pub type BlockId = UInt32
 
 ///|
 let block_id_table : @schema.InternalIDCounter = @schema.InternalIDCounter::new()
@@ -34,16 +34,16 @@ fn alloc_block_id() -> @schema.InternalID {
 ///|
 fn Block::create(
   name : @schema.UniqueID,
-  state? : UInt = 0,
-  occlusion_cull? : Bool = true,
-  same_block_cull? : Bool = true,
-  luminance? : Int = 0,
-  opacity? : Int = 15,
-  alpha_mode? : AlphaMode = AlphaMode::Opaque,
-  shape? : Shape = Shape::Cube,
-  facing? : Facing = Facing::None,
-  material? : Material = Material::Normal,
-  category? : @item.Category = @item.Block,
+  state~ : UInt32 = 0,
+  occlusion_cull~ : Bool = true,
+  same_block_cull~ : Bool = true,
+  luminance~ : Int32 = 0,
+  opacity~ : Int32 = 15,
+  alpha_mode~ : AlphaMode = AlphaMode::Opaque,
+  shape~ : Shape = Shape::Cube,
+  facing~ : Facing = Facing::None,
+  material~ : Material = Material::Normal,
+  category~ : @item.Category = @item.Block,
   faces : FixedArray[String],
 ) -> Block {
   Block::unsafe_create_with_specified_id(
@@ -66,16 +66,16 @@ fn Block::create(
 ///|
 fn Block::unsafe_create_with_specified_id(
   name : @schema.UniqueID,
-  state? : UInt = 0,
-  occlusion_cull? : Bool = true,
-  same_block_cull? : Bool = true,
-  luminance? : Int = 0,
-  opacity? : Int = 15,
-  alpha_mode? : AlphaMode = AlphaMode::Opaque,
-  shape? : Shape = Shape::Cube,
-  facing? : Facing = Facing::None,
-  material? : Material = Material::Normal,
-  category? : @item.Category = @item.Block,
+  state~ : UInt32 = 0,
+  occlusion_cull~ : Bool = true,
+  same_block_cull~ : Bool = true,
+  luminance~ : Int32 = 0,
+  opacity~ : Int32 = 15,
+  alpha_mode~ : AlphaMode = AlphaMode::Opaque,
+  shape~ : Shape = Shape::Cube,
+  facing~ : Facing = Facing::None,
+  material~ : Material = Material::Normal,
+  category~ : @item.Category = @item.Block,
   faces : FixedArray[String],
   id : BlockId,
 ) -> Block {
@@ -115,7 +115,7 @@ fn Block::unsafe_create_with_specified_id(
 ///|
 pub fn Block::internal_id(
   block : Block,
-  state? : UInt = block.state,
+  state~ : UInt32 = block.state,
 ) -> @schema.InternalID {
   @schema.encode_variant(block.id, state)
 }
@@ -149,8 +149,8 @@ pub fn collect_texture_names() -> Array[String] {
 
 ///|
 /// Collect (internal_id, opacity, luminance) for lighting.
-pub fn collect_block_light_info() -> Array[Array[Int]] {
-  let out : Array[Array[Int]] = []
+pub fn collect_block_light_info() -> Array[Array[Int32]] {
+  let out : Array[Array[Int32]] = []
   for block in blocks {
     let internal_id = block.internal_id().reinterpret_as_int()
     out.push([internal_id, block.opacity, block.luminance])

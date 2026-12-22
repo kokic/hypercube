@@ -103,7 +103,7 @@ pub fn load_block_gltf_models(
 
 ///|
 priv struct BlockGltfLoadState {
-  mut remaining : Int
+  mut remaining : Int32
   mut error : String
   on_done : (String) -> Unit
 }
@@ -149,7 +149,7 @@ priv struct GltfBakePrimitive {
   positions : @ffi.Float32Array
   uvs : @ffi.Float32Array
   indices : @ffi.Float32Array
-  material_index : Int
+  material_index : Int32
 }
 
 ///|
@@ -164,7 +164,7 @@ priv struct GltfBakePrimitiveRaw {
 fn bake_mesh_primitives(
   root : Json,
   buffers : Array[@ffi.ArrayBuffer?],
-  mesh_index : Int,
+  mesh_index : Int32,
 ) -> Array[GltfBakePrimitive] {
   let definitions = json_array(json_field(json_object(root), "meshes"))
   guard definitions.get(mesh_index) is Some(mesh_json) else { [] }
@@ -259,9 +259,9 @@ fn triangle_vertices(
   world : @ffi.Float32Array,
   positions : FixedArray[Double],
   indices : FixedArray[Double],
-  t : Int,
-) -> ((Array[Double], Array[Double], Array[Double]), Array[Int]) {
-  let v : Array[Int] = [0, 0, 0]
+  t : Int32,
+) -> ((Array[Double], Array[Double], Array[Double]), Array[Int32]) {
+  let v : Array[Int32] = [0, 0, 0]
   for k in 0..<3 {
     v[k] = if indices.length() > 0 {
       indices[t * 3 + k].to_int()
@@ -298,7 +298,7 @@ fn emit_baked_vertex(
   out_shades : Array[Float],
   p : Array[Double],
   uvs : FixedArray[Double],
-  vi : Int,
+  vi : Int32,
   shade : Float,
 ) -> Unit {
   out_positions.push(Float::from_double(p[0]))
@@ -324,7 +324,7 @@ fn emit_baked_triangle(
   p0 : Array[Double],
   p1 : Array[Double],
   p2 : Array[Double],
-  v : Array[Int],
+  v : Array[Int32],
   shade : Float,
   double_sided : Bool,
 ) -> Unit {
@@ -399,7 +399,7 @@ fn bake_triangles(
 ///|
 fn compute_node_worlds(
   nodes : Array[GltfNode],
-  roots : Array[Int],
+  roots : Array[Int32],
 ) -> Array[@ffi.Float32Array] {
   let locals : Array[@ffi.Float32Array] = nodes.map(node => {
     let matrix = @camera.mat4_create()
@@ -418,7 +418,7 @@ fn compute_node_worlds(
     matrix
   })
   let worlds : Array[@ffi.Float32Array] = nodes.map(_ => @camera.mat4_create())
-  fn visit(index : Int, parent : @ffi.Float32Array?) -> Unit {
+  fn visit(index : Int32, parent : @ffi.Float32Array?) -> Unit {
     let world = worlds[index]
     match parent {
       Some(parent_world) =>

@@ -30,10 +30,22 @@ test "engine meshes and recoloring agree for every registered block variant" {
     let colors = @mesh.build_chunk_colors_split(
       @block.render_registry, data, light, 1,
     )
-    @test.assert_eq(mesh.normal.colors == colors.normal, true, msg=definition.name)
+    @test.assert_eq(
+      mesh.normal.colors == colors.normal,
+      true,
+      msg=definition.name,
+    )
     @test.assert_eq(mesh.leaf.colors == colors.leaf, true, msg=definition.name)
-    @test.assert_eq(mesh.water.colors == colors.water, true, msg=definition.name)
-    @test.assert_eq(mesh.translucent.colors == colors.translucent, true, msg=definition.name)
+    @test.assert_eq(
+      mesh.water.colors == colors.water,
+      true,
+      msg=definition.name,
+    )
+    @test.assert_eq(
+      mesh.translucent.colors == colors.translucent,
+      true,
+      msg=definition.name,
+    )
     for bucket in [mesh.normal, mesh.leaf, mesh.water, mesh.translucent] {
       @test.assert_eq(bucket.positions.length(), bucket.count * 3)
       @test.assert_eq(bucket.uvs.length(), bucket.count * 2)

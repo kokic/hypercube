@@ -9,9 +9,9 @@ pub struct RayHit {
 fn raycast_box(
   origin : Array[Double],
   direction : Array[Double],
-  wx : Int,
-  wy : Int,
-  wz : Int,
+  wx : Int32,
+  wy : Int32,
+  wz : Int32,
   box : @shape.Box,
   max_dist : Double,
 ) -> RayHit? {
@@ -78,11 +78,11 @@ pub fn raycast_hit(
   internal_id : @schema.InternalID,
   origin : Array[Double],
   direction : Array[Double],
-  wx : Int,
-  wy : Int,
-  wz : Int,
+  wx : Int32,
+  wy : Int32,
+  wz : Int32,
   include_liquid : Bool,
-  max_dist? : Double = @double.infinity,
+  max_dist~ : Double = @double.infinity,
 ) -> RayHit? {
   guard origin.length() >= 3 && direction.length() >= 3 && max_dist >= 0.0 else {
     None
@@ -125,9 +125,9 @@ pub fn raycast_intersects(
   internal_id : @schema.InternalID,
   origin : Array[Double],
   direction : Array[Double],
-  wx : Int,
-  wy : Int,
-  wz : Int,
+  wx : Int32,
+  wy : Int32,
+  wz : Int32,
   include_liquid : Bool,
 ) -> Bool {
   raycast_hit(internal_id, origin, direction, wx, wy, wz, include_liquid)

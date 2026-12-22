@@ -1,8 +1,6 @@
 ///|
 /// Chat commands and mob navigation hooks.
-fn register_command_api(
-  game : GameRuntime,
-) -> Unit {
+fn register_command_api(game : GameRuntime) -> Unit {
   @ffi.cast_global_set("mcExecuteCommand", (input : String) => {
     FlattenResult::from(
       @command.execute_command(
@@ -15,9 +13,9 @@ fn register_command_api(
     )
   })
   @ffi.cast_global_set("mcRequestZombieNavigation", (
-    wx : Int,
-    wy : Int,
-    wz : Int,
+    wx : Int32,
+    wy : Int32,
+    wz : Int32,
   ) => {
     game.mob_runtime.request_zombie_0_navigation(
       game.chunk_runtime.chunk_map(),

@@ -20,19 +20,19 @@ pub(all) enum RenderPass {
 /// properties without exposing item categories or gameplay behavior.
 pub(all) struct Block {
   name : @schema.UniqueID
-  state : UInt
+  state : UInt32
   occlusion_cull : Bool
   inter_cull : Bool
-  luminance : Int
-  opacity : Int
+  luminance : Int32
+  opacity : Int32
   geometry : Geometry
   model : @shape.Model
   tint : @util.Rgba
   render_pass : RenderPass
   selectable : Bool
-  collision_boxes : (UInt) -> Array[@shape.Box]
-  raycast_boxes : (UInt) -> Array[@shape.Box]
-  outline_boxes : (UInt) -> Array[@shape.Box]
+  collision_boxes : (UInt32) -> Array[@shape.Box]
+  raycast_boxes : (UInt32) -> Array[@shape.Box]
+  outline_boxes : (UInt32) -> Array[@shape.Box]
 }
 
 ///|

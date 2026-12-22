@@ -21,7 +21,7 @@ pub fn world_type_name(kind : WorldType) -> String {
 ///|
 pub fn world_type_from_name(
   name : String,
-  fallback? : WorldType = WorldType::PreClassic,
+  fallback~ : WorldType = WorldType::PreClassic,
 ) -> WorldType {
   match name {
     "Flat" => WorldType::Flat

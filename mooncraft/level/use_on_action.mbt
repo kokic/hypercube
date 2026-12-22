@@ -1,11 +1,11 @@
 ///|
-fn resolve_block_internal_id(name : String) -> UInt? {
+fn resolve_block_internal_id(name : String) -> UInt32? {
   @block.lookup_by_name(name).map(block => block.internal_id())
 }
 
 ///|
 fn block_name_matches(
-  internal_id : UInt,
+  internal_id : UInt32,
   selector : @item.BlockSelector,
 ) -> Bool {
   @block.lookup_by_internal_id(internal_id).map_or(false, block => {
@@ -16,8 +16,8 @@ fn block_name_matches(
 ///|
 fn resolve_block_internal_id_by_selector(
   selector : @item.BlockSelector,
-) -> UInt? {
-  let mut found : UInt? = None
+) -> UInt32? {
+  let mut found : UInt32? = None
   for block in @block.blocks {
     guard selector.matches(block.name) else { continue }
     guard found is None else {
@@ -32,12 +32,12 @@ fn resolve_block_internal_id_by_selector(
 ///|
 /// Apply placement/replacement actions, retaining actor context within batches.
 pub fn apply_use_on_action(
-  chunk_map : @hashmap.HashMap[String, Array[UInt]],
-  size : Int,
+  chunk_map : @hashmap.HashMap[String, Array[UInt32]],
+  size : Int32,
   action : @item.UseOnAction,
-  player_pos? : Array[Double] = [],
-  entity_height? : Double = 0,
-  entity_radius? : Double = 0,
+  player_pos~ : Array[Double] = [],
+  entity_height~ : Double = 0,
+  entity_radius~ : Double = 0,
 ) -> Array[String] {
   BlockInteraction::new(
     chunk_map,
@@ -70,7 +70,7 @@ fn BlockInteraction::apply_use_on_action(
       wz~,
       expected=expected_predicate,
       neo=new_predicate,
-      require_above_air~
+      require_above_air~,
     ) => {
       let current = self.block_at(wx, wy, wz)
       guard current is Some(current_id) else { [] }
@@ -90,7 +90,7 @@ fn BlockInteraction::apply_use_on_action(
       place_wz~,
       name~,
       require_air~,
-      click~
+      click~,
     ) => {
       guard resolve_block_internal_id(name) is Some(base_id) else { [] }
       let block = [target_wx, target_wy, target_wz]
@@ -146,8 +146,8 @@ fn BlockInteraction::apply_use_on_action(
 
 ///|
 pub fn apply_use_on_action_with_player(
-  chunk_map : @hashmap.HashMap[String, Array[UInt]],
-  size : Int,
+  chunk_map : @hashmap.HashMap[String, Array[UInt32]],
+  size : Int32,
   action : @item.UseOnAction,
   player_pos : Array[Double],
   entity_height : Double,

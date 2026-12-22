@@ -7,5 +7,5 @@ pub(all) struct Box {
 ///|
 pub(all) struct Source {
   boxes : Array[Box]
-  facing : Int
+  facing : Int32
 }

@@ -9,7 +9,7 @@ priv struct GltfAssetBuild {
 ///|
 fn GltfAssetBuild::read_accessor(
   self : GltfAssetBuild,
-  accessor_index : Int,
+  accessor_index : Int32,
 ) -> @ffi.Float32Array? {
   read_accessor_from(self.root, self.buffers, accessor_index)
 }
@@ -17,7 +17,7 @@ fn GltfAssetBuild::read_accessor(
 ///|
 fn GltfAssetBuild::read_indices(
   self : GltfAssetBuild,
-  accessor_index : Int,
+  accessor_index : Int32,
 ) -> @ffi.Float32Array? {
   read_indices_from(self.root, self.buffers, accessor_index)
 }
@@ -144,7 +144,7 @@ fn GltfAssetBuild::parse_animations(
 }
 
 ///|
-fn GltfAssetBuild::parse_roots(self : GltfAssetBuild) -> Array[Int] {
+fn GltfAssetBuild::parse_roots(self : GltfAssetBuild) -> Array[Int32] {
   parse_roots(self.root)
 }
 

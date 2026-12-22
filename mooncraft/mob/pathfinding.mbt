@@ -1,12 +1,12 @@
 ///|
 priv struct PathNode {
-  wx : Int
-  wy : Int
-  wz : Int
+  wx : Int32
+  wy : Int32
+  wz : Int32
 }
 
 ///|
-fn is_solid_floor(internal_id : UInt) -> Bool {
+fn is_solid_floor(internal_id : UInt32) -> Bool {
   guard internal_id != @schema.AIR_ID else { false }
   @block.lookup_by_internal_id(internal_id).map_or(false, fn(block) {
     guard !block.is_water() else { false }
@@ -18,7 +18,7 @@ fn is_solid_floor(internal_id : UInt) -> Bool {
 }
 
 ///|
-fn is_passable(internal_id : UInt) -> Bool {
+fn is_passable(internal_id : UInt32) -> Bool {
   guard internal_id == @schema.AIR_ID else {
     @block.lookup_by_internal_id(internal_id).map_or(false, fn(block) {
       block.is_water()
@@ -29,11 +29,11 @@ fn is_passable(internal_id : UInt) -> Bool {
 
 ///|
 fn is_walkable(
-  chunk_map : @hashmap.HashMap[String, Array[UInt]],
-  size : Int,
-  wx : Int,
-  wy : Int,
-  wz : Int,
+  chunk_map : @hashmap.HashMap[String, Array[UInt32]],
+  size : Int32,
+  wx : Int32,
+  wy : Int32,
+  wz : Int32,
 ) -> Bool {
   let floor = @level.get_block_id(chunk_map, size, wx, wy - 1, wz)
   let feet = @level.get_block_id(chunk_map, size, wx, wy, wz)
@@ -44,6 +44,6 @@ fn is_walkable(
 }
 
 ///|
-fn pos_key(wx : Int, wy : Int, wz : Int) -> String {
+fn pos_key(wx : Int32, wy : Int32, wz : Int32) -> String {
   "\{wx},\{wy},\{wz}"
 }

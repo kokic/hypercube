@@ -1,13 +1,13 @@
 ///|
 pub struct Chunk {
-  x : Int
-  y : Int
-  z : Int
-  tile_map : Array[UInt]
+  x : Int32
+  y : Int32
+  z : Int32
+  tile_map : Array[UInt32]
 }
 
 ///|
-pub fn Chunk::new(x : Int, y : Int, z : Int) -> Chunk {
+pub fn Chunk::new(x : Int32, y : Int32, z : Int32) -> Chunk {
   let size = CHUNK_X_SIZE * CHUNK_Y_SIZE * CHUNK_Z_SIZE
   Chunk::{ x, y, z, tile_map: Array::make(size, 0), }
 }
@@ -20,10 +20,10 @@ pub fn Chunk::chunk_key(self : Chunk) -> String {
 ///|
 pub fn Chunk::get_tile(
   self : Chunk,
-  block_rx : Int,
-  block_ry : Int,
-  block_rz : Int,
-) -> UInt {
+  block_rx : Int32,
+  block_ry : Int32,
+  block_rz : Int32,
+) -> UInt32 {
   let idx = get_linear_block_index(block_rx, block_ry, block_rz)
   self.tile_map[idx]
 }
@@ -31,10 +31,10 @@ pub fn Chunk::get_tile(
 ///|
 pub fn Chunk::update_tile_map(
   self : Chunk,
-  block_rx : Int,
-  block_ry : Int,
-  block_rz : Int,
-  internal_id : UInt,
+  block_rx : Int32,
+  block_ry : Int32,
+  block_rz : Int32,
+  internal_id : UInt32,
 ) -> Unit {
   let idx = get_linear_block_index(block_rx, block_ry, block_rz)
   self.tile_map[idx] = internal_id
@@ -42,9 +42,9 @@ pub fn Chunk::update_tile_map(
 
 ///|
 pub fn Chunk::in_other_chunk(
-  block_rx : Int,
-  block_ry : Int,
-  block_rz : Int,
+  block_rx : Int32,
+  block_ry : Int32,
+  block_rz : Int32,
 ) -> Bool {
   block_rx < 0 ||
   block_rx >= CHUNK_X_SIZE ||
@@ -57,10 +57,10 @@ pub fn Chunk::in_other_chunk(
 ///|
 pub fn Chunk::block_rxyz_to_block_xyz(
   self : Chunk,
-  block_rx : Int,
-  block_ry : Int,
-  block_rz : Int,
-) -> (Int, Int, Int) {
+  block_rx : Int32,
+  block_ry : Int32,
+  block_rz : Int32,
+) -> (Int32, Int32, Int32) {
   (
     block_rx + self.x * CHUNK_X_SIZE,
     block_ry + self.y * CHUNK_Y_SIZE,
@@ -71,10 +71,10 @@ pub fn Chunk::block_rxyz_to_block_xyz(
 ///|
 pub fn Chunk::set_block(
   chunk : Chunk,
-  wx : Int,
-  wy : Int,
-  wz : Int,
-  internal_id : UInt,
+  wx : Int32,
+  wy : Int32,
+  wz : Int32,
+  internal_id : UInt32,
 ) -> Unit {
   let base_x = chunk.x * CHUNK_X_SIZE
   let base_y = chunk.y * CHUNK_Y_SIZE

@@ -26,14 +26,11 @@ fn register_player_api(game : GameRuntime) -> Unit {
   @ffi.cast_global_set("mcCollectInventoryItems", collect_inventory_items)
   @ffi.cast_global_set("mcHotbarSlotCount", @player.HOTBAR_SLOT_COUNT)
   @ffi.cast_global_set("mcClampHotbarIndex", @player.clamp_hotbar_index)
-  @ffi.cast_global_set("mcPlayerSnapshot", () => { game.player_runtime.snapshot() })
+  @ffi.cast_global_set("mcPlayerSnapshot", () => game.player_runtime.snapshot())
   @ffi.cast_global_set("mcSetPlayerMoveIntent", (input : @player.MoveInput) => {
     game.player_runtime.set_move_intent(input)
   })
-  @ffi.cast_global_set("mcAddPlayerLookIntent", (
-    yaw : Double,
-    pitch : Double,
-  ) => {
+  @ffi.cast_global_set("mcAddPlayerLookIntent", (yaw : Double, pitch : Double) => {
     game.player_runtime.add_look_intent(yaw, pitch)
   })
   @ffi.cast_global_set("mcPlayerInventorySnapshot", () => {
@@ -45,11 +42,11 @@ fn register_player_api(game : GameRuntime) -> Unit {
   @ffi.cast_global_set("mcTogglePlayerFlight", () => {
     ignore(game.player_runtime.toggle_flight())
   })
-  @ffi.cast_global_set("mcSelectPlayerHotbar", (index : Int) => {
+  @ffi.cast_global_set("mcSelectPlayerHotbar", (index : Int32) => {
     game.player_runtime.select_hotbar(index)
   })
   @ffi.cast_global_set("mcSetPlayerHotbarSlot", (
-    index : Int,
+    index : Int32,
     name : String,
     category : String,
   ) => {

@@ -21,14 +21,14 @@ pub fn BuildType::from_name(name : String) -> BuildType? {
 
 ///|
 fn build_deltas(
-  seed : UInt,
+  seed : UInt32,
   build_type : BuildType,
-  wx : Int,
-  wy : Int,
-  wz : Int,
+  wx : Int32,
+  wy : Int32,
+  wz : Int32,
 ) -> Array[@level.BlockDelta] {
   let deltas : Array[@level.BlockDelta] = []
-  let set_block = (x : Int, y : Int, z : Int, id : UInt) => {
+  let set_block = (x : Int32, y : Int32, z : Int32, id : UInt32) => {
     deltas.push(
       @level.BlockDelta::new(
         x,

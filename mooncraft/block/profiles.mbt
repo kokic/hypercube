@@ -1,54 +1,54 @@
 ///|
-fn full_cube_boxes(_state : UInt) -> Array[@shape.Box] {
+fn full_cube_boxes(_state : UInt32) -> Array[@shape.Box] {
   [@shape.Box::{ min: [0.0F, 0.0F, 0.0F], max: [1.0F, 1.0F, 1.0F], }]
 }
 
 ///|
-fn no_boxes(_state : UInt) -> Array[@shape.Box] {
+fn no_boxes(_state : UInt32) -> Array[@shape.Box] {
   []
 }
 
 ///|
 fn default_placement_state(
-  state : UInt,
-  _block : Array[Int],
-  _prev : Array[Int],
+  state : UInt32,
+  _block : Array[Int32],
+  _prev : Array[Int32],
   _player_pos : Array[Double],
   _click : (Float, Float, Float),
-) -> UInt {
+) -> UInt32 {
   state
 }
 
 ///|
 fn torch_placement_state(
-  _state : UInt,
-  block : Array[Int],
-  prev : Array[Int],
+  _state : UInt32,
+  block : Array[Int32],
+  prev : Array[Int32],
   _player_pos : Array[Double],
   _click : (Float, Float, Float),
-) -> UInt {
+) -> UInt32 {
   @genus.Torch::torch_state_from_placement(block, prev)
 }
 
 ///|
 fn axis_placement_state(
-  _state : UInt,
-  block : Array[Int],
-  prev : Array[Int],
+  _state : UInt32,
+  block : Array[Int32],
+  prev : Array[Int32],
   _player_pos : Array[Double],
   _click : (Float, Float, Float),
-) -> UInt {
+) -> UInt32 {
   @genus.Log::log_state_from_placement(block, prev)
 }
 
 ///|
 fn horizontal_placement_state(
-  state : UInt,
-  _block : Array[Int],
-  prev : Array[Int],
+  state : UInt32,
+  _block : Array[Int32],
+  prev : Array[Int32],
   player_pos : Array[Double],
   _click : (Float, Float, Float),
-) -> UInt {
+) -> UInt32 {
   if prev.length() >= 3 {
     @genus.HorizontalFacing::state_from_player(player_pos, prev[0], prev[2])
   } else {
@@ -58,22 +58,22 @@ fn horizontal_placement_state(
 
 ///|
 fn six_placement_state(
-  _state : UInt,
-  block : Array[Int],
-  prev : Array[Int],
+  _state : UInt32,
+  block : Array[Int32],
+  prev : Array[Int32],
   _player_pos : Array[Double],
   _click : (Float, Float, Float),
-) -> UInt {
+) -> UInt32 {
   @genus.SixFacing::state_from_hit(block, prev)
 }
 
 ///|
-fn torch_boxes(state : UInt) -> Array[@shape.Box] {
+fn torch_boxes(state : UInt32) -> Array[@shape.Box] {
   [@genus.Torch::shape_box_by_state(state)]
 }
 
 ///|
-fn grass_path_boxes(_state : UInt) -> Array[@shape.Box] {
+fn grass_path_boxes(_state : UInt32) -> Array[@shape.Box] {
   [
     @shape.Box::{
       min: [0.0F, 0.0F, 0.0F],
@@ -83,7 +83,7 @@ fn grass_path_boxes(_state : UInt) -> Array[@shape.Box] {
 }
 
 ///|
-fn cactus_boxes(_state : UInt) -> Array[@shape.Box] {
+fn cactus_boxes(_state : UInt32) -> Array[@shape.Box] {
   [
     @shape.Box::{
       min: [@genus.CACTUS_MIN, 0.0F, @genus.CACTUS_MIN],
@@ -93,35 +93,35 @@ fn cactus_boxes(_state : UInt) -> Array[@shape.Box] {
 }
 
 ///|
-fn slab_boxes(state : UInt) -> Array[@shape.Box] {
+fn slab_boxes(state : UInt32) -> Array[@shape.Box] {
   [@genus.Slab::box(state)]
 }
 
 ///|
 fn slab_placement_state(
-  state : UInt,
-  block : Array[Int],
-  prev : Array[Int],
+  state : UInt32,
+  block : Array[Int32],
+  prev : Array[Int32],
   _player_pos : Array[Double],
   click : (Float, Float, Float),
-) -> UInt {
+) -> UInt32 {
   guard state != @genus.SLAB_DOUBLE_STATE else { state }
   @genus.Slab::state_from_placement(block, prev, click)
 }
 
 ///|
-fn vertical_slab_boxes(state : UInt) -> Array[@shape.Box] {
+fn vertical_slab_boxes(state : UInt32) -> Array[@shape.Box] {
   [@genus.VerticalSlab::box(state)]
 }
 
 ///|
 fn vertical_slab_placement_state(
-  state : UInt,
-  block : Array[Int],
-  prev : Array[Int],
+  state : UInt32,
+  block : Array[Int32],
+  prev : Array[Int32],
   _player_pos : Array[Double],
   click : (Float, Float, Float),
-) -> UInt {
+) -> UInt32 {
   guard state != @genus.VERTICAL_SLAB_DOUBLE_STATE else { state }
   @genus.VerticalSlab::state_from_placement(block, prev, click)
 }
@@ -220,7 +220,7 @@ fn torch_profile(model : @shape.Model) -> BlockProfile {
 /// Boxes derived from the baked glTF model's per-primitive bounds so collision,
 /// raycast, and outline match the actual geometry. Falls back to a full cube
 /// while the model is still loading.
-fn gltf_model_boxes(name : String, state : UInt) -> Array[@shape.Box] {
+fn gltf_model_boxes(name : String, state : UInt32) -> Array[@shape.Box] {
   match @gltf.block_gltf_model(name) {
     None => full_cube_boxes(state)
     Some(model) =>

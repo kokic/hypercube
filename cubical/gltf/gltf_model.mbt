@@ -1,7 +1,7 @@
 ///|
 priv struct GltfNode {
-  mesh : Int
-  children : Array[Int]
+  mesh : Int32
+  children : Array[Int32]
   translation : Array[Double]
   rotation : Array[Double]
   scale : Array[Double]
@@ -16,7 +16,7 @@ priv struct GltfMesh {
 ///|
 priv struct GltfMaterial {
   name : String?
-  texture_index : Int
+  texture_index : Int32
   mut texture : @webgpu.Texture
   mut has_texture : Bool
   factor_r : Float
@@ -30,7 +30,7 @@ priv struct GltfMaterial {
 
 ///|
 priv struct GltfAnimationChannel {
-  node : Int
+  node : Int32
   path : String
   interpolation : String
   input : @ffi.Float32Array
@@ -48,7 +48,7 @@ priv struct GltfAnimation {
 priv struct GltfAsset {
   nodes : Array[GltfNode]
   meshes : Array[GltfMesh]
-  roots : Array[Int]
+  roots : Array[Int32]
   materials : Array[GltfMaterial]
   animations : Array[GltfAnimation]
 }
@@ -78,12 +78,12 @@ struct GltfInstance {
   base_model_rotation : Array[Double]
   node_local : Array[@ffi.Float32Array]
   node_world : Array[@ffi.Float32Array]
-  mut animation_index : Int
+  mut animation_index : Int32
   mut animation_time : Float
   animation_speed : Float
   animation_looped : Bool
   mut default_texture : @webgpu.Texture?
-  texture_by_index : @hashmap.HashMap[Int, @webgpu.Texture]
+  texture_by_index : @hashmap.HashMap[Int32, @webgpu.Texture]
   texture_by_name : @hashmap.HashMap[String, @webgpu.Texture]
 }
 

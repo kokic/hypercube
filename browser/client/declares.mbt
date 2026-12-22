@@ -6,7 +6,7 @@ pub struct GameFrame {
   chunk : @chunk.ChunkRenderFrame
   player : @player.PlayerSnapshot
   inventory : @player.PlayerInventorySnapshot
-  render_distance : Int
+  render_distance : Int32
 }
 
 ///|

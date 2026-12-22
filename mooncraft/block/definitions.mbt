@@ -222,12 +222,12 @@ pub let blocks : Array[Block] = [
 ///|
 fn create_torch(
   base : String,
-  state : UInt,
+  state : UInt32,
   faces : FixedArray[String],
   shape : Shape,
   id : BlockId,
-  luminance? : Int = 0,
-  category? : @item.Category = @item.Block,
+  luminance~ : Int32 = 0,
+  category~ : @item.Category = @item.Block,
 ) -> Block {
   Block::unsafe_create_with_specified_id(
     @genus.Torch::unique_name(base, state),
@@ -248,7 +248,7 @@ fn create_torch_group(
   base : String,
   faces : FixedArray[String],
   shape : Shape,
-  luminance? : Int = 0,
+  luminance~ : Int32 = 0,
 ) -> Array[Block] {
   let id = alloc_block_id()
   [
@@ -261,7 +261,7 @@ fn create_torch_group(
 }
 
 ///|
-pub fn variant_name(base : String, facing : Facing, state : UInt) -> String {
+pub fn variant_name(base : String, facing : Facing, state : UInt32) -> String {
   match facing {
     Facing::Axis => @genus.Log::unique_name(base, state)
     Facing::Horizontal => @genus.HorizontalFacing::unique_name(base, state)
@@ -273,12 +273,12 @@ pub fn variant_name(base : String, facing : Facing, state : UInt) -> String {
 ///|
 fn create_facing(
   base : String,
-  state : UInt,
+  state : UInt32,
   faces : FixedArray[String],
   facing : Facing,
   id : BlockId,
-  shape? : Shape = Shape::Cube,
-  category? : @item.Category = @item.Block,
+  shape~ : Shape = Shape::Cube,
+  category~ : @item.Category = @item.Block,
 ) -> Block {
   Block::unsafe_create_with_specified_id(
     variant_name(base, facing, state),
@@ -295,8 +295,8 @@ fn create_facing(
 fn create_facing_group(
   base : String,
   faces : FixedArray[String],
-  facing? : Facing = Facing::None,
-  shape? : Shape = Shape::Cube,
+  facing~ : Facing = Facing::None,
+  shape~ : Shape = Shape::Cube,
 ) -> Array[Block] {
   let id = alloc_block_id()
   match facing {
@@ -391,16 +391,16 @@ fn create_vertical_slab_group(
 ///|
 fn Block::create_with_classic(
   name : @schema.UniqueID,
-  state? : UInt = 0,
-  occlusion_cull? : Bool = true,
-  same_block_cull? : Bool = false,
-  luminance? : Int = 0,
-  opacity? : Int = 15,
-  alpha_mode? : AlphaMode = AlphaMode::Opaque,
-  shape? : Shape = Shape::Cube,
-  facing? : Facing = Facing::None,
-  material? : Material = Material::Normal,
-  category? : @item.Category = @item.Block,
+  state~ : UInt32 = 0,
+  occlusion_cull~ : Bool = true,
+  same_block_cull~ : Bool = false,
+  luminance~ : Int32 = 0,
+  opacity~ : Int32 = 15,
+  alpha_mode~ : AlphaMode = AlphaMode::Opaque,
+  shape~ : Shape = Shape::Cube,
+  facing~ : Facing = Facing::None,
+  material~ : Material = Material::Normal,
+  category~ : @item.Category = @item.Block,
   faces : FixedArray[String],
 ) -> Array[Block] {
   [

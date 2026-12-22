@@ -1,12 +1,12 @@
 ///|
-const PATH_SEARCH_EXPANSIONS_PER_TICK : Int = 96
+const PATH_SEARCH_EXPANSIONS_PER_TICK : Int32 = 96
 
 ///|
 priv struct NavigationRequest {
-  chunk_map : @hashmap.HashMap[String, Array[UInt]]
-  size : Int
-  target_wx : Int
-  target_wz : Int
+  chunk_map : @hashmap.HashMap[String, Array[UInt32]]
+  size : Int32
+  target_wx : Int32
+  target_wz : Int32
 }
 
 ///|
@@ -26,12 +26,12 @@ fn MobRuntime::reset(self : MobRuntime) -> Unit {
 
 ///|
 fn find_standable_y(
-  chunk_map : @hashmap.HashMap[String, Array[UInt]],
-  size : Int,
-  wx : Int,
-  wy : Int,
-  wz : Int,
-) -> Int {
+  chunk_map : @hashmap.HashMap[String, Array[UInt32]],
+  size : Int32,
+  wx : Int32,
+  wy : Int32,
+  wz : Int32,
+) -> Int32 {
   for dy in 0..<4 {
     let candidate = wy - dy
     guard is_walkable(chunk_map, size, wx, candidate, wz) else { continue }
@@ -44,10 +44,10 @@ fn find_standable_y(
 fn MobRuntime::request_navigation(
   self : MobRuntime,
   entity_id : String,
-  chunk_map : @hashmap.HashMap[String, Array[UInt]],
-  size : Int,
-  target_wx : Int,
-  target_wz : Int,
+  chunk_map : @hashmap.HashMap[String, Array[UInt32]],
+  size : Int32,
+  target_wx : Int32,
+  target_wz : Int32,
 ) -> Unit {
   self.navigation_requests[entity_id] = {
     chunk_map,
@@ -60,11 +60,11 @@ fn MobRuntime::request_navigation(
 ///|
 pub fn MobRuntime::request_zombie_0_navigation(
   self : MobRuntime,
-  chunk_map : @hashmap.HashMap[String, Array[UInt]],
-  size : Int,
-  target_wx : Int,
-  _target_wy : Int,
-  target_wz : Int,
+  chunk_map : @hashmap.HashMap[String, Array[UInt32]],
+  size : Int32,
+  target_wx : Int32,
+  _target_wy : Int32,
+  target_wz : Int32,
 ) -> Unit {
   self.request_navigation(ZOMBIE_0_ID, chunk_map, size, target_wx, target_wz)
 }

@@ -3,13 +3,13 @@
 /// use clockwise front faces, matching the geometry extracted from Mooncraft.
 /// A zero count tells the renderer to release the chunk's previous GPU mesh.
 pub struct ChunkMesh {
-  x : Int
-  y : Int
-  z : Int
+  x : Int32
+  y : Int32
+  z : Int32
   positions : Array[Float]
   colors : Array[Float]
   normals : Array[Float]
-  count : Int
+  count : Int32
 }
 
 ///|
@@ -17,12 +17,12 @@ pub struct ChunkMesh {
 /// Two occupied sides fully occlude the corner, even if the diagonal is empty.
 fn corner_ambient(
   padded : Array[@util.Rgba?],
-  stride : Int,
-  x : Int,
-  y : Int,
-  z : Int,
-  normal : (Int, Int, Int),
-  corner : (Int, Int, Int),
+  stride : Int32,
+  x : Int32,
+  y : Int32,
+  z : Int32,
+  normal : (Int32, Int32, Int32),
+  corner : (Int32, Int32, Int32),
 ) -> Float {
   let (nx, ny, nz) = normal
   let (cx, cy, cz) = corner
@@ -56,9 +56,9 @@ fn corner_ambient(
 ///|
 fn World::build_chunk_mesh(
   self : World,
-  cx : Int,
-  cy : Int,
-  cz : Int,
+  cx : Int32,
+  cy : Int32,
+  cz : Int32,
 ) -> ChunkMesh {
   let positions : Array[Float] = []
   let colors : Array[Float] = []

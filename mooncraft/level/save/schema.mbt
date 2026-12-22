@@ -1,23 +1,24 @@
 ///|
-pub const SAVE_SCHEMA_VERSION : Int = 6
+pub const SAVE_SCHEMA_VERSION : Int32 = 6
 
 ///|
 /// Browser-facing summary of a serialized save. The full payload remains owned
 /// by `SavePayload`; this exposes only what the save menu and launch path need.
 pub struct SaveSummary {
-  seed : UInt
+  seed : UInt32
   world_type : String
-  height : Int
+  height : Int32
   saved_at : Double
-  block_delta_count : Int
+  block_delta_count : Int32
 }
 
 ///|
+#derive(Debug, ToJson, FromJson)
 pub struct SaveWorld {
-  seed : UInt
+  seed : UInt32
   world_type : String
-  height : Int
-} derive(Debug, ToJson, FromJson)
+  height : Int32
+}
 
 ///|
 pub extend SaveWorld with Debug::{to_repr}
@@ -29,13 +30,14 @@ pub extend SaveWorld with ToJson::{to_json}
 pub extend SaveWorld with FromJson::{from_json}
 
 ///|
+#derive(Debug, ToJson, FromJson)
 pub struct SavePlayer {
   position : Array[Double]
   yaw : Double
   pitch : Double
   velocity_y : Double
   vitals : @player.Vitals
-} derive(Debug, ToJson, FromJson)
+}
 
 ///|
 pub extend SavePlayer with Debug::{to_repr}
@@ -47,15 +49,16 @@ pub extend SavePlayer with ToJson::{to_json}
 pub extend SavePlayer with FromJson::{from_json}
 
 ///|
+#derive(Debug, ToJson, FromJson)
 pub struct SavePayload {
-  version : Int
+  version : Int32
   saved_at : Double
   world : SaveWorld
   player : SavePlayer
   inventory : @player.PlayerInventorySnapshot
   block_deltas : Array[@level.BlockDelta]
   entities : Array[@entity.EntitySave]
-} derive(Debug, ToJson, FromJson)
+}
 
 ///|
 pub extend SavePayload with Debug::{to_repr}
@@ -69,9 +72,9 @@ pub extend SavePayload with FromJson::{from_json}
 ///|
 pub fn SavePayload::new(
   saved_at : Double,
-  seed : UInt,
+  seed : UInt32,
   world_type : String,
-  height : Int,
+  height : Int32,
   position : Array[Double],
   yaw : Double,
   pitch : Double,
@@ -100,9 +103,9 @@ pub fn SavePayload::new(
 ///|
 pub fn SavePayload::matches_world(
   self : SavePayload,
-  seed : UInt,
+  seed : UInt32,
   world_type : String,
-  height : Int,
+  height : Int32,
 ) -> Bool {
   self.world.seed == seed &&
   self.world.world_type == world_type &&

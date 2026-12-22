@@ -1,5 +1,5 @@
 ///|
-fn generated_oak_tree(seed : UInt) -> Array[(Int, Int, Int, UInt)] {
+fn generated_oak_tree(seed : UInt32) -> Array[(Int32, Int32, Int32, UInt32)] {
   let blocks = []
   place_oak_tree_genus(
     (x, y, z, id) => blocks.push((x, y, z, id)),

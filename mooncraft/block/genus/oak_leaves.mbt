@@ -7,7 +7,7 @@ pub let default_tint : Array[Float] = [0.38F, 0.74F, 0.22F]
 
 ///|
 /// Biome tint lookup table size (expected square).
-pub let biome_lut_size : Int = 256
+pub let biome_lut_size : Int32 = 256
 
 ///|
 /// Climate-driven foliage palette: dry areas are yellow-green, humid warm

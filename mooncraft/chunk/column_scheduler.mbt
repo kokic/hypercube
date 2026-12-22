@@ -3,12 +3,12 @@
 priv struct ColumnScheduler {
   loaded_columns : @hashmap.HashMap[String, Bool]
   mut desired_columns : @hashmap.HashMap[String, Bool]
-  mut desired_center_x : Int
-  mut desired_center_z : Int
+  mut desired_center_x : Int32
+  mut desired_center_z : Int32
   mut has_desired_center : Bool
   queued_columns : @hashmap.HashMap[String, Bool]
   mut column_queue : Array[String]
-  mut queue_head : Int
+  mut queue_head : Int32
   mut active_column : @level.ChunkColumnGeneration?
 }
 
@@ -30,7 +30,10 @@ fn ColumnScheduler::new(
 }
 
 ///|
-fn ColumnScheduler::enqueue_column(self : ColumnScheduler, key : String) -> Unit {
+fn ColumnScheduler::enqueue_column(
+  self : ColumnScheduler,
+  key : String,
+) -> Unit {
   let is_active = self.active_column.map_or(false, generation => {
     generation.column_key() == key
   })
@@ -46,9 +49,9 @@ fn ColumnScheduler::enqueue_column(self : ColumnScheduler, key : String) -> Unit
 ///|
 fn ColumnScheduler::refresh_desired(
   self : ColumnScheduler,
-  center_x : Int,
-  center_z : Int,
-  render_distance : Int,
+  center_x : Int32,
+  center_z : Int32,
+  render_distance : Int32,
 ) -> Unit {
   // Desired chunk keys only change when the player enters another column.
   // Avoid rebuilding the render-distance map and re-enqueuing keys every frame.
@@ -61,8 +64,7 @@ fn ColumnScheduler::refresh_desired(
   self.desired_center_x = center_x
   self.desired_center_z = center_z
   self.desired_columns = @hashmap.HashMap([])
-  for
-    key in collect_render_column_keys(center_x, center_z, render_distance) {
+  for key in collect_render_column_keys(center_x, center_z, render_distance) {
     self.desired_columns[key] = true
     self.enqueue_column(key)
   }

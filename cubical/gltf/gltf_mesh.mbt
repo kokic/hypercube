@@ -5,7 +5,7 @@ pub fn build_gltf_primitive(
   normal : @ffi.Float32Array,
   uv0 : @ffi.Float32Array,
   indices_data : @ffi.Float32Array,
-  material_index : Int,
+  material_index : Int32,
 ) -> GltfPrimitiveInstance {
   let vertex_count = pos.length() / 3
   // Build normals.

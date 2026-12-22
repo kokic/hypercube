@@ -1,24 +1,24 @@
 ///|
 /// Finite world size (blocks).
-pub const FINITE_WORLD_X_SIZE : Int = 256
+pub const FINITE_WORLD_X_SIZE : Int32 = 256
 
 ///|
 /// Finite world size (blocks).
-pub const FINITE_WORLD_Y_SIZE : Int = 128
+pub const FINITE_WORLD_Y_SIZE : Int32 = 128
 
 ///|
 /// Finite world size (blocks).
-pub const FINITE_WORLD_Z_SIZE : Int = 256
+pub const FINITE_WORLD_Z_SIZE : Int32 = 256
 
 ///|
-pub const FINITE_MIN_Y : Int = -FINITE_WORLD_Y_SIZE / 2
+pub const FINITE_MIN_Y : Int32 = -FINITE_WORLD_Y_SIZE / 2
 
 ///|
-pub const FINITE_MAX_Y : Int = -FINITE_MIN_Y - 1
+pub const FINITE_MAX_Y : Int32 = -FINITE_MIN_Y - 1
 
 ///|
 /// Finite sea level in the world's origin-centered coordinates.
-pub const FINITE_SEA_LEVEL : Int = 0
+pub const FINITE_SEA_LEVEL : Int32 = 0
 
 ///|
 /// How many canonical terrain-field blocks one Finite block spans. The 384-tall
@@ -26,19 +26,19 @@ pub const FINITE_SEA_LEVEL : Int = 0
 pub const FINITE_TERRAIN_SCALE : Double = 3.0
 
 ///|
-pub const FINITE_CHUNK_X_HALF : Int = FINITE_WORLD_X_SIZE / (2 * CHUNK_X_SIZE)
+pub const FINITE_CHUNK_X_HALF : Int32 = FINITE_WORLD_X_SIZE / (2 * CHUNK_X_SIZE)
 
 ///|
-pub const FINITE_CHUNK_Y_HALF : Int = FINITE_WORLD_Y_SIZE / (2 * CHUNK_Y_SIZE)
+pub const FINITE_CHUNK_Y_HALF : Int32 = FINITE_WORLD_Y_SIZE / (2 * CHUNK_Y_SIZE)
 
 ///|
-pub const FINITE_CHUNK_Z_HALF : Int = FINITE_WORLD_Z_SIZE / (2 * CHUNK_Z_SIZE)
+pub const FINITE_CHUNK_Z_HALF : Int32 = FINITE_WORLD_Z_SIZE / (2 * CHUNK_Z_SIZE)
 
 ///|
 fn is_chunk_in_finite_world(
-  chunk_x : Int,
-  chunk_y : Int,
-  chunk_z : Int,
+  chunk_x : Int32,
+  chunk_y : Int32,
+  chunk_z : Int32,
 ) -> Bool {
   chunk_x >= -FINITE_CHUNK_X_HALF &&
   chunk_x < FINITE_CHUNK_X_HALF &&
@@ -51,7 +51,11 @@ fn is_chunk_in_finite_world(
 ///|
 /// Whether this XZ column has real terrain. Finite is bounded, so columns past
 /// its edges are generated as air; every other world type is unbounded.
-fn World::is_column_generated(self : World, chunk_x : Int, chunk_z : Int) -> Bool {
+fn World::is_column_generated(
+  self : World,
+  chunk_x : Int32,
+  chunk_z : Int32,
+) -> Bool {
   match self.kind {
     WorldType::Finite =>
       chunk_x >= -FINITE_CHUNK_X_HALF &&
@@ -63,7 +67,12 @@ fn World::is_column_generated(self : World, chunk_x : Int, chunk_z : Int) -> Boo
 }
 
 ///|
-fn ranges_overlap(min_a : Int, max_a : Int, min_b : Int, max_b : Int) -> Bool {
+fn ranges_overlap(
+  min_a : Int32,
+  max_a : Int32,
+  min_b : Int32,
+  max_b : Int32,
+) -> Bool {
   !(max_a < min_b || max_b < min_a)
 }
 
@@ -91,7 +100,12 @@ fn chunk_intersects_nether_spire(world : World, chunk : Chunk) -> Bool {
 ///|
 fn place_nether_spire_in_chunk(world : World, chunk : Chunk) -> Unit {
   let base_y = terrain_column(world, 0, 0).surface
-  let setter = fn(wx : Int, wy : Int, wz : Int, internal_id : UInt) -> Unit {
+  let setter = fn(
+    wx : Int32,
+    wy : Int32,
+    wz : Int32,
+    internal_id : UInt32,
+  ) -> Unit {
     Chunk::set_block(chunk, wx, wy, wz, internal_id)
   }
   @structure.place_nether_spire(setter, 0, base_y, 0)

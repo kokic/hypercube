@@ -1,4 +1,5 @@
 ///|
+#derive(Eq)
 pub(all) enum Biome {
   Plains
   Forest
@@ -11,7 +12,7 @@ pub(all) enum Biome {
   FrozenRiver
   Ocean
   DeepOcean
-} derive(Eq)
+}
 
 ///|
 pub extend Biome with Eq::{equal, not_equal}
@@ -32,7 +33,7 @@ pub fn fbm2d(
   noise : @util.PerlinNoise,
   x : Double,
   z : Double,
-  octaves : Int,
+  octaves : Int32,
   lacunarity : Double,
   gain : Double,
 ) -> Double {
@@ -54,7 +55,7 @@ pub fn fbm2d(
 }
 
 ///|
-pub fn sample(noise : @util.PerlinNoise, wx : Int, wz : Int) -> BiomeSample {
+pub fn sample(noise : @util.PerlinNoise, wx : Int32, wz : Int32) -> BiomeSample {
   let x = wx.to_double()
   let z = wz.to_double()
   let temperature = fbm2d(noise, x * TEMP_FREQ, z * TEMP_FREQ, 4, 2.0, 0.5)
@@ -169,7 +170,7 @@ pub fn biome_from_sample(sample : BiomeSample) -> Biome {
 }
 
 ///|
-pub fn biome_at(noise : @util.PerlinNoise, wx : Int, wz : Int) -> Biome {
+pub fn biome_at(noise : @util.PerlinNoise, wx : Int32, wz : Int32) -> Biome {
   biome_from_sample(sample(noise, wx, wz))
 }
 
@@ -177,8 +178,8 @@ pub fn biome_at(noise : @util.PerlinNoise, wx : Int, wz : Int) -> Biome {
 pub struct BiomeParams {
   base_offset : Double
   mountain_amp : Double
-  max_height : Int
-  river_carve : Int
+  max_height : Int32
+  river_carve : Int32
 }
 
 ///|

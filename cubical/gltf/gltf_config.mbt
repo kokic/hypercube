@@ -1,7 +1,7 @@
 ///|
 /// Texture override for one material index.
 pub struct TextureIndexOverride {
-  index : Int
+  index : Int32
   texture : String
 }
 
@@ -14,7 +14,7 @@ pub struct MaterialTextureOverride {
 
 ///|
 pub fn texture_index_override(
-  index : Int,
+  index : Int32,
   texture : String,
 ) -> TextureIndexOverride {
   TextureIndexOverride::{ index, texture, }
@@ -48,15 +48,15 @@ pub struct GltfEntityConfig {
 pub fn entity_config(
   id : String,
   url : String,
-  texture? : String = "",
-  texture_overrides? : Array[TextureIndexOverride] = [],
-  material_texture_overrides? : Array[MaterialTextureOverride] = [],
-  position? : Array[Double] = [0.0, 0.0, 0.0],
-  rotation? : Array[Double] = [0.0, 0.0, 0.0, 1.0],
-  scale? : Array[Double] = [1.0, 1.0, 1.0],
-  animation? : String = "",
-  speed? : Double = 1.0,
-  looped? : Bool = true,
+  texture~ : String = "",
+  texture_overrides~ : Array[TextureIndexOverride] = [],
+  material_texture_overrides~ : Array[MaterialTextureOverride] = [],
+  position~ : Array[Double] = [0.0, 0.0, 0.0],
+  rotation~ : Array[Double] = [0.0, 0.0, 0.0, 1.0],
+  scale~ : Array[Double] = [1.0, 1.0, 1.0],
+  animation~ : String = "",
+  speed~ : Double = 1.0,
+  looped~ : Bool = true,
 ) -> GltfEntityConfig {
   GltfEntityConfig::{
     id,

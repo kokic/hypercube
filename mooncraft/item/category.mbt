@@ -1,9 +1,10 @@
 ///|
+#derive(Eq)
 pub(all) enum Category {
   Item
   Block
   None
-} derive(Eq)
+}
 
 ///|
 pub extend Category with Eq::{equal, not_equal}

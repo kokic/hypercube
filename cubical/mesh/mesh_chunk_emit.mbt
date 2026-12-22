@@ -50,7 +50,7 @@ fn flip_uv_for(face : @shape.FaceName) -> Bool {
 /// Emit one quad (6 vertices) into the target arrays.
 fn emit_face_vertices(
   arrays : MeshFaceArrays,
-  face_normal : (Int, Int, Int),
+  face_normal : (Int32, Int32, Int32),
   verts : Array[(Float, Float, Float)],
   uv_base : Array[(Float, Float)],
   uv_rect : (Float, Float, Float, Float),
@@ -94,7 +94,7 @@ fn emit_face(
   b : (Float, Float, Float),
   c : (Float, Float, Float),
   d : (Float, Float, Float),
-  normal : (Int, Int, Int),
+  normal : (Int32, Int32, Int32),
   uv_rect : (Float, Float, Float, Float),
   flip_v : Bool,
   layer_f : Float,
@@ -123,7 +123,7 @@ fn emit_reversed_face(
   b : (Float, Float, Float),
   c : (Float, Float, Float),
   d : (Float, Float, Float),
-  normal : (Int, Int, Int),
+  normal : (Int32, Int32, Int32),
   uv_rect : (Float, Float, Float, Float),
   flip_v : Bool,
   layer_f : Float,
@@ -153,7 +153,7 @@ fn emit_face_cube(
   b : (Float, Float, Float),
   c : (Float, Float, Float),
   d : (Float, Float, Float),
-  normal : (Int, Int, Int),
+  normal : (Int32, Int32, Int32),
   uv_rect : (Float, Float, Float, Float),
   flip_v : Bool,
   layer_f : Float,
@@ -182,9 +182,9 @@ fn emit_model_faces(
   chunk : PaddedChunk,
   arrays : MeshFaceArrays,
   render_block : @block.RenderBlock,
-  x : Int,
-  y : Int,
-  z : Int,
+  x : Int32,
+  y : Int32,
+  z : Int32,
 ) -> Unit {
   let model = render_block.block.model
   let render_info = @shape.FaceSource::{
@@ -200,7 +200,7 @@ fn emit_model_faces(
     b : (Float, Float, Float),
     c : (Float, Float, Float),
     d : (Float, Float, Float),
-    normal : (Int, Int, Int),
+    normal : (Int32, Int32, Int32),
     layer_f : Float,
     uv_rect : (Float, Float, Float, Float),
     flip_v : Bool,
@@ -215,7 +215,7 @@ fn emit_model_faces(
     b : (Float, Float, Float),
     c : (Float, Float, Float),
     d : (Float, Float, Float),
-    normal : (Int, Int, Int),
+    normal : (Int32, Int32, Int32),
     layer_f : Float,
     uv_rect : (Float, Float, Float, Float),
     flip_v : Bool,
@@ -280,9 +280,9 @@ fn emit_face_colors(
   chunk : PaddedChunk,
   target : Array[Float],
   render_block : @block.RenderBlock,
-  x : Int,
-  y : Int,
-  z : Int,
+  x : Int32,
+  y : Int32,
+  z : Int32,
 ) -> Unit {
   let model = render_block.block.model
   let render_info = @shape.FaceSource::{
@@ -290,10 +290,12 @@ fn emit_face_colors(
     state: render_block.block.state,
   }
   let tint = render_block.block.tint
-  let push_color_alpha = (count : Int, color_scale : Float, alpha_scale : Float) => {
-    push_face_color_into(target, count, color_scale, tint, alpha_scale)
-  }
-  let push_color = (count : Int, color_scale : Float) => {
+  let push_color_alpha = (
+    count : Int32,
+    color_scale : Float,
+    alpha_scale : Float,
+  ) => push_face_color_into(target, count, color_scale, tint, alpha_scale)
+  let push_color = (count : Int32, color_scale : Float) => {
     push_color_alpha(count, color_scale, 1.0F)
   }
   if (model.emit_colors)(render_info, push_color) {
@@ -319,7 +321,7 @@ fn emit_face_colors(
 ///|
 fn push_face_color_into(
   target : Array[Float],
-  count : Int,
+  count : Int32,
   color_scale : Float,
   tint : (Float, Float, Float, Float),
   alpha_scale : Float,

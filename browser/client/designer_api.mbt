@@ -2,11 +2,11 @@
 /// The palette label ("name" or "name:state") of the block at (wx, wy, wz),
 /// or `None` for air, missing, or unregistered blocks.
 fn block_label_at(
-  chunk_map : @hashmap.HashMap[String, Array[UInt]],
-  size : Int,
-  wx : Int,
-  wy : Int,
-  wz : Int,
+  chunk_map : @hashmap.HashMap[String, Array[UInt32]],
+  size : Int32,
+  wx : Int32,
+  wy : Int32,
+  wz : Int32,
 ) -> String? {
   guard @level.get_block_id(chunk_map, size, wx, wy, wz) is Some(v) else {
     None
@@ -27,10 +27,10 @@ fn block_label_at(
 ///|
 /// The palette index for `label`, inserting it when first seen.
 fn palette_index_for(
-  palette_idx : @hashmap.HashMap[String, Int],
+  palette_idx : @hashmap.HashMap[String, Int32],
   palette : Array[String],
   label : String,
-) -> Int {
+) -> Int32 {
   match palette_idx.get(label) {
     Some(i) => i
     None => {
@@ -48,20 +48,20 @@ fn palette_index_for(
 /// the bounding box is trimmed and the anchor set to the region minimum corner.
 pub fn capture_design_world(
   name : String,
-  chunk_map : @hashmap.HashMap[String, Array[UInt]],
-  size : Int,
-  min_x : Int,
-  min_y : Int,
-  min_z : Int,
-  max_x : Int,
-  max_y : Int,
-  max_z : Int,
-  floor_y : Int,
+  chunk_map : @hashmap.HashMap[String, Array[UInt32]],
+  size : Int32,
+  min_x : Int32,
+  min_y : Int32,
+  min_z : Int32,
+  max_x : Int32,
+  max_y : Int32,
+  max_z : Int32,
+  floor_y : Int32,
 ) -> @designer.Blueprint {
   let width = max_x - min_x + 1
   let height = max_y - min_y + 1
   let depth = max_z - min_z + 1
-  let palette_idx : @hashmap.HashMap[String, Int] = @hashmap.HashMap([])
+  let palette_idx : @hashmap.HashMap[String, Int32] = @hashmap.HashMap([])
   let palette : Array[String] = []
   let entries = Array::make(width * height * depth, -1)
   for wy in min_y..<=max_y {
@@ -105,13 +105,13 @@ pub fn capture_design_world(
 pub fn load_blueprint_into_world(
   chunk : @chunk.ChunkRuntime,
   text : String,
-  wx : Int,
-  wy : Int,
-  wz : Int,
+  wx : Int32,
+  wy : Int32,
+  wz : Int32,
 ) -> Result[Unit, String] {
   // Route placement through the chunk runtime so section and lighting
   // invalidation stays owned by MoonBit.
-  let set_block = (x : Int, y : Int, z : Int, id : UInt) => {
+  let set_block = (x : Int32, y : Int32, z : Int32, id : UInt32) => {
     ignore(chunk.set_block(x, y, z, id))
   }
   @designer.place_blueprint_text(set_block, text, wx, wy, wz)
@@ -141,17 +141,16 @@ pub fn reset_design_world(chunk : @chunk.ChunkRuntime) -> Unit {
 /// Publish the browser-side blueprint authoring API for the design world.
 pub fn register_designer_api(game : GameRuntime) -> Unit {
   @ffi.cast_global_set(
-    "mcParseBlueprintCommand",
-    @designer.parse_blueprint_command,
+    "mcParseBlueprintCommand", @designer.parse_blueprint_command,
   )
   @ffi.cast_global_set("mcExportBlueprint", (
     name : String,
-    x0 : Int,
-    y0 : Int,
-    z0 : Int,
-    x1 : Int,
-    y1 : Int,
-    z1 : Int,
+    x0 : Int32,
+    y0 : Int32,
+    z0 : Int32,
+    x1 : Int32,
+    y1 : Int32,
+    z1 : Int32,
   ) => {
     capture_design_world(
       name,
@@ -168,13 +167,10 @@ pub fn register_designer_api(game : GameRuntime) -> Unit {
   })
   @ffi.cast_global_set("mcLoadBlueprint", (
     text : String,
-    wx : Int,
-    wy : Int,
-    wz : Int,
-  ) => {
-    load_blueprint_into_world(game.chunk_runtime, text, wx, wy, wz)
-    is Ok(_)
-  })
+    wx : Int32,
+    wy : Int32,
+    wz : Int32,
+  ) => load_blueprint_into_world(game.chunk_runtime, text, wx, wy, wz) is Ok(_))
   @ffi.cast_global_set("mcResetDesignWorld", () => {
     reset_design_world(game.chunk_runtime)
   })

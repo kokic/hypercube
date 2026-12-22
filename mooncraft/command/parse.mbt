@@ -1,7 +1,7 @@
 ///|
 priv struct ParseScope {
   tokens : Array[StringView]
-  mut pos : Int
+  mut pos : Int32
 }
 
 ///|
@@ -36,7 +36,7 @@ fn[T] ParseScope::take_argument(
 ///|
 fn ParseScope::take_string(
   self : ParseScope,
-  default? : String? = None,
+  default~ : String? = None,
 ) -> String raise CommandError {
   self.take_argument(default, token => token.to_owned())
 }
@@ -44,9 +44,9 @@ fn ParseScope::take_string(
 ///|
 fn ParseScope::take_double(
   self : ParseScope,
-  min? : Double? = None,
-  max? : Double? = None,
-  default? : Double? = None,
+  min~ : Double? = None,
+  max~ : Double? = None,
+  default~ : Double? = None,
 ) -> Double raise CommandError {
   self.take_argument(default, token => @schema.query_double(token, min, max))
 }
@@ -54,20 +54,20 @@ fn ParseScope::take_double(
 ///|
 fn ParseScope::take_int(
   self : ParseScope,
-  min? : Int? = None,
-  max? : Int? = None,
-  default? : Int? = None,
-) -> Int raise CommandError {
+  min~ : Int32? = None,
+  max~ : Int32? = None,
+  default~ : Int32? = None,
+) -> Int32 raise CommandError {
   self.take_argument(default, token => @schema.query_int(token, min, max))
 }
 
 ///|
 fn ParseScope::take_uint(
   self : ParseScope,
-  min? : UInt? = None,
-  max? : UInt? = None,
-  default? : UInt? = None,
-) -> UInt raise CommandError {
+  min~ : UInt32? = None,
+  max~ : UInt32? = None,
+  default~ : UInt32? = None,
+) -> UInt32 raise CommandError {
   self.take_argument(default, token => @schema.query_uint(token, min, max))
 }
 

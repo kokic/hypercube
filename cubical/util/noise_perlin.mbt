@@ -38,7 +38,7 @@ pub struct PerlinNoise {
 /// Because the permutation table is seed-dependent and the mapping is
 /// deterministic, `PerlinNoise` is a pure function of its seed — same
 /// seed, same noise field everywhere.
-pub fn PerlinNoise::new(seed? : UInt = @env.now().to_uint()) -> PerlinNoise {
+pub fn PerlinNoise::new(seed~ : UInt32 = @env.now().to_uint()) -> PerlinNoise {
   let base = Noise::new(seed~)
   let grad_p = PerlinNoise::build_gradients(base.permutations)
   PerlinNoise::{ base, grad_p, }
@@ -235,7 +235,7 @@ pub fn PerlinNoise::gen3d(
 /// lattice index. Because `perm` is length-512 and has every value 0..255
 /// twice, the resulting `grad_p` also has length 512 and no index is out
 /// of range when the cell-offset (+1) lookups in `gen2d` / `gen3d` fire.
-fn PerlinNoise::build_gradients(perm : Array[Int]) -> Array[Vec3[Double]] {
+fn PerlinNoise::build_gradients(perm : Array[Int32]) -> Array[Vec3[Double]] {
   let grad3 : Array[Vec3[Double]] = [
     Vec3::new(1.0, 1.0, 0.0),
     Vec3::new(-1.0, 1.0, 0.0),

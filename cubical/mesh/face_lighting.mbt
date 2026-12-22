@@ -13,9 +13,9 @@ fn face_lighting(
   render_info : @shape.FaceSource,
   face : @shape.FaceGeom,
   render_block : @block.RenderBlock,
-  x : Int,
-  y : Int,
-  z : Int,
+  x : Int32,
+  y : Int32,
+  z : Int32,
 ) -> FaceLighting? {
   let (nx, ny, nz) = face.normal
   let neighbor = chunk.block(x + nx, y + ny, z + nz)
@@ -45,6 +45,6 @@ fn face_lighting(
 
 ///|
 /// Face shade combined with the neighbor light level.
-fn face_color_scale(light : Int, nx : Int, ny : Int, nz : Int) -> Float {
+fn face_color_scale(light : Int32, nx : Int32, ny : Int32, nz : Int32) -> Float {
   @util.face_shade_scale(nx, ny, nz) * @util.light_level_scale(light)
 }

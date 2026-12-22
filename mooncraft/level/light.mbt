@@ -1,5 +1,5 @@
 ///|
-const MAX_LIGHT : Int = 15
+const MAX_LIGHT : Int32 = 15
 
 ///|
 /// Fixed lighting ignores skylight / torchlight and uses full brightness.
@@ -30,8 +30,8 @@ enum LightPhase {
 ///|
 struct LightSource {
   column : LightColumn
-  offset : Int
-  base : Int
+  offset : Int32
+  base : Int32
 }
 
 ///|
@@ -39,21 +39,21 @@ struct LightSource {
 /// the neighboring source columns cover the maximum horizontal light reach.
 /// Only completed results are published, so mesh and entity samples agree.
 pub struct WorldLightJob {
-  size : Int
-  dim_x : Int
-  dim_y : Int
-  dim_z : Int
+  size : Int32
+  dim_x : Int32
+  dim_y : Int32
+  dim_z : Int32
   sources : Array[LightSource]
-  outputs : Array[(String, Int)]
+  outputs : Array[(String, Int32)]
   opacity : FixedArray[Byte]
   sky : FixedArray[Byte]
   torch : FixedArray[Byte]
-  sky_queue : Array[Int]
-  torch_queue : Array[Int]
+  sky_queue : Array[Int32]
+  torch_queue : Array[Int32]
   buffer : Array[Byte]
   results : Array[(String, Bytes)]
   mut phase : LightPhase
-  mut cursor : Int
+  mut cursor : Int32
 }
 
 ///|
@@ -94,7 +94,7 @@ pub fn LightCache::begin(
   let dim_x = (max_x - min_x + 1) * size
   let dim_z = (max_z - min_z + 1) * size
   let dim_y = (max_y - min_y + 1) * size
-  let base_of = (x : Int, y : Int, z : Int) => {
+  let base_of = (x : Int32, y : Int32, z : Int32) => {
     (((y - min_y) * dim_z + z - min_z) * dim_x + x - min_x) * size
   }
   let sources : Array[LightSource] = []
@@ -113,7 +113,7 @@ pub fn LightCache::begin(
       }
     }
   }
-  let outputs : Array[(String, Int)] = []
+  let outputs : Array[(String, Int32)] = []
   for key in chunk_keys {
     let (x, y, z) = chunk_xyz_by_chunk_key(key)
     outputs.push((key, base_of(x, y, z)))
@@ -141,8 +141,8 @@ pub fn LightCache::begin(
 ///|
 fn WorldLightJob::neighbors(
   self : WorldLightJob,
-  index : Int,
-  visit : (Int, Bool) -> Unit,
+  index : Int32,
+  visit : (Int32, Bool) -> Unit,
 ) -> Unit {
   let x = index % self.dim_x
   let z = index / self.dim_x % self.dim_z
@@ -170,7 +170,7 @@ fn WorldLightJob::neighbors(
 ///|
 fn WorldLightJob::spread(
   self : WorldLightJob,
-  index : Int,
+  index : Int32,
   skylight : Bool,
 ) -> Unit {
   let light = if skylight { self.sky } else { self.torch }
@@ -192,7 +192,7 @@ fn WorldLightJob::spread(
 }
 
 ///|
-fn WorldLightJob::combined(self : WorldLightJob, index : Int) -> Int {
+fn WorldLightJob::combined(self : WorldLightJob, index : Int32) -> Int32 {
   if self.sky[index].to_int() > self.torch[index].to_int() {
     self.sky[index].to_int()
   } else {
@@ -203,7 +203,7 @@ fn WorldLightJob::combined(self : WorldLightJob, index : Int) -> Int {
 ///|
 /// Spend at most `budget` voxel/queue operations. No whole-region pass runs
 /// outside this budget. Fixed-size typed buffers avoid growing JS number arrays.
-pub fn WorldLightJob::advance(self : WorldLightJob, budget : Int) -> Bool {
+pub fn WorldLightJob::advance(self : WorldLightJob, budget : Int32) -> Bool {
   let plane = self.dim_x * self.dim_z
   let total = self.opacity.length()
   let cells = self.size * self.size * self.size
@@ -355,11 +355,11 @@ pub fn WorldLightJob::results(self : WorldLightJob) -> Array[(String, Bytes)] {
 ///|
 /// Synchronous entry for callers outside the frame loop. Runtime uses advance.
 pub fn build_world_light(
-  chunk_map : @hashmap.HashMap[String, Array[UInt]],
-  size : Int,
+  chunk_map : @hashmap.HashMap[String, Array[UInt32]],
+  size : Int32,
   chunk_keys : Array[String],
-  world_min_y : Int,
-  world_max_y : Int,
+  world_min_y : Int32,
+  world_max_y : Int32,
 ) -> Array[(String, Bytes)] {
   guard chunk_keys.length() > 0 else { [] }
   let job = WorldLightJob::new(
@@ -373,11 +373,11 @@ pub fn build_world_light(
 
 ///|
 pub fn WorldLightJob::new(
-  chunk_map : @hashmap.HashMap[String, Array[UInt]],
-  size : Int,
+  chunk_map : @hashmap.HashMap[String, Array[UInt32]],
+  size : Int32,
   chunk_keys : Array[String],
-  world_min_y : Int,
-  world_max_y : Int,
+  world_min_y : Int32,
+  world_max_y : Int32,
 ) -> WorldLightJob {
   let cache = LightCache::new(size, world_min_y, world_max_y)
   let halo = (MAX_LIGHT + size - 1) / size

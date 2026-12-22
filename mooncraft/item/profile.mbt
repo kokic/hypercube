@@ -1,11 +1,11 @@
 ///|
 pub(all) struct ItemProfile {
-  use_action : (ItemStack, Array[Int]) -> UseAction
+  use_action : (ItemStack, Array[Int32]) -> UseAction
   use_on_action : (
     ItemStack,
-    Int,
-    Int,
-    Int,
+    Int32,
+    Int32,
+    Int32,
     @shape.FaceName,
     (Float, Float, Float),
   ) -> UseOnAction
@@ -24,7 +24,7 @@ pub fn item_includes_liquid(name : String, category : String) -> Bool {
 }
 
 ///|
-fn generic_use_action(_stack : ItemStack, block : Array[Int]) -> UseAction {
+fn generic_use_action(_stack : ItemStack, block : Array[Int32]) -> UseAction {
   UseAction::Batch([
     UseAction::BreakBlock(wx=block[0], wy=block[1], wz=block[2]),
   ])
@@ -33,9 +33,9 @@ fn generic_use_action(_stack : ItemStack, block : Array[Int]) -> UseAction {
 ///|
 fn generic_use_on_action(
   _stack : ItemStack,
-  _x : Int,
-  _y : Int,
-  _z : Int,
+  _x : Int32,
+  _y : Int32,
+  _z : Int32,
   _face : @shape.FaceName,
   _click : (Float, Float, Float),
 ) -> UseOnAction {

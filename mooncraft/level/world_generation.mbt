@@ -14,9 +14,9 @@ fn fill_air(chunk : Chunk) -> Chunk {
 ///|
 pub fn World::generate_chunk(
   world : World,
-  chunk_x : Int,
-  chunk_y : Int,
-  chunk_z : Int,
+  chunk_x : Int32,
+  chunk_y : Int32,
+  chunk_z : Int32,
 ) -> Chunk {
   let chunk = Chunk::new(chunk_x, chunk_y, chunk_z)
   match world.kind {
@@ -46,8 +46,8 @@ pub fn World::generate_chunk(
 ///|
 pub fn World::generate_chunk_column(
   world : World,
-  chunk_x : Int,
-  chunk_z : Int,
+  chunk_x : Int32,
+  chunk_z : Int32,
 ) -> Array[Chunk] {
   if world.kind is WorldType::Infinite || world.kind is WorldType::Finite {
     return generate_terrain_chunk_column(world, chunk_x, chunk_z)

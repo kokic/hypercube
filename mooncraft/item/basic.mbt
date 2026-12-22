@@ -1,5 +1,5 @@
 ///|
-pub type ItemId = UInt
+pub type ItemId = UInt32
 
 ///|
 let item_id_table : @schema.InternalIDCounter = @schema.InternalIDCounter::new()
@@ -21,11 +21,11 @@ pub struct Item {
 ///|
 pub struct ItemStack {
   item_id : ItemId
-  count : Int
+  count : Int32
 }
 
 ///|
-pub fn ItemStack::from_item(item : Item, count? : Int = 1) -> ItemStack {
+pub fn ItemStack::from_item(item : Item, count~ : Int32 = 1) -> ItemStack {
   ItemStack::{ item_id: item.id, count, }
 }
 
@@ -33,9 +33,9 @@ pub fn ItemStack::from_item(item : Item, count? : Int = 1) -> ItemStack {
 pub fn Item::use_on(
   item : Item,
   stack : ItemStack,
-  x : Int,
-  y : Int,
-  z : Int,
+  x : Int32,
+  y : Int32,
+  z : Int32,
   face : @shape.FaceName,
   click : (Float, Float, Float),
 ) -> UseOnAction {
@@ -46,7 +46,7 @@ pub fn Item::use_on(
 pub fn Item::use_action(
   item : Item,
   stack : ItemStack,
-  block : Array[Int],
+  block : Array[Int32],
 ) -> UseAction {
   (item.profile.use_action)(stack, block)
 }
@@ -54,8 +54,8 @@ pub fn Item::use_action(
 ///|
 fn Item::create(
   name : @schema.UniqueID,
-  category? : Category = Category::Item,
-  profile? : ItemProfile = generic_profile,
+  category~ : Category = Category::Item,
+  profile~ : ItemProfile = generic_profile,
   texture : String,
 ) -> Item {
   Item::{ name, id: alloc_item_id(), texture, category, profile, }

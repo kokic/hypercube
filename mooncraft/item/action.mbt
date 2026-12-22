@@ -45,23 +45,23 @@ pub enum UseOnAction {
   //   neo~ : UniqueNamePredicate
   // )
   ReplaceBlock(
-    wx~ : Int,
-    wy~ : Int,
-    wz~ : Int,
+    wx~ : Int32,
+    wy~ : Int32,
+    wz~ : Int32,
     expected~ : BlockSelector,
     neo~ : BlockSelector,
-    require_above_air~ : Bool
+    require_above_air~ : Bool,
   )
   PlaceBlock(
-    target_wx~ : Int,
-    target_wy~ : Int,
-    target_wz~ : Int,
-    place_wx~ : Int,
-    place_wy~ : Int,
-    place_wz~ : Int,
+    target_wx~ : Int32,
+    target_wy~ : Int32,
+    target_wz~ : Int32,
+    place_wx~ : Int32,
+    place_wy~ : Int32,
+    place_wz~ : Int32,
     name~ : @schema.UniqueID,
     require_air~ : Bool,
-    click~ : (Float, Float, Float)
+    click~ : (Float, Float, Float),
   )
   Batch(Array[UseOnAction])
 }
@@ -69,7 +69,7 @@ pub enum UseOnAction {
 ///|
 pub enum UseAction {
   None
-  BreakBlock(wx~ : Int, wy~ : Int, wz~ : Int)
+  BreakBlock(wx~ : Int32, wy~ : Int32, wz~ : Int32)
   Eat(nutrition~ : Double, saturation~ : Double)
   Batch(Array[UseAction])
 }

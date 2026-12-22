@@ -5,30 +5,30 @@ pub struct ChunkRuntime {
   priv lighting : ChunkLighting
   priv streaming : ColumnScheduler
   world : @level.World
-  chunk_map : @hashmap.HashMap[String, Array[UInt]]
-  chunk_size : Int
-  chunk_min_y : Int
-  chunk_max_y : Int
-  mut render_distance : Int
-  section_size : Int
-  sections_per_axis : Int
-  generation_budget : Int
-  generation_work_budget : Int
-  mesh_budget : Int
+  chunk_map : @hashmap.HashMap[String, Array[UInt32]]
+  chunk_size : Int32
+  chunk_min_y : Int32
+  chunk_max_y : Int32
+  mut render_distance : Int32
+  section_size : Int32
+  sections_per_axis : Int32
+  generation_budget : Int32
+  generation_work_budget : Int32
+  mesh_budget : Int32
   priv mut edits : BlockEdits
 }
 
 ///|
 pub fn ChunkRuntime::new(
   world : @level.World,
-  initial_chunk : Array[UInt],
-  render_distance? : Int = DEFAULT_CHUNK_RENDER_DISTANCE,
-  section_size? : Int = CHUNK_SECTION_SIZE,
-  generation_budget? : Int = CHUNK_GENERATION_BUDGET,
-  generation_work_budget? : Int = CHUNK_GENERATION_WORK_BUDGET,
-  mesh_budget? : Int = CHUNK_MESH_BUDGET,
-  spawn_chunk_x? : Int = 0,
-  spawn_chunk_z? : Int = 0,
+  initial_chunk : Array[UInt32],
+  render_distance~ : Int32 = DEFAULT_CHUNK_RENDER_DISTANCE,
+  section_size~ : Int32 = CHUNK_SECTION_SIZE,
+  generation_budget~ : Int32 = CHUNK_GENERATION_BUDGET,
+  generation_work_budget~ : Int32 = CHUNK_GENERATION_WORK_BUDGET,
+  mesh_budget~ : Int32 = CHUNK_MESH_BUDGET,
+  spawn_chunk_x~ : Int32 = 0,
+  spawn_chunk_z~ : Int32 = 0,
 ) -> ChunkRuntime {
   let chunk_size = @level.CHUNK_X_SIZE
   let normalized_section_size = if section_size > 0 &&
@@ -37,7 +37,7 @@ pub fn ChunkRuntime::new(
   } else {
     chunk_size
   }
-  let chunk_map : @hashmap.HashMap[String, Array[UInt]] = @hashmap.HashMap([])
+  let chunk_map : @hashmap.HashMap[String, Array[UInt32]] = @hashmap.HashMap([])
   let chunk_min_y = @util.floor_div(world.min_y(), chunk_size)
   let chunk_max_y = @util.floor_div(world.max_y(), chunk_size)
   let loaded_columns : @hashmap.HashMap[String, Bool] = @hashmap.HashMap([])
@@ -81,7 +81,9 @@ pub fn ChunkRuntime::new(
     },
     streaming: ColumnScheduler::new(loaded_columns),
     meshes: SectionMeshes::new(world.min_y(), world.max_y()),
-    lighting: ChunkLighting::new(light_cache, dirty_lights, normalized_section_size),
+    lighting: ChunkLighting::new(
+      light_cache, dirty_lights, normalized_section_size,
+    ),
     edits: BlockEdits::new(),
   }
   runtime.mark_column_chunks_dirty(spawn_chunk_x, spawn_chunk_z)
@@ -89,7 +91,7 @@ pub fn ChunkRuntime::new(
 }
 
 ///|
-pub fn ChunkRuntime::render_distance(self : ChunkRuntime) -> Int {
+pub fn ChunkRuntime::render_distance(self : ChunkRuntime) -> Int32 {
   self.render_distance
 }
 
@@ -97,7 +99,7 @@ pub fn ChunkRuntime::render_distance(self : ChunkRuntime) -> Int {
 /// Change the desired column radius and force scheduling to refresh next tick.
 pub fn ChunkRuntime::set_render_distance(
   self : ChunkRuntime,
-  render_distance : Int,
+  render_distance : Int32,
 ) -> Unit {
   let normalized = render_distance.clamp(
     min=MIN_RENDER_DISTANCE,
@@ -111,6 +113,6 @@ pub fn ChunkRuntime::set_render_distance(
 ///|
 pub fn ChunkRuntime::chunk_map(
   self : ChunkRuntime,
-) -> @hashmap.HashMap[String, Array[UInt]] {
+) -> @hashmap.HashMap[String, Array[UInt32]] {
   self.chunk_map
 }

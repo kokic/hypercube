@@ -1,7 +1,7 @@
 ///|
 /// Choose a dry, moderate-height starting column. Infinite and Finite search a
 /// bounded region in deterministic order; other world types keep their origin.
-pub fn World::spawn_chunk_xz(self : World) -> (Int, Int) {
+pub fn World::spawn_chunk_xz(self : World) -> (Int32, Int32) {
   match self.kind {
     WorldType::Infinite => self.search_spawn_chunk(32, 4)
     WorldType::Finite => self.search_spawn_chunk(FINITE_CHUNK_X_HALF - 1, 1)
@@ -14,9 +14,9 @@ pub fn World::spawn_chunk_xz(self : World) -> (Int, Int) {
 /// this world. The same canonical field lines drive both world types.
 fn World::search_spawn_chunk(
   self : World,
-  radius : Int,
-  chunk_step : Int,
-) -> (Int, Int) {
+  radius : Int32,
+  chunk_step : Int32,
+) -> (Int32, Int32) {
   let surface_min = self
     .terrain_wy_at_field_y((SEA_LEVEL + 3).to_double())
     .round()

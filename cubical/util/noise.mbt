@@ -83,7 +83,7 @@ pub fn Noise::fade2(t : Double) -> Double {
 ///   • Used for lightweight hashing where quality is less critical
 ///     than speed (e.g. feature variant selection in tree generation,
 ///     crop-circle hash01)
-pub fn Noise::fast(n : Int) -> Double {
+pub fn Noise::fast(n : Int32) -> Double {
   let n = (n << 13) ^ n
   let n = (n * (n * n * 15731 + 789221) + 1376312589) & 0x7fffffff
   let d = n.to_double()
@@ -101,8 +101,8 @@ pub fn Noise::fast(n : Int) -> Double {
 /// The table is generated via the Fisher–Yates shuffle driven by an LCG
 /// (linear congruential generator), so it is fully determined by the seed.
 pub struct Noise {
-  seed : UInt
-  permutations : Array[Int]
+  seed : UInt32
+  permutations : Array[Int32]
 }
 
 ///|
@@ -111,7 +111,7 @@ pub struct Noise {
 /// If no seed is provided, the current system tick (`@env.now`) is used.
 /// The LCG-based shuffle guarantees that different seeds produce different,
 /// uncorrelated permutation tables.
-pub fn Noise::new(seed? : UInt = @env.now().to_uint()) -> Noise {
+pub fn Noise::new(seed~ : UInt32 = @env.now().to_uint()) -> Noise {
   let random = LCG(seed~)
   let permutations = Noise::build_permutations(random)
   Noise::{ seed, permutations, }
@@ -132,7 +132,7 @@ pub fn Noise::new(seed? : UInt = @env.now().to_uint()) -> Noise {
 /// so `ix + perm[255]` stays ≤ 255 + 255 = 510 < 512. This is what
 /// makes the double-width table safe for the gradient-selection
 /// pattern in `PerlinNoise::gen2d` / `gen3d`.
-fn Noise::build_permutations(random : LCG) -> Array[Int] {
+fn Noise::build_permutations(random : LCG) -> Array[Int32] {
   let perm = Array::make(512, 0)
   for i in 0..<=255 {
     perm[i] = i

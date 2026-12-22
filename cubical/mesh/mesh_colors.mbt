@@ -1,9 +1,9 @@
 ///|
 pub fn build_chunk_colors_split(
   registry : @block.RenderRegistry,
-  chunk_data : Array[UInt],
+  chunk_data : Array[UInt32],
   chunk_light : Bytes,
-  size : Int,
+  size : Int32,
 ) -> MeshColorsSplit {
   guard PaddedChunk::new(registry, chunk_data, chunk_light, size) is Some(chunk) else {
     return MeshColorsSplit::{
@@ -35,9 +35,9 @@ pub fn build_chunk_colors_split(
 fn emit_split_block_colors(
   chunk : PaddedChunk,
   targets : RenderBuckets[Array[Float]],
-  x : Int,
-  y : Int,
-  z : Int,
+  x : Int32,
+  y : Int32,
+  z : Int32,
 ) -> Unit {
   let render_block = chunk.block(x, y, z)
   if render_block.block.geometry is @block.Geometry::Empty {
@@ -59,9 +59,9 @@ fn emit_split_block_colors(
 /// Build only per-vertex colors for a chunk mesh (same vertex order as build_chunk_mesh).
 pub fn build_chunk_colors(
   registry : @block.RenderRegistry,
-  chunk_data : Array[UInt],
+  chunk_data : Array[UInt32],
   chunk_light : Bytes,
-  size : Int,
+  size : Int32,
 ) -> Array[Float] {
   guard PaddedChunk::new(registry, chunk_data, chunk_light, size) is Some(chunk) else {
     return []

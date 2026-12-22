@@ -1,5 +1,5 @@
 ///|
-fn can_break_block(internal_id : UInt) -> Bool {
+fn can_break_block(internal_id : UInt32) -> Bool {
   if internal_id == @schema.AIR_ID {
     false
   } else {
@@ -13,8 +13,8 @@ fn can_break_block(internal_id : UInt) -> Bool {
 /// Apply world effects in order and return the chunk keys needing remeshing.
 /// Player effects are handled by the game runtime.
 pub fn apply_use_action(
-  chunk_map : @hashmap.HashMap[String, Array[UInt]],
-  size : Int,
+  chunk_map : @hashmap.HashMap[String, Array[UInt32]],
+  size : Int32,
   action : @item.UseAction,
 ) -> Array[String] {
   BlockInteraction::new(chunk_map, size).apply_use_action(action)

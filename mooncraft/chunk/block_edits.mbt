@@ -11,13 +11,18 @@ fn BlockEdits::new() -> BlockEdits {
 }
 
 ///|
-fn BlockEdits::record(self : BlockEdits, size : Int, delta : @level.BlockDelta) -> Unit {
+fn BlockEdits::record(
+  self : BlockEdits,
+  size : Int32,
+  delta : @level.BlockDelta,
+) -> Unit {
   let chunk_key = @level.BlockAddress::new(size, delta.x, delta.y, delta.z).chunk_key()
   let block_key = "\{delta.x},\{delta.y},\{delta.z}"
   if self.chunks.get(chunk_key) is Some(changes) {
     changes[block_key] = delta
   } else {
-    let changes : @hashmap.HashMap[String, @level.BlockDelta] = @hashmap.HashMap([])
+    let changes : @hashmap.HashMap[String, @level.BlockDelta] = @hashmap.HashMap([],
+    )
     changes[block_key] = delta
     self.chunks[chunk_key] = changes
   }
@@ -26,9 +31,9 @@ fn BlockEdits::record(self : BlockEdits, size : Int, delta : @level.BlockDelta) 
 ///|
 fn BlockEdits::apply(
   self : BlockEdits,
-  size : Int,
+  size : Int32,
   chunk_key : String,
-  data : Array[UInt],
+  data : Array[UInt32],
 ) -> Unit {
   guard self.chunks.get(chunk_key) is Some(changes) else { () }
   for delta in changes.values() {

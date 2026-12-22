@@ -2,11 +2,11 @@
 /// Collect chunk keys for render distance around the center chunk.
 /// The iteration order matches JS-side scheduling for predictable caching.
 pub fn collect_render_chunk_keys(
-  center_x : Int,
-  center_z : Int,
-  render_distance : Int,
-  chunk_min_y : Int,
-  chunk_max_y : Int,
+  center_x : Int32,
+  center_z : Int32,
+  render_distance : Int32,
+  chunk_min_y : Int32,
+  chunk_max_y : Int32,
 ) -> Array[String] {
   let keys : Array[String] = []
   for_render_columns(center_x, center_z, render_distance, (x, z) => {
@@ -16,11 +16,12 @@ pub fn collect_render_chunk_keys(
   })
   keys
 }
+
 ///|
 pub fn collect_render_column_keys(
-  center_x : Int,
-  center_z : Int,
-  render_distance : Int,
+  center_x : Int32,
+  center_z : Int32,
+  render_distance : Int32,
 ) -> Array[String] {
   let keys : Array[String] = []
   for_render_columns(center_x, center_z, render_distance, (x, z) => {
@@ -28,6 +29,7 @@ pub fn collect_render_column_keys(
   })
   keys
 }
+
 ///|
 fn ChunkRuntime::take_dirty_sections(
   self : ChunkRuntime,
@@ -51,7 +53,9 @@ fn ChunkRuntime::take_dirty_sections(
             return sections
           }
           let key = section_key(chunk_key, sx, sy, sz)
-          guard self.meshes.dirty_sections.get(key) is Some(section) else { continue }
+          guard self.meshes.dirty_sections.get(key) is Some(section) else {
+            continue
+          }
           self.meshes.dirty_sections.remove(key)
           guard self.section_in_mesh_window(section) else { continue }
           sections.push(section)
@@ -69,9 +73,9 @@ fn ChunkRuntime::take_dirty_sections(
 pub fn ChunkRuntime::tick(
   self : ChunkRuntime,
   registry : @block.RenderRegistry,
-  center_x : Int,
-  center_z : Int,
-  center_y? : Int = 0,
+  center_x : Int32,
+  center_z : Int32,
+  center_y~ : Int32 = 0,
 ) -> ChunkRenderFrame {
   self.refresh_mesh_window(center_y)
   self.streaming.refresh_desired(center_x, center_z, self.render_distance)
@@ -85,13 +89,14 @@ pub fn ChunkRuntime::tick(
   let recolors = self.build_recolor_commands(registry, relit, mesh_updates)
   { generated, evicted, mesh_updates, recolors, }
 }
+
 ///|
 /// Visit columns from the center outward in the shared scheduling order.
 fn for_render_columns(
-  center_x : Int,
-  center_z : Int,
-  render_distance : Int,
-  visit : (Int, Int) -> Unit,
+  center_x : Int32,
+  center_z : Int32,
+  render_distance : Int32,
+  visit : (Int32, Int32) -> Unit,
 ) -> Unit {
   for ring in 0..<=render_distance {
     for dx in -ring..<=ring {

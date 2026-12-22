@@ -1,6 +1,6 @@
 ///|
 /// Generate every Design-world chunk into `map`.
-fn fill_design_columns(map : @hashmap.HashMap[String, Array[UInt]]) -> Unit {
+fn fill_design_columns(map : @hashmap.HashMap[String, Array[UInt32]]) -> Unit {
   let world = @level.World::new(seed=1U, world_type=@level.WorldType::Design)
   let min_y = world.min_y()
   let max_y = world.max_y()
@@ -18,8 +18,8 @@ fn fill_design_columns(map : @hashmap.HashMap[String, Array[UInt]]) -> Unit {
 }
 
 ///|
-fn design_chunk_map() -> @hashmap.HashMap[String, Array[UInt]] {
-  let map : @hashmap.HashMap[String, Array[UInt]] = @hashmap.HashMap([])
+fn design_chunk_map() -> @hashmap.HashMap[String, Array[UInt32]] {
+  let map : @hashmap.HashMap[String, Array[UInt32]] = @hashmap.HashMap([])
   fill_design_columns(map)
   map
 }

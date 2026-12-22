@@ -1,45 +1,45 @@
 ///|
 /// Bottom layer Y (bedrock) for Infinite and Finite worlds.
-pub const TERRAIN_MIN_Y : Int = WORLD_MIN_Y
+pub const TERRAIN_MIN_Y : Int32 = WORLD_MIN_Y
 
 ///|
-const DENSITY_SAMPLE_STEP : Int = 4
+const DENSITY_SAMPLE_STEP : Int32 = 4
 
 ///|
 /// Tree anchors stop below high mountain peaks; canopies may extend above it.
-const TREE_LINE : Int = 144
+const TREE_LINE : Int32 = 144
 
 ///|
 priv struct TerrainColumnSample {
   terrain : TerrainColumn
-  dirt_depth : Int
-  sand_depth : Int
-  top_solid_wy : Int
+  dirt_depth : Int32
+  sand_depth : Int32
+  top_solid_wy : Int32
   densities : Array[Double]
   fluids : Array[TerrainFluid]
 }
 
 ///|
 priv struct TerrainBlockPalette {
-  bedrock : UInt
-  stone : UInt
-  deepslate : UInt
-  grass : UInt
-  snow : UInt
-  gravel : UInt
-  ice : UInt
-  dirt : UInt
-  sand : UInt
-  sandstone : UInt
-  water : UInt
-  lava : UInt
-  coal_ore : UInt
-  iron_ore : UInt
-  gold_ore : UInt
-  redstone_ore : UInt
-  diamond_ore : UInt
-  lapis_ore : UInt
-  emerald_ore : UInt
+  bedrock : UInt32
+  stone : UInt32
+  deepslate : UInt32
+  grass : UInt32
+  snow : UInt32
+  gravel : UInt32
+  ice : UInt32
+  dirt : UInt32
+  sand : UInt32
+  sandstone : UInt32
+  water : UInt32
+  lava : UInt32
+  coal_ore : UInt32
+  iron_ore : UInt32
+  gold_ore : UInt32
+  redstone_ore : UInt32
+  diamond_ore : UInt32
+  lapis_ore : UInt32
+  emerald_ore : UInt32
 }
 
 ///|
@@ -109,7 +109,7 @@ fn sample_column_densities(
 }
 
 ///|
-fn highest_solid_y(world : World, densities : Array[Double]) -> Int {
+fn highest_solid_y(world : World, densities : Array[Double]) -> Int32 {
   for wy = world.max_y(); wy > world.min_y(); wy = wy - 1 {
     guard densities[wy - world.min_y()] > 0.0 else { continue }
     return wy
@@ -120,7 +120,7 @@ fn highest_solid_y(world : World, densities : Array[Double]) -> Int {
 ///|
 fn TerrainColumnSample::density_at(
   self : TerrainColumnSample,
-  wy : Int,
+  wy : Int32,
 ) -> Double {
   self.densities[wy - TERRAIN_MIN_Y]
 }
@@ -128,7 +128,7 @@ fn TerrainColumnSample::density_at(
 ///|
 fn TerrainColumnSample::fluid_at(
   self : TerrainColumnSample,
-  wy : Int,
+  wy : Int32,
 ) -> TerrainFluid {
   self.fluids[wy - TERRAIN_MIN_Y]
 }
@@ -139,7 +139,12 @@ fn noise01(value : Double) -> Double {
 }
 
 ///|
-fn is_terrain_bedrock(world : World, wx : Int, wy : Int, wz : Int) -> Bool {
+fn is_terrain_bedrock(
+  world : World,
+  wx : Int32,
+  wy : Int32,
+  wz : Int32,
+) -> Bool {
   let layer = wy - world.min_y()
   guard layer >= 0 && layer < 5 else { false }
   guard layer > 0 else { true }
@@ -155,8 +160,8 @@ fn is_terrain_bedrock(world : World, wx : Int, wy : Int, wz : Int) -> Bool {
 /// coordinate. This is the canonical noise/density cache for column generation.
 fn prepare_terrain_column(
   world : World,
-  wx : Int,
-  wz : Int,
+  wx : Int32,
+  wz : Int32,
 ) -> TerrainColumnSample {
   let terrain = terrain_column(world, wx, wz)
   let densities = sample_column_densities(world, terrain)
@@ -190,9 +195,9 @@ fn prepare_terrain_column(
 fn top_surface_block(
   world : World,
   column : TerrainColumn,
-  wy : Int,
+  wy : Int32,
   palette : TerrainBlockPalette,
-) -> UInt {
+) -> UInt32 {
   let biome = column.surface_biome
   let snow_line = world.terrain_wy_at_field_y(
     140.0 + column.sample.temperature * 40.0,
@@ -212,7 +217,7 @@ fn top_surface_block(
 
 ///|
 /// The block for a fluid cell: air above the aquifer, water or lava below.
-fn fluid_block(fluid : TerrainFluid, palette : TerrainBlockPalette) -> UInt {
+fn fluid_block(fluid : TerrainFluid, palette : TerrainBlockPalette) -> UInt32 {
   match fluid {
     Air => @schema.AIR_ID
     Water => palette.water
@@ -225,12 +230,12 @@ fn fluid_block(fluid : TerrainFluid, palette : TerrainBlockPalette) -> UInt {
 /// deepslate level, ore by layered noise bands above.
 fn underground_rock(
   world : World,
-  wx : Int,
-  wy : Int,
-  wz : Int,
+  wx : Int32,
+  wy : Int32,
+  wz : Int32,
   biome : @biome.Biome,
   palette : TerrainBlockPalette,
-) -> UInt {
+) -> UInt32 {
   let rock = if wy < world.deepslate_level() {
     palette.deepslate
   } else {
@@ -257,9 +262,9 @@ fn underground_rock(
 fn fill_terrain_block(
   world : World,
   chunk : Chunk,
-  rx : Int,
-  ry : Int,
-  rz : Int,
+  rx : Int32,
+  ry : Int32,
+  rz : Int32,
   column : TerrainColumnSample,
   palette : TerrainBlockPalette,
 ) -> Unit {
@@ -320,7 +325,7 @@ fn place_biome_trees_in_generated_chunk(
   world : World,
   chunk : Chunk,
   columns : Array[TerrainColumnSample],
-  grass : UInt,
+  grass : UInt32,
 ) -> Unit {
   guard chunk.y * CHUNK_Y_SIZE < TREE_LINE &&
     chunk_has_terrain_surface(chunk, columns) else {

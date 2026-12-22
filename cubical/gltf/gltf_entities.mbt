@@ -40,7 +40,7 @@ fn GltfRenderer::load_texture(
 }
 
 ///|
-fn GltfAsset::animation_index(self : GltfAsset, name : String) -> Int {
+fn GltfAsset::animation_index(self : GltfAsset, name : String) -> Int32 {
   if name == "none" {
     return -1
   }
@@ -272,7 +272,7 @@ pub fn gltf_entity_ids(renderer : GltfRenderer) -> Array[String] {
 }
 
 ///|
-pub fn gltf_entity_count(renderer : GltfRenderer) -> Int {
+pub fn gltf_entity_count(renderer : GltfRenderer) -> Int32 {
   renderer.instances.length()
 }
 

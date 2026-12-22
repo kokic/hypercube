@@ -2,7 +2,7 @@
 fn ChunkRuntime::section_data(
   self : ChunkRuntime,
   section : ChunkSection,
-) -> Array[UInt] {
+) -> Array[UInt32] {
   let (cx, cy, cz) = @level.chunk_xyz_by_chunk_key(section.chunk_key)
   let base_x = (cx * self.sections_per_axis + section.x) * self.section_size
   let base_y = (cy * self.sections_per_axis + section.y) * self.section_size

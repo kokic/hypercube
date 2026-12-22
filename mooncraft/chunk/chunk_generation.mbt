@@ -4,14 +4,14 @@
 /// caller-provided `initial_chunk`.
 fn seed_spawn_column(
   world : @level.World,
-  chunk_map : @hashmap.HashMap[String, Array[UInt]],
+  chunk_map : @hashmap.HashMap[String, Array[UInt32]],
   dirty_lights : @hashmap.HashMap[String, Bool],
   loaded_columns : @hashmap.HashMap[String, Bool],
-  initial_chunk : Array[UInt],
-  chunk_min_y : Int,
-  chunk_max_y : Int,
-  spawn_chunk_x : Int,
-  spawn_chunk_z : Int,
+  initial_chunk : Array[UInt32],
+  chunk_min_y : Int32,
+  chunk_max_y : Int32,
+  spawn_chunk_x : Int32,
+  spawn_chunk_z : Int32,
 ) -> Unit {
   let column_generation = world.world_type() is @level.WorldType::Infinite ||
     world.world_type() is @level.WorldType::Finite
@@ -125,7 +125,9 @@ fn ChunkRuntime::evict_undesired(self : ChunkRuntime) -> Array[String] {
     self.streaming.desired_center_x,
     self.streaming.desired_center_z,
   )
-  guard self.streaming.loaded_columns.contains(center_key) else { return evicted }
+  guard self.streaming.loaded_columns.contains(center_key) else {
+    return evicted
+  }
   for key in self.streaming.loaded_columns.keys().to_array() {
     if self.streaming.desired_columns.contains(key) {
       continue

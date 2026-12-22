@@ -1,9 +1,9 @@
 ///|
 pub struct BlockPlacement {
-  wx : Int
-  wy : Int
-  wz : Int
-  id : UInt
+  wx : Int32
+  wy : Int32
+  wz : Int32
+  id : UInt32
 }
 
 ///|
@@ -21,7 +21,7 @@ pub fn ChunkRegion::new(chunk : Chunk) -> ChunkRegion {
 }
 
 ///|
-fn enqueue_block(wx : Int, wy : Int, wz : Int, id : UInt) -> Unit {
+fn enqueue_block(wx : Int32, wy : Int32, wz : Int32, id : UInt32) -> Unit {
   let cx = @util.floor_div(wx, CHUNK_X_SIZE)
   let cy = @util.floor_div(wy, CHUNK_Y_SIZE)
   let cz = @util.floor_div(wz, CHUNK_Z_SIZE)
@@ -38,10 +38,10 @@ fn enqueue_block(wx : Int, wy : Int, wz : Int, id : UInt) -> Unit {
 ///|
 pub fn ChunkRegion::set_block(
   self : ChunkRegion,
-  wx : Int,
-  wy : Int,
-  wz : Int,
-  id : UInt,
+  wx : Int32,
+  wy : Int32,
+  wz : Int32,
+  id : UInt32,
 ) -> Unit {
   let rx = wx - self.chunk.x * CHUNK_X_SIZE
   let ry = wy - self.chunk.y * CHUNK_Y_SIZE

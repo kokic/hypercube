@@ -1,5 +1,5 @@
 ///|
-const MAX_PATH_SEARCH_EXPANSIONS : Int = 4096
+const MAX_PATH_SEARCH_EXPANSIONS : Int32 = 4096
 
 ///|
 priv struct SearchOpenEntry {
@@ -18,26 +18,26 @@ priv enum PathSearchResult {
 
 ///|
 priv struct PathSearch {
-  chunk_map : @hashmap.HashMap[String, Array[UInt]]
-  size : Int
-  goal_wx : Int
-  goal_wz : Int
+  chunk_map : @hashmap.HashMap[String, Array[UInt32]]
+  size : Int32
+  goal_wx : Int32
+  goal_wz : Int32
   open : Array[SearchOpenEntry]
   costs : @hashmap.HashMap[String, Double]
   parents : @hashmap.HashMap[String, String]
   nodes : @hashmap.HashMap[String, PathNode]
-  mut expanded : Int
+  mut expanded : Int32
 }
 
 ///|
 fn PathSearch::new(
-  chunk_map : @hashmap.HashMap[String, Array[UInt]],
-  size : Int,
-  start_wx : Int,
-  start_wy : Int,
-  start_wz : Int,
-  goal_wx : Int,
-  goal_wz : Int,
+  chunk_map : @hashmap.HashMap[String, Array[UInt32]],
+  size : Int32,
+  start_wx : Int32,
+  start_wy : Int32,
+  start_wz : Int32,
+  goal_wx : Int32,
+  goal_wz : Int32,
 ) -> PathSearch {
   let start = PathNode::{ wx: start_wx, wy: start_wy, wz: start_wz, }
   let key = pos_key(start_wx, start_wy, start_wz)
@@ -67,7 +67,7 @@ fn PathSearch::new(
 }
 
 ///|
-fn PathSearch::best_open_index(self : PathSearch) -> Int? {
+fn PathSearch::best_open_index(self : PathSearch) -> Int32? {
   guard !self.open.is_empty() else { None }
   let mut best = 0
   for index in 1..<self.open.length() {
@@ -126,7 +126,7 @@ fn PathSearch::reconstruct(
 }
 
 ///|
-fn PathSearch::advance(self : PathSearch, budget : Int) -> PathSearchResult {
+fn PathSearch::advance(self : PathSearch, budget : Int32) -> PathSearchResult {
   for _ in 0..<budget {
     guard self.expanded < MAX_PATH_SEARCH_EXPANSIONS else { return Unreachable }
     guard self.best_open_index() is Some(index) else { return Unreachable }

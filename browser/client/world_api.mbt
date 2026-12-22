@@ -14,7 +14,7 @@ fn register_world_api(game : GameRuntime) -> Unit {
       ),
     )
   })
-  @ffi.cast_global_set("mcGetBlockId", (wx : Int, wy : Int, wz : Int) => {
+  @ffi.cast_global_set("mcGetBlockId", (wx : Int32, wy : Int32, wz : Int32) => {
     @level.get_block_id(
       game.chunk_runtime.chunk_map(),
       game.chunk_runtime.chunk_size,
@@ -23,7 +23,12 @@ fn register_world_api(game : GameRuntime) -> Unit {
       wz,
     )
   })
-  @ffi.cast_global_set("mcSetBlockId", (wx : Int, wy : Int, wz : Int, id : UInt) => {
+  @ffi.cast_global_set("mcSetBlockId", (
+    wx : Int32,
+    wy : Int32,
+    wz : Int32,
+    id : UInt32,
+  ) => {
     @level.set_block_id(
       game.chunk_runtime.chunk_map(),
       game.chunk_runtime.chunk_size,
@@ -33,7 +38,7 @@ fn register_world_api(game : GameRuntime) -> Unit {
       id,
     )
   })
-  @ffi.cast_global_set("mcIsWaterAt", (wx : Int, wy : Int, wz : Int) => {
+  @ffi.cast_global_set("mcIsWaterAt", (wx : Int32, wy : Int32, wz : Int32) => {
     @level.is_water_at(
       game.chunk_runtime.chunk_map(),
       game.chunk_runtime.chunk_size,
@@ -46,7 +51,7 @@ fn register_world_api(game : GameRuntime) -> Unit {
     origin : Array[Double],
     dir : Array[Double],
     max_dist : Double,
-    air_id : UInt,
+    air_id : UInt32,
     include_liquid_hit : Bool,
   ) => {
     @level.raycast_blocks(
@@ -68,11 +73,6 @@ fn register_world_api(game : GameRuntime) -> Unit {
     entity_height : Double,
     entity_radius : Double,
   ) => {
-    game.apply_use_on_action(
-      action,
-      player_pos,
-      entity_height,
-      entity_radius,
-    )
+    game.apply_use_on_action(action, player_pos, entity_height, entity_radius)
   })
 }

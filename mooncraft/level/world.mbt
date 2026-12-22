@@ -1,17 +1,17 @@
 ///|
 pub struct World {
-  seed : UInt
+  seed : UInt32
   kind : WorldType
-  infinite_height : Int
+  infinite_height : Int32
   noise : @util.PerlinNoise
   terrain_noise : TerrainNoiseRouter
 }
 
 ///|
 pub fn World::new(
-  seed? : UInt = @env.now().to_uint(),
-  world_type? : WorldType = WorldType::PreClassic,
-  height? : Int = INFINITE_WORLD_DEFAULT_HEIGHT,
+  seed~ : UInt32 = @env.now().to_uint(),
+  world_type~ : WorldType = WorldType::PreClassic,
+  height~ : Int32 = INFINITE_WORLD_DEFAULT_HEIGHT,
 ) -> World {
   let noise = @util.PerlinNoise::new(seed~)
   let terrain_noise = TerrainNoiseRouter::new(seed)
@@ -20,7 +20,7 @@ pub fn World::new(
 }
 
 ///|
-pub fn World::seed(self : World) -> UInt {
+pub fn World::seed(self : World) -> UInt32 {
   self.seed
 }
 
@@ -36,7 +36,7 @@ pub fn World::world_type_name(self : World) -> String {
 
 ///|
 /// Total vertical block span for this world.
-pub fn World::height(self : World) -> Int {
+pub fn World::height(self : World) -> Int32 {
   match self.kind {
     WorldType::Infinite => self.infinite_height
     _ => self.max_y() - self.min_y() + 1
@@ -44,7 +44,7 @@ pub fn World::height(self : World) -> Int {
 }
 
 ///|
-pub fn World::min_y(self : World) -> Int {
+pub fn World::min_y(self : World) -> Int32 {
   match self.kind {
     WorldType::Finite => FINITE_MIN_Y
     WorldType::PreClassic => PRECLASSIC_MIN_Y
@@ -54,7 +54,7 @@ pub fn World::min_y(self : World) -> Int {
 }
 
 ///|
-pub fn World::max_y(self : World) -> Int {
+pub fn World::max_y(self : World) -> Int32 {
   match self.kind {
     WorldType::Infinite => WORLD_MIN_Y + self.infinite_height - 1
     WorldType::Finite => FINITE_MAX_Y

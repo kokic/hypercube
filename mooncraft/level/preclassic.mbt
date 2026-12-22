@@ -1,38 +1,38 @@
 ///|
 /// Pre-classic world size (blocks).
-pub const PRECLASSIC_WORLD_X_SIZE : Int = 256
+pub const PRECLASSIC_WORLD_X_SIZE : Int32 = 256
 
 ///|
 /// Pre-classic world size (blocks).
-pub const PRECLASSIC_WORLD_Y_SIZE : Int = 64
+pub const PRECLASSIC_WORLD_Y_SIZE : Int32 = 64
 
 ///|
 /// Pre-classic world size (blocks).
-pub const PRECLASSIC_WORLD_Z_SIZE : Int = 256
+pub const PRECLASSIC_WORLD_Z_SIZE : Int32 = 256
 
 ///|
-pub const PRECLASSIC_MIN_Y : Int = -PRECLASSIC_WORLD_Y_SIZE / 2
+pub const PRECLASSIC_MIN_Y : Int32 = -PRECLASSIC_WORLD_Y_SIZE / 2
 
 ///|
-pub const PRECLASSIC_MAX_Y : Int = -PRECLASSIC_MIN_Y - 1
+pub const PRECLASSIC_MAX_Y : Int32 = -PRECLASSIC_MIN_Y - 1
 
 ///|
-pub const PRECLASSIC_CHUNK_X_HALF : Int = PRECLASSIC_WORLD_X_SIZE /
+pub const PRECLASSIC_CHUNK_X_HALF : Int32 = PRECLASSIC_WORLD_X_SIZE /
   (2 * CHUNK_X_SIZE)
 
 ///|
-pub const PRECLASSIC_CHUNK_Y_HALF : Int = PRECLASSIC_WORLD_Y_SIZE /
+pub const PRECLASSIC_CHUNK_Y_HALF : Int32 = PRECLASSIC_WORLD_Y_SIZE /
   (2 * CHUNK_Y_SIZE)
 
 ///|
-pub const PRECLASSIC_CHUNK_Z_HALF : Int = PRECLASSIC_WORLD_Z_SIZE /
+pub const PRECLASSIC_CHUNK_Z_HALF : Int32 = PRECLASSIC_WORLD_Z_SIZE /
   (2 * CHUNK_Z_SIZE)
 
 ///|
 fn is_chunk_in_preclassic_world(
-  chunk_x : Int,
-  chunk_y : Int,
-  chunk_z : Int,
+  chunk_x : Int32,
+  chunk_y : Int32,
+  chunk_z : Int32,
 ) -> Bool {
   chunk_x >= -PRECLASSIC_CHUNK_X_HALF &&
   chunk_x < PRECLASSIC_CHUNK_X_HALF &&
@@ -58,7 +58,7 @@ const PRECLASSIC_DETAIL_FREQ : Double = 0.029
 const PRECLASSIC_DETAIL_AMP : Double = 3.1
 
 ///|
-const PRECLASSIC_WATER_LEVEL : Int = -4
+const PRECLASSIC_WATER_LEVEL : Int32 = -4
 
 ///|
 const PRECLASSIC_DIRT_SCALE : Double = 14.0
@@ -76,7 +76,7 @@ const PRECLASSIC_CAVE_FREQ_B : Double = 0.081
 const PRECLASSIC_CAVE_THRESHOLD : Double = 0.14
 
 ///|
-fn preclassic_surface_height(world : World, wx : Int, wz : Int) -> Int {
+fn preclassic_surface_height(world : World, wx : Int32, wz : Int32) -> Int32 {
   let x = wx.to_double()
   let z = wz.to_double()
   let rolling = @biome.fbm2d(
@@ -105,7 +105,7 @@ fn preclassic_surface_height(world : World, wx : Int, wz : Int) -> Int {
 }
 
 ///|
-fn preclassic_dirt_depth(world : World, wx : Int, wz : Int) -> Int {
+fn preclassic_dirt_depth(world : World, wx : Int32, wz : Int32) -> Int32 {
   let x = wx.to_double()
   let z = wz.to_double()
   let t = world.noise
@@ -117,9 +117,9 @@ fn preclassic_dirt_depth(world : World, wx : Int, wz : Int) -> Int {
 ///|
 fn preclassic_is_sand_patch(
   world : World,
-  wx : Int,
-  wz : Int,
-  surface : Int,
+  wx : Int32,
+  wz : Int32,
+  surface : Int32,
 ) -> Bool {
   if surface <= PRECLASSIC_WATER_LEVEL + 1 {
     true
@@ -137,10 +137,10 @@ fn preclassic_is_sand_patch(
 ///|
 fn preclassic_should_carve_cave(
   world : World,
-  wx : Int,
-  wy : Int,
-  wz : Int,
-  surface : Int,
+  wx : Int32,
+  wy : Int32,
+  wz : Int32,
+  surface : Int32,
 ) -> Bool {
   if wy >= surface - 6 {
     false

@@ -22,7 +22,9 @@ fn MobRuntime::advance(self : MobRuntime, delta : Double) -> MobFrame {
     guard transition is Some((id, moving)) else { continue }
     guard self.entity_runtime.kind(id) is Some(Mob(kind)) else { continue }
     let spec = mob_spec(kind)
-    animations.push((id, if moving { spec.walk_animation } else { spec.idle_animation }))
+    animations.push(
+      (id, if moving { spec.walk_animation } else { spec.idle_animation }),
+    )
   }
   { spawns, snapshots: self.entity_runtime.snapshots(), animations, }
 }

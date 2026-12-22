@@ -1,8 +1,8 @@
 ///|
 pub struct PlayerRuntime {
-  chunk_map : @hashmap.HashMap[String, Array[UInt]]
-  chunk_size : Int
-  world_min_y : Int
+  chunk_map : @hashmap.HashMap[String, Array[UInt32]]
+  chunk_size : Int32
+  world_min_y : Int32
   inventory : PlayerInventoryRuntime
   spawn_position : Array[Double]
   mut position : Array[Double]
@@ -28,16 +28,16 @@ fn idle_move_input() -> MoveInput {
 
 ///|
 pub fn PlayerRuntime::new(
-  chunk_map : @hashmap.HashMap[String, Array[UInt]],
-  chunk_size : Int,
-  world_min_y : Int,
+  chunk_map : @hashmap.HashMap[String, Array[UInt32]],
+  chunk_size : Int32,
+  world_min_y : Int32,
   inventory : PlayerInventoryRuntime,
   position : Array[Double],
   yaw : Double,
   pitch : Double,
-  speed? : Double = 8.0,
-  entity_height? : Double = 1.8,
-  entity_radius? : Double = 0.3,
+  speed~ : Double = 8.0,
+  entity_height~ : Double = 1.8,
+  entity_radius~ : Double = 0.3,
 ) -> PlayerRuntime {
   let position = if position.length() >= 3 {
     [position[0], position[1], position[2]]
@@ -102,8 +102,8 @@ pub fn PlayerRuntime::restore(
   position : Array[Double],
   yaw : Double,
   pitch : Double,
-  vitals? : Vitals? = None,
-  velocity_y? : Double = 0.0,
+  vitals~ : Vitals? = None,
+  velocity_y~ : Double = 0.0,
 ) -> PlayerSnapshot {
   if position.length() >= 3 {
     self.position = [position[0], position[1], position[2]]

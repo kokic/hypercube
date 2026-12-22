@@ -2,7 +2,7 @@
 pub fn build_world_mesh(
   registry : @block.RenderRegistry,
   entries : Array[ChunkEntry],
-  size : Int,
+  size : Int32,
 ) -> MeshData {
   let out = MeshDataBuffer::new()
   for entry in entries {
@@ -19,7 +19,7 @@ pub fn build_world_mesh(
 pub fn build_world_mesh_split(
   registry : @block.RenderRegistry,
   entries : Array[ChunkEntry],
-  size : Int,
+  size : Int32,
 ) -> MeshSplit {
   if entries.length() == 1 {
     let entry = entries[0]

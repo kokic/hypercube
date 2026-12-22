@@ -1,6 +1,6 @@
 ///|
 /// Parse a palette entry `"base"` or `"base:state"` into (base name, state).
-fn parse_palette_entry(entry : String) -> (String, UInt) {
+fn parse_palette_entry(entry : String) -> (String, UInt32) {
   let parts = entry.split(":").to_array()
   guard parts.length() == 2 else { (entry, 0) }
   let state = @string.parse_uint(parts[1]) catch { _ => 0U }
@@ -9,7 +9,7 @@ fn parse_palette_entry(entry : String) -> (String, UInt) {
 
 ///|
 /// Rotate a horizontal offset by `quarters` 90° steps around +Y (counter-clockwise).
-fn rotate_offset(ox : Int, oz : Int, quarters : Int) -> (Int, Int) {
+fn rotate_offset(ox : Int32, oz : Int32, quarters : Int32) -> (Int32, Int32) {
   match quarters {
     1 => (-oz, ox)
     2 => (-ox, -oz)
@@ -19,7 +19,7 @@ fn rotate_offset(ox : Int, oz : Int, quarters : Int) -> (Int, Int) {
 }
 
 ///|
-fn mirror_offset(ox : Int, oz : Int, mirror : Bool) -> (Int, Int) {
+fn mirror_offset(ox : Int32, oz : Int32, mirror : Bool) -> (Int32, Int32) {
   if mirror {
     (ox, -oz)
   } else {
@@ -31,10 +31,10 @@ fn mirror_offset(ox : Int, oz : Int, mirror : Bool) -> (Int, Int) {
 /// Remap a facing state under rotation and mirror.
 fn remap_state(
   facing : @block.Facing,
-  state : UInt,
-  quarters : Int,
+  state : UInt32,
+  quarters : Int32,
   mirror : Bool,
-) -> UInt {
+) -> UInt32 {
   match facing {
     @block.Facing::None => state
     @block.Facing::Axis => state
@@ -45,7 +45,7 @@ fn remap_state(
 
 ///|
 /// Horizontal facing: 0=+X, 1=-X, 2=+Z, 3=-Z.
-fn remap_horizontal(state : UInt, quarters : Int, mirror : Bool) -> UInt {
+fn remap_horizontal(state : UInt32, quarters : Int32, mirror : Bool) -> UInt32 {
   let (ox, oz) = match state.reinterpret_as_int() {
     1 => (-1, 0)
     2 => (0, 1)
@@ -67,7 +67,7 @@ fn remap_horizontal(state : UInt, quarters : Int, mirror : Bool) -> UInt {
 
 ///|
 /// Six facing: 0=+X, 1=-X, 2=+Y, 3=-Y, 4=+Z, 5=-Z.
-fn remap_six(state : UInt, quarters : Int, mirror : Bool) -> UInt {
+fn remap_six(state : UInt32, quarters : Int32, mirror : Bool) -> UInt32 {
   let (ox, oy, oz) = match state.reinterpret_as_int() {
     1 => (-1, 0, 0)
     2 => (0, 1, 0)
@@ -98,12 +98,12 @@ fn remap_six(state : UInt, quarters : Int, mirror : Bool) -> UInt {
 /// `set_block` receives world coords and a resolved internal id.
 pub fn place_blueprint(
   bp : Blueprint,
-  set_block : (Int, Int, Int, UInt) -> Unit,
-  wx : Int,
-  wy : Int,
-  wz : Int,
-  rotation? : Int = 0,
-  mirror? : Bool = false,
+  set_block : (Int32, Int32, Int32, UInt32) -> Unit,
+  wx : Int32,
+  wy : Int32,
+  wz : Int32,
+  rotation~ : Int32 = 0,
+  mirror~ : Bool = false,
 ) -> Unit {
   let quarters = rotation % 4
   for y in 0..<bp.height() {
@@ -133,13 +133,13 @@ pub fn place_blueprint(
 ///|
 /// Decode blueprint JSON text then place it. Invalid text returns an error.
 pub fn place_blueprint_text(
-  set_block : (Int, Int, Int, UInt) -> Unit,
+  set_block : (Int32, Int32, Int32, UInt32) -> Unit,
   text : String,
-  wx : Int,
-  wy : Int,
-  wz : Int,
-  rotation? : Int = 0,
-  mirror? : Bool = false,
+  wx : Int32,
+  wy : Int32,
+  wz : Int32,
+  rotation~ : Int32 = 0,
+  mirror~ : Bool = false,
 ) -> Result[Unit, String] {
   match Blueprint::decode(text) {
     None => Err("invalid blueprint JSON")

@@ -26,10 +26,10 @@ fn box_face_corners(
 /// box supports non-unit shapes without changing face orientation or winding.
 pub fn FaceGeom::corners_at(
   face : FaceGeom,
-  x : Int,
-  y : Int,
-  z : Int,
-  custom_box? : ((Float, Float, Float), (Float, Float, Float))? = None,
+  x : Int32,
+  y : Int32,
+  z : Int32,
+  custom_box~ : ((Float, Float, Float), (Float, Float, Float))? = None,
 ) -> (
   (Float, Float, Float),
   (Float, Float, Float),

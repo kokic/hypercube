@@ -1,5 +1,5 @@
 ///|
-fn animation_keyframe(times : @ffi.Float32Array, time : Float) -> Int {
+fn animation_keyframe(times : @ffi.Float32Array, time : Float) -> Int32 {
   let count = times.length()
   guard count > 1 else { 0 }
   let values = times.values()
@@ -72,7 +72,7 @@ fn sample_animation_channel(
 ///|
 fn GltfInstance::update_node_world(
   self : GltfInstance,
-  node_index : Int,
+  node_index : Int32,
   parent : @ffi.Float32Array?,
 ) -> Unit {
   let world = self.node_world[node_index]

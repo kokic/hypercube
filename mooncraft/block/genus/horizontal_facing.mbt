@@ -4,7 +4,7 @@ pub type HorizontalFacing
 ///|
 /// Horizontal facing states:
 /// 0 => +X, 1 => -X, 2 => +Z, 3 => -Z
-pub fn HorizontalFacing::unique_name(base : String, state : UInt) -> String {
+pub fn HorizontalFacing::unique_name(base : String, state : UInt32) -> String {
   match state {
     1 => "\{base}:x_neg"
     2 => "\{base}:z_pos"
@@ -17,9 +17,9 @@ pub fn HorizontalFacing::unique_name(base : String, state : UInt) -> String {
 /// Infer horizontal facing from player X/Z relative to placed block center.
 pub fn HorizontalFacing::state_from_player(
   player_pos : Array[Double],
-  place_wx : Int,
-  place_wz : Int,
-) -> UInt {
+  place_wx : Int32,
+  place_wz : Int32,
+) -> UInt32 {
   guard player_pos.length() >= 3 else { 0 }
   let bx = place_wx.to_double() + 0.5
   let bz = place_wz.to_double() + 0.5
@@ -42,7 +42,7 @@ pub fn HorizontalFacing::state_from_player(
 /// Map a rendered world face to source face under horizontal facing rotation.
 pub fn HorizontalFacing::source_face_for_world_face(
   world_face : @shape.FaceName,
-  state : UInt,
+  state : UInt32,
 ) -> @shape.FaceName {
   match state.reinterpret_as_int() {
     0 => world_face
@@ -77,9 +77,9 @@ pub fn HorizontalFacing::source_face_for_world_face(
 ///|
 pub fn HorizontalFacing::face_layer(
   faces : @shape.FaceLayerIndices,
-  state : UInt,
+  state : UInt32,
   world_face : @shape.FaceName,
-) -> Int {
+) -> Int32 {
   let source_face = HorizontalFacing::source_face_for_world_face(
     world_face, state,
   )

@@ -4,7 +4,7 @@ fn player_body_overlaps(
   position : Array[Double],
   entity_height : Double,
   entity_radius : Double,
-  matches : (Int, Int, Int) -> Bool,
+  matches : (Int32, Int32, Int32) -> Bool,
 ) -> Bool {
   let min_x = (position[0] - entity_radius).floor().to_int()
   let max_x = (position[0] + entity_radius).floor().to_int()
@@ -26,8 +26,8 @@ fn player_body_overlaps(
 
 ///|
 fn is_player_in_water(
-  chunk_map : @hashmap.HashMap[String, Array[UInt]],
-  size : Int,
+  chunk_map : @hashmap.HashMap[String, Array[UInt32]],
+  size : Int32,
   px : Double,
   py : Double,
   pz : Double,
@@ -41,8 +41,8 @@ fn is_player_in_water(
 
 ///|
 fn is_player_in_lava(
-  chunk_map : @hashmap.HashMap[String, Array[UInt]],
-  size : Int,
+  chunk_map : @hashmap.HashMap[String, Array[UInt32]],
+  size : Int32,
   px : Double,
   py : Double,
   pz : Double,
@@ -56,8 +56,8 @@ fn is_player_in_lava(
 
 ///|
 fn is_player_touching_cactus(
-  chunk_map : @hashmap.HashMap[String, Array[UInt]],
-  size : Int,
+  chunk_map : @hashmap.HashMap[String, Array[UInt32]],
+  size : Int32,
   px : Double,
   py : Double,
   pz : Double,
@@ -71,8 +71,8 @@ fn is_player_touching_cactus(
 
 ///|
 fn is_head_in_water(
-  chunk_map : @hashmap.HashMap[String, Array[UInt]],
-  size : Int,
+  chunk_map : @hashmap.HashMap[String, Array[UInt32]],
+  size : Int32,
   position : Array[Double],
   entity_height : Double,
 ) -> Bool {
@@ -88,12 +88,12 @@ fn is_head_in_water(
 ///|
 /// Build the hazard and motion context for one survival tick.
 fn collect_vitals_context(
-  chunk_map : @hashmap.HashMap[String, Array[UInt]],
-  size : Int,
+  chunk_map : @hashmap.HashMap[String, Array[UInt32]],
+  size : Int32,
   position : Array[Double],
   entity_height : Double,
   entity_radius : Double,
-  world_min_y : Int,
+  world_min_y : Int32,
   game_mode : String,
   moved : Bool,
   sprinted : Bool,

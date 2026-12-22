@@ -3,21 +3,21 @@
 /// coordinate, treating out-of-bounds voxels as air (light 15).
 priv struct PaddedChunk {
   registry : @block.RenderRegistry
-  data : Array[UInt]
+  data : Array[UInt32]
   light : Bytes
-  size : Int
-  pad : Int
-  base_len : Int
-  pad_len : Int
+  size : Int32
+  pad : Int32
+  base_len : Int32
+  pad_len : Int32
   air_block : @block.RenderBlock
 }
 
 ///|
 fn PaddedChunk::new(
   registry : @block.RenderRegistry,
-  data : Array[UInt],
+  data : Array[UInt32],
   light : Bytes,
-  size : Int,
+  size : Int32,
 ) -> PaddedChunk? {
   guard registry.get_by_name(@schema.AIR_NAME) is Some(air_block) else { None }
   let pad = size + 2
@@ -36,11 +36,11 @@ fn PaddedChunk::new(
 ///|
 fn PaddedChunk::sample_index(
   self : PaddedChunk,
-  length : Int,
-  x : Int,
-  y : Int,
-  z : Int,
-) -> Int? {
+  length : Int32,
+  x : Int32,
+  y : Int32,
+  z : Int32,
+) -> Int32? {
   let (stride, offset) = if length == self.base_len {
     (self.size, 0)
   } else if length == self.pad_len {
@@ -65,9 +65,9 @@ fn PaddedChunk::sample_index(
 ///|
 fn PaddedChunk::block(
   self : PaddedChunk,
-  x : Int,
-  y : Int,
-  z : Int,
+  x : Int32,
+  y : Int32,
+  z : Int32,
 ) -> @block.RenderBlock {
   guard self.sample_index(self.data.length(), x, y, z) is Some(index) else {
     self.air_block
@@ -76,7 +76,12 @@ fn PaddedChunk::block(
 }
 
 ///|
-fn PaddedChunk::light(self : PaddedChunk, x : Int, y : Int, z : Int) -> Int {
+fn PaddedChunk::light(
+  self : PaddedChunk,
+  x : Int32,
+  y : Int32,
+  z : Int32,
+) -> Int32 {
   guard self.sample_index(self.light.length(), x, y, z) is Some(index) else {
     if self.light.length() == self.pad_len {
       0

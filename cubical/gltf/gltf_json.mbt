@@ -15,7 +15,7 @@ fn json_array(value : Json) -> Array[Json] {
 }
 
 ///|
-fn json_string(value : Json, fallback? : String = "") -> String {
+fn json_string(value : Json, fallback~ : String = "") -> String {
   match value {
     String(value) => value
     _ => fallback
@@ -23,7 +23,7 @@ fn json_string(value : Json, fallback? : String = "") -> String {
 }
 
 ///|
-fn json_double(value : Json, fallback? : Double = 0.0) -> Double {
+fn json_double(value : Json, fallback~ : Double = 0.0) -> Double {
   match value {
     Number(value, ..) => value
     _ => fallback
@@ -31,12 +31,12 @@ fn json_double(value : Json, fallback? : Double = 0.0) -> Double {
 }
 
 ///|
-fn json_int(value : Json, fallback? : Int = 0) -> Int {
+fn json_int(value : Json, fallback~ : Int32 = 0) -> Int32 {
   json_double(value, fallback=fallback.to_double()).to_int()
 }
 
 ///|
-fn json_bool(value : Json, fallback? : Bool = false) -> Bool {
+fn json_bool(value : Json, fallback~ : Bool = false) -> Bool {
   match value {
     True => true
     False => false
@@ -50,14 +50,14 @@ fn json_field(fields : Map[String, Json], name : String) -> Json {
 }
 
 ///|
-fn json_int_array(value : Json) -> Array[Int] {
+fn json_int_array(value : Json) -> Array[Int32] {
   json_array(value).map(value => json_int(value))
 }
 
 ///|
 fn json_double_array(
   value : Json,
-  expected : Int,
+  expected : Int32,
   fallback : Array[Double],
 ) -> Array[Double] {
   let values = json_array(value)
@@ -68,7 +68,7 @@ fn json_double_array(
 ///|
 fn json_float32_array(
   value : Json,
-  expected : Int,
+  expected : Int32,
   fallback : @ffi.Float32Array,
 ) -> @ffi.Float32Array {
   let values = json_array(value)

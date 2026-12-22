@@ -1,9 +1,6 @@
 ///|
 /// Restore the runtime only when the serialized state belongs to this world.
-fn load_initial_save(
-  game : GameRuntime,
-  save_text : String,
-) -> Unit {
+fn load_initial_save(game : GameRuntime, save_text : String) -> Unit {
   guard !save_text.is_empty() else { () }
   guard @save.decode_save_payload(save_text) is Some(payload) else { () }
   guard payload.matches_world(

@@ -2,7 +2,7 @@
 pub fn use_item(
   name : String,
   category : String,
-  block : Array[Int],
+  block : Array[Int32],
 ) -> UseAction {
   guard block.length() >= 3 else { UseAction::None }
   // STATUS: INCOMPLETE - durability, tool speed, drops, and non-block actions

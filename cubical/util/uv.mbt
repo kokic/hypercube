@@ -4,7 +4,7 @@ pub fn rect_uv_pixels(
   start_y : Float,
   end_x : Float,
   end_y : Float,
-  texture_size? : Float = 16.0F,
+  texture_size~ : Float = 16.0F,
 ) -> (Float, Float, Float, Float) {
   (
     start_x / texture_size,
@@ -20,7 +20,7 @@ pub fn offset_uv_pixels(
   offset_y : Float,
   width : Float,
   height : Float,
-  texture_size? : Float = 16.0F,
+  texture_size~ : Float = 16.0F,
 ) -> (Float, Float, Float, Float) {
   (
     offset_x / texture_size,

@@ -42,7 +42,7 @@ pub let redstone_torch_uv_east : (Float, Float, Float, Float) = @util.offset_uv_
 
 ///|
 pub fn Torch::append_classic_mesh(
-  state : UInt,
+  state : UInt32,
   layer_f : Float,
   bx : Float,
   by : Float,
@@ -52,7 +52,7 @@ pub fn Torch::append_classic_mesh(
     (Float, Float, Float),
     (Float, Float, Float),
     (Float, Float, Float),
-    (Int, Int, Int),
+    (Int32, Int32, Int32),
     Float,
     (Float, Float, Float, Float),
     Bool,
@@ -63,7 +63,7 @@ pub fn Torch::append_classic_mesh(
     (Float, Float, Float),
     (Float, Float, Float),
     (Float, Float, Float),
-    (Int, Int, Int),
+    (Int32, Int32, Int32),
     Float,
     (Float, Float, Float, Float),
     Bool,
@@ -81,7 +81,7 @@ pub fn Torch::append_classic_mesh(
   let push = fn(
     rev : Bool,
     corners : Array[(Float, Float, Float)],
-    normal : (Int, Int, Int),
+    normal : (Int32, Int32, Int32),
     uv_rect : (Float, Float, Float, Float),
     flip_v : Bool,
     shade : Float,
@@ -189,7 +189,7 @@ pub fn Torch::append_classic_mesh(
 
 ///|
 pub fn Torch::append_redstone_mesh(
-  state : UInt,
+  state : UInt32,
   layer_f : Float,
   bx : Float,
   by : Float,
@@ -199,7 +199,7 @@ pub fn Torch::append_redstone_mesh(
     (Float, Float, Float),
     (Float, Float, Float),
     (Float, Float, Float),
-    (Int, Int, Int),
+    (Int32, Int32, Int32),
     Float,
     (Float, Float, Float, Float),
     Bool,
@@ -217,7 +217,7 @@ pub fn Torch::append_redstone_mesh(
   let gz1 = redstone_torch_glow_max
   let push = fn(
     corners : Array[(Float, Float, Float)],
-    normal : (Int, Int, Int),
+    normal : (Int32, Int32, Int32),
     uv_rect : (Float, Float, Float, Float),
     flip_v : Bool,
     shade : Float,
@@ -279,7 +279,9 @@ pub fn Torch::append_redstone_mesh(
 }
 
 ///|
-pub fn Torch::append_redstone_colors(push_color : (Int, Float) -> Unit) -> Unit {
+pub fn Torch::append_redstone_colors(
+  push_color : (Int32, Float) -> Unit,
+) -> Unit {
   Torch::append_colors(push_color)
   let (shade_xp, shade_xn, shade_yp, shade_yn, shade_zp, shade_zn) = face_shades()
   push_color(6, shade_yp)

@@ -2,9 +2,9 @@
 /// Build a single-block mesh for UI rendering.
 pub fn build_ui_item_mesh(
   registry : @block.RenderRegistry,
-  internal_id : UInt,
+  internal_id : UInt32,
 ) -> @mesh.MeshData {
-  let data : Array[UInt] = [internal_id]
+  let data : Array[UInt32] = [internal_id]
   let light : Bytes = b""
   let mesh = @mesh.build_chunk_mesh(registry, data, light, 1)
   let positions : Array[Float] = []

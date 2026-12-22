@@ -1,14 +1,14 @@
 ///|
 priv struct GltfBufferLoad {
   buffers : Array[@ffi.ArrayBuffer?]
-  mut remaining : Int
+  mut remaining : Int32
   on_ready : (Array[@ffi.ArrayBuffer?]) -> Unit
 }
 
 ///|
 fn GltfBufferLoad::accept(
   self : GltfBufferLoad,
-  index : Int,
+  index : Int32,
   buffer : @ffi.ArrayBuffer,
 ) -> Unit {
   guard self.buffers[index] is None else { () }

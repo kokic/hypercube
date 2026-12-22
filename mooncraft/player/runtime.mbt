@@ -1,12 +1,13 @@
 ///|
-pub const HOTBAR_SLOT_COUNT : Int = 9
+pub const HOTBAR_SLOT_COUNT : Int32 = 9
 
 ///|
 /// The persistent identity of one selected UI item.
+#derive(Debug, ToJson, FromJson)
 pub struct HotbarSlot {
   name : String
   category : String
-} derive(Debug, ToJson, FromJson)
+}
 
 ///|
 pub extend HotbarSlot with Debug::{to_repr}
@@ -25,12 +26,13 @@ pub fn HotbarSlot::new(name : String, category : String) -> HotbarSlot {
 ///|
 /// Serializable player-owned UI state. Browser controls render this snapshot;
 /// they do not own hotbar selection or inventory visibility.
+#derive(Debug, ToJson, FromJson)
 pub struct PlayerInventorySnapshot {
   game_mode : String
-  selected_hotbar_index : Int
+  selected_hotbar_index : Int32
   hotbar_slots : Array[HotbarSlot?]
   inventory_open : Bool
-} derive(Debug, ToJson, FromJson)
+}
 
 ///|
 pub extend PlayerInventorySnapshot with Debug::{to_repr}
@@ -55,7 +57,7 @@ fn normalize_game_mode(mode : String) -> String {
 }
 
 ///|
-pub fn clamp_hotbar_index(index : Int) -> Int {
+pub fn clamp_hotbar_index(index : Int32) -> Int32 {
   if index < 0 {
     0
   } else if index >= HOTBAR_SLOT_COUNT {
@@ -76,8 +78,8 @@ fn normalized_slots(slots : Array[HotbarSlot?]) -> Array[HotbarSlot?] {
 
 ///|
 pub fn PlayerInventoryRuntime::new(
-  game_mode? : String = "creative",
-  slots? : Array[HotbarSlot?] = [],
+  game_mode~ : String = "creative",
+  slots~ : Array[HotbarSlot?] = [],
 ) -> PlayerInventoryRuntime {
   {
     snapshot: {
@@ -102,17 +104,14 @@ pub fn PlayerInventoryRuntime::set_game_mode(
   game_mode : String,
 ) -> PlayerInventorySnapshot {
   let snapshot = self.snapshot
-  self.snapshot = {
-    ..snapshot,
-    game_mode: normalize_game_mode(game_mode),
-  }
+  self.snapshot = { ..snapshot, game_mode: normalize_game_mode(game_mode), }
   self.snapshot
 }
 
 ///|
 pub fn PlayerInventoryRuntime::select_hotbar(
   self : PlayerInventoryRuntime,
-  index : Int,
+  index : Int32,
 ) -> PlayerInventorySnapshot {
   let snapshot = self.snapshot
   self.snapshot = {
@@ -125,7 +124,7 @@ pub fn PlayerInventoryRuntime::select_hotbar(
 ///|
 pub fn PlayerInventoryRuntime::set_hotbar_slot(
   self : PlayerInventoryRuntime,
-  index : Int,
+  index : Int32,
   slot : HotbarSlot?,
 ) -> PlayerInventorySnapshot {
   self.snapshot.hotbar_slots[clamp_hotbar_index(index)] = slot
@@ -138,10 +137,7 @@ pub fn PlayerInventoryRuntime::set_inventory_open(
   open : Bool,
 ) -> PlayerInventorySnapshot {
   let snapshot = self.snapshot
-  self.snapshot = {
-    ..snapshot,
-    inventory_open: open,
-  }
+  self.snapshot = { ..snapshot, inventory_open: open, }
   self.snapshot
 }
 

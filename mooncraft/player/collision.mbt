@@ -1,8 +1,8 @@
 ///|
 /// Collision queries share the same world and body dimensions for a move.
 priv struct PlayerCollider {
-  chunk_map : @hashmap.HashMap[String, Array[UInt]]
-  size : Int
+  chunk_map : @hashmap.HashMap[String, Array[UInt32]]
+  size : Int32
   entity_height : Double
   entity_radius : Double
 }
@@ -56,13 +56,19 @@ fn aabb_overlap(
 /// Collision boxes of the selectable block at (wx, wy, wz), if any.
 fn PlayerCollider::block_boxes_at(
   self : PlayerCollider,
-  wx : Int,
-  wy : Int,
-  wz : Int,
+  wx : Int32,
+  wy : Int32,
+  wz : Int32,
 ) -> Array[@shape.Box] {
   @level.get_block_id(self.chunk_map, self.size, wx, wy, wz)
   .bind(id => @block.lookup_by_internal_id(id))
-  .map_or([], block => if block.is_selectable() { block.collision_boxes() } else { [] })
+  .map_or([], block => {
+    if block.is_selectable() {
+      block.collision_boxes()
+    } else {
+      []
+    }
+  })
 }
 
 ///|
@@ -72,7 +78,7 @@ fn PlayerCollider::block_boxes_at(
 fn PlayerCollider::bounds_at(
   self : PlayerCollider,
   pos : Array[Double],
-  axis : Int,
+  axis : Int32,
   next : Double,
 ) -> (Array[Double], Array[Double]) {
   let ent_min = [pos[0], pos[1], pos[2]]
@@ -92,10 +98,10 @@ fn PlayerCollider::bounds_at(
 /// Block coordinate of the leading edge of the player AABB along `axis`.
 fn PlayerCollider::leading_block_coord(
   self : PlayerCollider,
-  axis : Int,
+  axis : Int32,
   next : Double,
-  dir : Int,
-) -> Int {
+  dir : Int32,
+) -> Int32 {
   let target = if axis == 1 {
     if dir > 0 {
       next + self.entity_height
@@ -114,8 +120,8 @@ fn PlayerCollider::leading_block_coord(
 fn PlayerCollider::sweep_bounds(
   self : PlayerCollider,
   pos : Array[Double],
-  axis : Int,
-) -> (Int, Int) {
+  axis : Int32,
+) -> (Int32, Int32) {
   if axis == 1 {
     (pos[1].floor().to_int(), (pos[1] + self.entity_height).floor().to_int())
   } else {
@@ -132,7 +138,7 @@ fn PlayerCollider::sweep_bounds(
 fn PlayerCollider::move_axis(
   self : PlayerCollider,
   pos : Array[Double],
-  axis : Int,
+  axis : Int32,
   delta : Double,
 ) -> Double {
   guard delta != 0.0 else { pos[axis] }

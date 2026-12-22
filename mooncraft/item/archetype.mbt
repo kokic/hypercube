@@ -6,16 +6,16 @@ pub let apple_nutrition : Double = 4.0
 pub let apple_saturation : Double = 2.4
 
 ///|
-fn apple_use_action(_stack : ItemStack, _block : Array[Int]) -> UseAction {
+fn apple_use_action(_stack : ItemStack, _block : Array[Int32]) -> UseAction {
   UseAction::Eat(nutrition=apple_nutrition, saturation=apple_saturation)
 }
 
 ///|
 pub fn shovel_use_on(
   _stack : ItemStack,
-  x : Int,
-  y : Int,
-  z : Int,
+  x : Int32,
+  y : Int32,
+  z : Int32,
   face : @shape.FaceName,
   _click : (Float, Float, Float),
 ) -> UseOnAction {

@@ -1,8 +1,8 @@
 ///|
-pub const DEFAULT_API_TIMEOUT_MS : Int = 10_000
+pub const DEFAULT_API_TIMEOUT_MS : Int32 = 10_000
 
 ///|
-pub const DEFAULT_DEMO_INTERVAL_MS : Int = 1_500
+pub const DEFAULT_DEMO_INTERVAL_MS : Int32 = 1_500
 
 ///|
 /// Wait for an entity operation to become available, then invoke it once.
@@ -10,7 +10,7 @@ extern "js" fn invoke_entity_api(
   operation : String,
   entity_id : String,
   args : FixedArray[@ffi.JsValue],
-  timeout_ms : Int,
+  timeout_ms : Int32,
 ) -> Unit =
   #| (method, entityId, args, timeoutMs) => {
   #|   const started = Date.now();
@@ -36,7 +36,7 @@ extern "js" fn invoke_entity_api(
 pub fn js_set_animation(
   entity_id : String,
   clip : String,
-  timeout_ms : Int,
+  timeout_ms : Int32,
 ) -> Unit {
   invoke_entity_api("setAnimation", entity_id, [@ffi.cast(clip)], timeout_ms)
 }
@@ -45,7 +45,7 @@ pub fn js_set_animation(
 pub fn js_set_texture(
   entity_id : String,
   texture_path : String,
-  timeout_ms : Int,
+  timeout_ms : Int32,
 ) -> Unit {
   invoke_entity_api(
     "setTexture",
@@ -62,7 +62,7 @@ pub fn js_set_rotation_quat(
   y : Double,
   z : Double,
   w : Double,
-  timeout_ms : Int,
+  timeout_ms : Int32,
 ) -> Unit {
   invoke_entity_api(
     "setRotationQuat",
@@ -73,7 +73,7 @@ pub fn js_set_rotation_quat(
 }
 
 ///|
-pub fn js_set_yaw(entity_id : String, yaw : Double, timeout_ms : Int) -> Unit {
+pub fn js_set_yaw(entity_id : String, yaw : Double, timeout_ms : Int32) -> Unit {
   invoke_entity_api("setYaw", entity_id, [@ffi.cast(yaw)], timeout_ms)
 }
 
@@ -83,7 +83,7 @@ pub fn js_set_scale(
   x : Double,
   y : Double,
   z : Double,
-  timeout_ms : Int,
+  timeout_ms : Int32,
 ) -> Unit {
   invoke_entity_api(
     "setScale",
@@ -98,7 +98,7 @@ pub fn js_look_at_xz(
   entity_id : String,
   x : Double,
   z : Double,
-  timeout_ms : Int,
+  timeout_ms : Int32,
 ) -> Unit {
   invoke_entity_api(
     "lookAtXz",
@@ -114,7 +114,7 @@ pub fn js_look_at_xyz(
   x : Double,
   y : Double,
   z : Double,
-  timeout_ms : Int,
+  timeout_ms : Int32,
 ) -> Unit {
   invoke_entity_api(
     "lookAtXyz",
@@ -128,8 +128,8 @@ pub fn js_look_at_xyz(
 pub extern "js" fn js_start_animation_cycle(
   entity_id : String,
   clips : FixedArray[String],
-  interval_ms : Int,
-  timeout_ms : Int,
+  interval_ms : Int32,
+  timeout_ms : Int32,
 ) -> Unit =
   #| (entityId, clips, intervalMs, timeoutMs) => {
   #|   if (!Array.isArray(clips) || clips.length === 0) {
@@ -184,7 +184,7 @@ pub extern "js" fn js_stop_animation_cycle() -> Unit =
 pub fn set_animation(
   entity_id : String,
   clip : String,
-  timeout_ms? : Int = DEFAULT_API_TIMEOUT_MS,
+  timeout_ms~ : Int32 = DEFAULT_API_TIMEOUT_MS,
 ) -> Unit {
   js_set_animation(entity_id, clip, timeout_ms)
 }
@@ -193,7 +193,7 @@ pub fn set_animation(
 pub fn set_texture(
   entity_id : String,
   texture_path : String,
-  timeout_ms? : Int = DEFAULT_API_TIMEOUT_MS,
+  timeout_ms~ : Int32 = DEFAULT_API_TIMEOUT_MS,
 ) -> Unit {
   js_set_texture(entity_id, texture_path, timeout_ms)
 }
@@ -205,7 +205,7 @@ pub fn set_rotation_quat(
   y : Double,
   z : Double,
   w : Double,
-  timeout_ms? : Int = DEFAULT_API_TIMEOUT_MS,
+  timeout_ms~ : Int32 = DEFAULT_API_TIMEOUT_MS,
 ) -> Unit {
   js_set_rotation_quat(entity_id, x, y, z, w, timeout_ms)
 }
@@ -214,7 +214,7 @@ pub fn set_rotation_quat(
 pub fn set_yaw(
   entity_id : String,
   yaw : Double,
-  timeout_ms? : Int = DEFAULT_API_TIMEOUT_MS,
+  timeout_ms~ : Int32 = DEFAULT_API_TIMEOUT_MS,
 ) -> Unit {
   js_set_yaw(entity_id, yaw, timeout_ms)
 }
@@ -225,7 +225,7 @@ pub fn set_scale(
   x : Double,
   y : Double,
   z : Double,
-  timeout_ms? : Int = DEFAULT_API_TIMEOUT_MS,
+  timeout_ms~ : Int32 = DEFAULT_API_TIMEOUT_MS,
 ) -> Unit {
   js_set_scale(entity_id, x, y, z, timeout_ms)
 }
@@ -235,7 +235,7 @@ pub fn look_at_xz(
   entity_id : String,
   x : Double,
   z : Double,
-  timeout_ms? : Int = DEFAULT_API_TIMEOUT_MS,
+  timeout_ms~ : Int32 = DEFAULT_API_TIMEOUT_MS,
 ) -> Unit {
   js_look_at_xz(entity_id, x, z, timeout_ms)
 }
@@ -246,7 +246,7 @@ pub fn look_at_xyz(
   x : Double,
   y : Double,
   z : Double,
-  timeout_ms? : Int = DEFAULT_API_TIMEOUT_MS,
+  timeout_ms~ : Int32 = DEFAULT_API_TIMEOUT_MS,
 ) -> Unit {
   js_look_at_xyz(entity_id, x, y, z, timeout_ms)
 }
@@ -257,7 +257,7 @@ pub fn look_at_xzy(
   x : Double,
   y : Double,
   z : Double,
-  timeout_ms? : Int = DEFAULT_API_TIMEOUT_MS,
+  timeout_ms~ : Int32 = DEFAULT_API_TIMEOUT_MS,
 ) -> Unit {
   look_at_xyz(entity_id, x, y, z, timeout_ms~)
 }
@@ -266,8 +266,8 @@ pub fn look_at_xzy(
 pub fn start_animation_cycle(
   entity_id : String,
   clips : FixedArray[String],
-  interval_ms? : Int = DEFAULT_DEMO_INTERVAL_MS,
-  timeout_ms? : Int = DEFAULT_API_TIMEOUT_MS,
+  interval_ms~ : Int32 = DEFAULT_DEMO_INTERVAL_MS,
+  timeout_ms~ : Int32 = DEFAULT_API_TIMEOUT_MS,
 ) -> Unit {
   js_start_animation_cycle(entity_id, clips, interval_ms, timeout_ms)
 }

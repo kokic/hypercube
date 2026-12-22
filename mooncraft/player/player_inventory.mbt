@@ -40,7 +40,7 @@ pub fn PlayerRuntime::toggle_flight(self : PlayerRuntime) -> PlayerSnapshot {
 ///|
 pub fn PlayerRuntime::select_hotbar(
   self : PlayerRuntime,
-  index : Int,
+  index : Int32,
 ) -> PlayerInventorySnapshot {
   self.inventory.select_hotbar(index)
 }
@@ -48,7 +48,7 @@ pub fn PlayerRuntime::select_hotbar(
 ///|
 pub fn PlayerRuntime::set_hotbar_slot(
   self : PlayerRuntime,
-  index : Int,
+  index : Int32,
   slot : HotbarSlot?,
 ) -> PlayerInventorySnapshot {
   self.inventory.set_hotbar_slot(index, slot)

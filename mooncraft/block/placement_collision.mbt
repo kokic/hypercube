@@ -2,17 +2,15 @@
 /// Check placement against an entity body using the block's collision boxes.
 /// An empty position means that placement has no entity collision constraint.
 pub fn can_place_block(
-  internal_id : UInt,
+  internal_id : UInt32,
   player_pos : Array[Double],
   entity_height : Double,
   entity_radius : Double,
-  wx : Int,
-  wy : Int,
-  wz : Int,
+  wx : Int32,
+  wy : Int32,
+  wz : Int32,
 ) -> Bool {
-  guard internal_id != @schema.AIR_ID && player_pos.length() >= 3 else {
-    true
-  }
+  guard internal_id != @schema.AIR_ID && player_pos.length() >= 3 else { true }
   guard get_shape_desc(internal_id) is Some(desc) else { false }
   let min_x = player_pos[0] - entity_radius
   let max_x = player_pos[0] + entity_radius

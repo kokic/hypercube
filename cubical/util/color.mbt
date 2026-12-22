@@ -1,5 +1,5 @@
 ///|
-fn hex_nibble(unit : UInt16) -> Int {
+fn hex_nibble(unit : UInt16) -> Int32 {
   let zero : UInt16 = '0'
   let nine : UInt16 = '9'
   let lower_a : UInt16 = 'a'
@@ -18,14 +18,14 @@ fn hex_nibble(unit : UInt16) -> Int {
 }
 
 ///|
-fn hex_byte(hex : String, i : Int) -> Int {
+fn hex_byte(hex : String, i : Int32) -> Int32 {
   let hi = hex_nibble(hex[i])
   let lo = hex_nibble(hex[i + 1])
   (hi << 4) | lo
 }
 
 ///|
-fn byte_to_unit(v : Int) -> Float {
+fn byte_to_unit(v : Int32) -> Float {
   Float::from_int(v) / 255.0F
 }
 

@@ -2,18 +2,18 @@
 /// Resolved buffer layout shared by attribute and index decoding.
 priv struct GltfAccessorSource {
   buffer : @ffi.ArrayBuffer
-  component_type : Int
+  component_type : Int32
   type_name : String
-  count : Int
-  offset : Int
-  stride : Int
+  count : Int32
+  offset : Int32
+  stride : Int32
 }
 
 ///|
 fn resolve_accessor_source(
   root : Json,
   buffers : Array[@ffi.ArrayBuffer?],
-  accessor_index : Int,
+  accessor_index : Int32,
 ) -> GltfAccessorSource? {
   let fields = json_object(root)
   let accessors = json_array(json_field(fields, "accessors"))
@@ -30,7 +30,8 @@ fn resolve_accessor_source(
     component_type: json_int(json_field(accessor, "componentType")),
     type_name: json_string(json_field(accessor, "type")),
     count: json_int(json_field(accessor, "count")),
-    offset: json_int(json_field(view, "byteOffset")) + json_int(json_field(accessor, "byteOffset")),
+    offset: json_int(json_field(view, "byteOffset")) +
+    json_int(json_field(accessor, "byteOffset")),
     stride: json_int(json_field(view, "byteStride")),
   })
 }
@@ -39,32 +40,51 @@ fn resolve_accessor_source(
 fn read_accessor_from(
   root : Json,
   buffers : Array[@ffi.ArrayBuffer?],
-  accessor_index : Int,
+  accessor_index : Int32,
 ) -> @ffi.Float32Array? {
-  guard resolve_accessor_source(root, buffers, accessor_index) is Some(source) else { None }
-  Some(read_accessor_values(
-    source.buffer, source.component_type, source.type_name, source.count, source.offset, source.stride,
-  ) catch {
-    error => {
-      log_gltf_error("skipping accessor \{accessor_index}: \{error.message()}")
-      return None
-    }
-  })
+  guard resolve_accessor_source(root, buffers, accessor_index) is Some(source) else {
+    None
+  }
+  Some(
+    read_accessor_values(
+      source.buffer,
+      source.component_type,
+      source.type_name,
+      source.count,
+      source.offset,
+      source.stride,
+    ) catch {
+      error => {
+        log_gltf_error(
+          "skipping accessor \{accessor_index}: \{error.message()}",
+        )
+        return None
+      }
+    },
+  )
 }
 
 ///|
 fn read_indices_from(
   root : Json,
   buffers : Array[@ffi.ArrayBuffer?],
-  accessor_index : Int,
+  accessor_index : Int32,
 ) -> @ffi.Float32Array? {
-  guard resolve_accessor_source(root, buffers, accessor_index) is Some(source) else { None }
-  Some(read_indices(
-    source.buffer, source.component_type, source.count, source.offset, source.stride,
-  ) catch {
-    error => {
-      log_gltf_error("skipping indices \{accessor_index}: \{error.message()}")
-      return None
-    }
-  })
+  guard resolve_accessor_source(root, buffers, accessor_index) is Some(source) else {
+    None
+  }
+  Some(
+    read_indices(
+      source.buffer,
+      source.component_type,
+      source.count,
+      source.offset,
+      source.stride,
+    ) catch {
+      error => {
+        log_gltf_error("skipping indices \{accessor_index}: \{error.message()}")
+        return None
+      }
+    },
+  )
 }

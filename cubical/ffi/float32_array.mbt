@@ -3,7 +3,7 @@
 pub type Float32Array
 
 ///|
-pub extern "js" fn Float32Array::new(length : Int) -> Float32Array =
+pub extern "js" fn Float32Array::new(length : Int32) -> Float32Array =
   #| (length) => new Float32Array(length)
 
 ///|
@@ -18,11 +18,11 @@ pub extern "js" fn Float32Array::copy_from(
   #| (target, source) => target.set(source)
 
 ///|
-pub extern "js" fn Float32Array::length(self : Self) -> Int =
+pub extern "js" fn Float32Array::length(self : Self) -> Int32 =
   #| (array) => array.length
 
 ///|
-pub fn Float32Array::at(self : Self, index : Int) -> Double {
+pub fn Float32Array::at(self : Self, index : Int32) -> Double {
   self.as_array()[index]
 }
 

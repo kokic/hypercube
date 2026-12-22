@@ -16,7 +16,7 @@ fn is_wet_surface_biome(biome : @biome.Biome) -> Bool {
 fn terrain_shape_density(
   world : World,
   column : TerrainColumn,
-  wy : Int,
+  wy : Int32,
   shape : TerrainShape,
 ) -> Double {
   let x = world.terrain_field_x(column.wx)
@@ -38,7 +38,7 @@ fn terrain_shape_density(
 }
 
 ///|
-fn should_carve_cave(world : World, column : TerrainColumn, wy : Int) -> Bool {
+fn should_carve_cave(world : World, column : TerrainColumn, wy : Int32) -> Bool {
   let x = world.terrain_field_x(column.wx)
   let y = world.terrain_field_y(wy)
   let z = world.terrain_field_z(column.wz)
@@ -85,7 +85,7 @@ fn should_carve_cave(world : World, column : TerrainColumn, wy : Int) -> Bool {
 fn carve_terrain_density(
   world : World,
   column : TerrainColumn,
-  wy : Int,
+  wy : Int32,
   density : Double,
 ) -> Double {
   guard wy > world.min_y() + 1 else { 1.0 }

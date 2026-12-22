@@ -4,7 +4,7 @@ priv struct ChunkLighting {
   pending_light_chunks : @hashmap.HashMap[String, Bool]
   mut active_light : (String, @level.WorldLightJob)?
   light_cache : @level.LightCache
-  mut light_center_y : Int
+  mut light_center_y : Int32
   lights : @hashmap.HashMap[String, Bytes]
   fixed_section_light : Bytes
 }
@@ -19,10 +19,10 @@ pub fn ChunkRuntime::chunk_light(self : ChunkRuntime, key : String) -> Bytes? {
 /// Unloaded lighting uses the same full-bright fallback as chunk meshes.
 pub fn ChunkRuntime::light_at(
   self : ChunkRuntime,
-  wx : Int,
-  wy : Int,
-  wz : Int,
-) -> Int {
+  wx : Int32,
+  wy : Int32,
+  wz : Int32,
+) -> Int32 {
   guard !@level.USE_FIXED_LIGHT else { 15 }
   let size = self.chunk_size
   let address = @level.BlockAddress::new(size, wx, wy, wz)
@@ -92,7 +92,9 @@ fn ChunkRuntime::refresh_lights(self : ChunkRuntime) -> Array[String] {
       }
       continue
     }
-    self.lighting.active_light = Some((key, self.lighting.light_cache.begin([key])))
+    self.lighting.active_light = Some(
+      (key, self.lighting.light_cache.begin([key])),
+    )
   }
   guard self.lighting.active_light is Some((_, job)) else { return updated }
   guard job.advance(LIGHT_WORK_BUDGET) else { return updated }
@@ -127,7 +129,7 @@ fn ChunkRuntime::light_ready(self : ChunkRuntime, key : String) -> Bool {
 fn ChunkLighting::new(
   light_cache : @level.LightCache,
   dirty_lights : @hashmap.HashMap[String, Bool],
-  section_size : Int,
+  section_size : Int32,
 ) -> ChunkLighting {
   {
     dirty_lights,
@@ -136,6 +138,9 @@ fn ChunkLighting::new(
     light_cache,
     light_center_y: 0,
     lights: @hashmap.HashMap([]),
-    fixed_section_light: Bytes::make(section_size * section_size * section_size, 15),
+    fixed_section_light: Bytes::make(
+      section_size * section_size * section_size,
+      15,
+    ),
   }
 }

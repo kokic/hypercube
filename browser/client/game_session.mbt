@@ -2,7 +2,7 @@
 /// Build the player, chunk, and game runtimes wired to the world.
 fn GameRuntime::new(
   world : @level.World,
-  chunk_data : Array[UInt],
+  chunk_data : Array[UInt32],
   mob_runtime : @mob.MobRuntime,
 ) -> GameRuntime {
   let (spawn_chunk_x, spawn_chunk_z) = world.spawn_chunk_xz()

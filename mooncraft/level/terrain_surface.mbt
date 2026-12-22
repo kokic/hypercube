@@ -2,16 +2,16 @@
 const DETAIL_SCALE : Double = 26.0
 
 ///|
-const DESERT_SAND_DEPTH_MIN : Int = 4
+const DESERT_SAND_DEPTH_MIN : Int32 = 4
 
 ///|
-const DESERT_SAND_DEPTH_MAX : Int = 7
+const DESERT_SAND_DEPTH_MAX : Int32 = 7
 
 ///|
 const DESERT_SAND_SCALE : Double = 24.0
 
 ///|
-pub const DESERT_SANDSTONE_DEPTH : Int = 4
+pub const DESERT_SANDSTONE_DEPTH : Int32 = 4
 
 ///|
 fn smoothstep(edge0 : Double, edge1 : Double, value : Double) -> Double {
@@ -32,8 +32,9 @@ fn river_channel_weight(sample : @biome.BiomeSample) -> Double {
 }
 
 ///|
-fn preliminary_surface_height(shape : TerrainShape, world : World) -> Int {
-  world.terrain_wy_at_field_y(128.0 + shape.offset * 128.0)
+fn preliminary_surface_height(shape : TerrainShape, world : World) -> Int32 {
+  world
+  .terrain_wy_at_field_y(128.0 + shape.offset * 128.0)
   .round()
   .to_int()
   .max(world.min_y() + 5)
@@ -47,7 +48,7 @@ fn preliminary_surface_height(shape : TerrainShape, world : World) -> Int {
 fn terrain_surface_biome(
   world : World,
   sample : @biome.BiomeSample,
-  height : Int,
+  height : Int32,
 ) -> @biome.Biome {
   let mountain_line = world.terrain_wy_at_field_y(140.0).round().to_int()
   let windswept_line = world.terrain_wy_at_field_y(95.0).round().to_int()
@@ -78,7 +79,7 @@ fn terrain_surface_biome(
 ///|
 /// Highest generated solid terrain block, excluding trees and other decoration.
 /// Infinite uses the same interpolated field as filling, including river ice.
-pub fn surface_height(world : World, wx : Int, wz : Int) -> Int {
+pub fn surface_height(world : World, wx : Int32, wz : Int32) -> Int32 {
   match world.kind {
     WorldType::Flat => flat_surface_height()
     WorldType::PreClassic => preclassic_surface_height(world, wx, wz)
@@ -96,7 +97,7 @@ pub fn surface_height(world : World, wx : Int, wz : Int) -> Int {
 }
 
 ///|
-fn surface_dirt_depth(world : World, wx : Int, wz : Int) -> Int {
+fn surface_dirt_depth(world : World, wx : Int32, wz : Int32) -> Int32 {
   let x = world.terrain_field_x(wx)
   let z = world.terrain_field_z(wz)
   let detail = world.terrain_noise.detail
@@ -106,7 +107,7 @@ fn surface_dirt_depth(world : World, wx : Int, wz : Int) -> Int {
 }
 
 ///|
-fn desert_sand_depth(world : World, wx : Int, wz : Int) -> Int {
+fn desert_sand_depth(world : World, wx : Int32, wz : Int32) -> Int32 {
   let x = world.terrain_field_x(wx)
   let z = world.terrain_field_z(wz)
   let t = world.terrain_noise.detail

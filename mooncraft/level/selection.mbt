@@ -1,12 +1,12 @@
 ///|
 pub(all) struct SpawnResult {
   position : Array[Double]
-  surface_y : Int
+  surface_y : Int32
 }
 
 ///|
 pub struct RaycastResult {
-  block : Array[Int]
+  block : Array[Int32]
   /// Adjacent cell along the actual hit face, not the previous DDA cell.
   prev : @ffi.JsValue
   click : (Float, Float, Float)
@@ -14,12 +14,12 @@ pub struct RaycastResult {
 
 ///|
 fn get_block_at(
-  chunk_map : @hashmap.HashMap[String, Array[UInt]],
-  size : Int,
-  wx : Int,
-  wy : Int,
-  wz : Int,
-) -> UInt? {
+  chunk_map : @hashmap.HashMap[String, Array[UInt32]],
+  size : Int32,
+  wx : Int32,
+  wy : Int32,
+  wz : Int32,
+) -> UInt32? {
   get_block_id(chunk_map, size, wx, wy, wz)
 }
 
@@ -36,15 +36,15 @@ fn clamp_click_offset(v : Double) -> Float {
 
 ///|
 pub fn find_surface_y(
-  chunk_map : @hashmap.HashMap[String, Array[UInt]],
-  size : Int,
-  chunk_min_y : Int,
-  chunk_max_y : Int,
-  chunk_x : Int,
-  chunk_z : Int,
-  local_x : Int,
-  local_z : Int,
-) -> Int? {
+  chunk_map : @hashmap.HashMap[String, Array[UInt32]],
+  size : Int32,
+  chunk_min_y : Int32,
+  chunk_max_y : Int32,
+  chunk_x : Int32,
+  chunk_z : Int32,
+  local_x : Int32,
+  local_z : Int32,
+) -> Int32? {
   for cy = chunk_max_y; cy >= chunk_min_y; {
     let key = chunk_key_by_chunk_xyz(chunk_x, cy, chunk_z)
     guard get_chunk_data(chunk_map, key) is Some(data) else { continue cy - 1 }
@@ -64,12 +64,12 @@ pub fn find_surface_y(
 
 ///|
 pub fn raycast_blocks(
-  chunk_map : @hashmap.HashMap[String, Array[UInt]],
-  size : Int,
+  chunk_map : @hashmap.HashMap[String, Array[UInt32]],
+  size : Int32,
   origin : Array[Double],
   dir : Array[Double],
   max_dist : Double,
-  air_id : UInt,
+  air_id : UInt32,
   include_liquid_hit : Bool,
 ) -> RaycastResult? {
   guard origin.length() >= 3 && dir.length() >= 3 && max_dist >= 0.0 else {

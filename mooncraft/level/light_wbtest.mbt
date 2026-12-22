@@ -27,7 +27,7 @@ test "resumed skylight attenuates below water in a sealed shaft" {
 
 ///|
 test "source halo includes diagonal negative-coordinate columns" {
-  let chunks : @hashmap.HashMap[String, Array[UInt]] = @hashmap.HashMap([])
+  let chunks : @hashmap.HashMap[String, Array[UInt32]] = @hashmap.HashMap([])
   let torch = @block.lookup_by_name("torch").unwrap().internal_id()
   let stone = @block.lookup_by_name("stone").unwrap().internal_id()
   for x in -1..<=0 {
@@ -51,7 +51,7 @@ test "source halo includes diagonal negative-coordinate columns" {
 test "torch light attenuates vertically while direct sky stays full strength" {
   let stone = @block.lookup_by_name("stone").unwrap().internal_id()
   let torch = @block.lookup_by_name("torch").unwrap().internal_id()
-  let chunks : @hashmap.HashMap[String, Array[UInt]] = @hashmap.HashMap([])
+  let chunks : @hashmap.HashMap[String, Array[UInt32]] = @hashmap.HashMap([])
   for cy in 0..<3 {
     let data = Array::make(4096, stone)
     for y in 0..<16 {

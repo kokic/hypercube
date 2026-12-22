@@ -1,9 +1,9 @@
 ///|
 pub fn build_chunk_mesh(
   registry : @block.RenderRegistry,
-  chunk_data : Array[UInt],
+  chunk_data : Array[UInt32],
   chunk_light : Bytes,
-  size : Int,
+  size : Int32,
 ) -> MeshData {
   guard PaddedChunk::new(registry, chunk_data, chunk_light, size) is Some(chunk) else {
     return MeshData::{

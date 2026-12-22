@@ -19,8 +19,8 @@ pub struct ClimateNoise {
 
 ///|
 fn ClimateNoise::new(
-  seed : UInt,
-  salt : UInt,
+  seed : UInt32,
+  salt : UInt32,
   frequency : Double,
   amplitudes : Array[Double],
 ) -> ClimateNoise {

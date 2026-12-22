@@ -25,14 +25,16 @@ const WATER_JUMP_SPEED : Double = 4.0
 ///|
 /// Result of one movement step, including the vertical state needed for
 /// gravity, grounding, and fall damage.
+#derive(Debug)
 pub struct PlayerMotion {
   position : Array[Double]
   velocity_y : Double
   on_ground : Bool
   fall_distance : Double
   jumped : Bool
-} derive(Debug)
+}
 
+///|
 pub extend PlayerMotion with Debug::{to_repr}
 
 ///|
@@ -50,8 +52,8 @@ fn resting_motion(position : Array[Double]) -> PlayerMotion {
 /// Move the player with collision resolution for solid blocks, applying
 /// gravity and jumping for non-spectator game modes.
 pub fn move_player(
-  chunk_map : @hashmap.HashMap[String, Array[UInt]],
-  size : Int,
+  chunk_map : @hashmap.HashMap[String, Array[UInt32]],
+  size : Int32,
   position : Array[Double],
   yaw : Double,
   input : MoveInput,
@@ -59,14 +61,19 @@ pub fn move_player(
   delta : Double,
   entity_height : Double,
   entity_radius : Double,
-  world_min_y : Int,
+  world_min_y : Int32,
   game_mode : String,
   velocity_y : Double,
   fall_distance : Double,
   flying : Bool,
 ) -> PlayerMotion {
   guard position.length() >= 3 else { return resting_motion([0.0, 0.0, 0.0]) }
-  let collider = PlayerCollider::{ chunk_map, size, entity_height, entity_radius, }
+  let collider = PlayerCollider::{
+    chunk_map,
+    size,
+    entity_height,
+    entity_radius,
+  }
   let forward = [@math.cos(yaw), 0.0, @math.sin(yaw)]
   let right = [-forward[2], 0.0, forward[0]]
   let in_water = is_player_in_water(

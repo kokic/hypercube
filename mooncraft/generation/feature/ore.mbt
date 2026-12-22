@@ -1,5 +1,10 @@
 ///|
-fn ore_field(noise : @util.PerlinNoise, wx : Int, wy : Int, wz : Int) -> Double {
+fn ore_field(
+  noise : @util.PerlinNoise,
+  wx : Int32,
+  wy : Int32,
+  wz : Int32,
+) -> Double {
   noise
   .gen3d(
     wx.to_double() * 0.113 + 13.0,
@@ -13,19 +18,19 @@ fn ore_field(noise : @util.PerlinNoise, wx : Int, wy : Int, wz : Int) -> Double 
 /// Replace stone with ore by layered noise rules (Infinite world).
 pub fn pick_stone_ore(
   noise : @util.PerlinNoise,
-  wx : Int,
-  wy : Int,
-  wz : Int,
+  wx : Int32,
+  wy : Int32,
+  wz : Int32,
   is_mountains : Bool,
-  stone : UInt,
-  coal_ore : UInt,
-  iron_ore : UInt,
-  gold_ore : UInt,
-  redstone_ore : UInt,
-  diamond_ore : UInt,
-  lapis_ore : UInt,
-  emerald_ore : UInt,
-) -> UInt {
+  stone : UInt32,
+  coal_ore : UInt32,
+  iron_ore : UInt32,
+  gold_ore : UInt32,
+  redstone_ore : UInt32,
+  diamond_ore : UInt32,
+  lapis_ore : UInt32,
+  emerald_ore : UInt32,
+) -> UInt32 {
   guard wy <= 28 else { return stone }
   // Partition one coherent field into rarity bands instead of sampling a
   // separate 3D noise field for every eligible ore at every solid block.
