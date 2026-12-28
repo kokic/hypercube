@@ -74,10 +74,8 @@ function resizeCanvas(gpu, canvas) {
   const limit = gpu.device.limits.maxTextureDimension2D;
   const width = Math.max(1, Math.min(limit, Math.floor(canvas.clientWidth * dpr)));
   const height = Math.max(1, Math.min(limit, Math.floor(canvas.clientHeight * dpr)));
-  if (canvas.width !== width || canvas.height !== height) {
-    canvas.width = width;
-    canvas.height = height;
-  }
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
   return { width: canvas.width, height: canvas.height };
 }
 

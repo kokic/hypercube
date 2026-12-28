@@ -43,15 +43,13 @@ class ItemIconRenderer {
     this.mvpMatrix = new Float32Array(16);
   }
 
-  renderItem(textures, item, width, height) {
+  renderItem(textures, item) {
     const gpu = this.gpu;
     if (this.texturesRef !== textures) {
       gpu.release(this.atlas);
       this.atlas = createBlockAtlasTexture(gpu, textures);
       this.texturesRef = textures;
     }
-    this.canvas.width = width;
-    this.canvas.height = height;
     const wsize = 0.425 + Math.SQRT2 / 4;
     mcMat4Ortho(this.projMatrix, -wsize, wsize, -wsize, wsize, -1, 5);
     mcMat4LookAt(this.viewMatrix, ICON_VIEW_EYE, ICON_VIEW_CENTER, ICON_VIEW_UP);
@@ -85,6 +83,8 @@ let initialization = null;
 export function initializeItemIcons() {
   if (!initialization) initialization = (async () => {
     const canvas = document.createElement("canvas");
+    canvas.width = ICON_RENDER_SIZE;
+    canvas.height = ICON_RENDER_SIZE;
     const gpu = await createGpuRenderer(canvas, getShaderSource, ["item", "leaf"], { alpha: true });
     sharedRenderer = new ItemIconRenderer(canvas, gpu);
   })().catch(error => { initialization = null; throw error; });
@@ -115,7 +115,7 @@ function drawItemIcon(ctx, textures, item, options = {}) {
     return;
   }
   const renderer = getRenderer();
-  renderer.renderItem(textures, item, ICON_RENDER_SIZE, ICON_RENDER_SIZE);
+  renderer.renderItem(textures, item);
   setImageSmoothingEnabled(ctx, false);
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   ctx.drawImage(renderer.canvas, x, y, size, size);

@@ -45,10 +45,8 @@ export async function createRenderer(canvas, background) {
     const limit = gpu.device.limits.maxTextureDimension2D;
     const width = Math.max(1, Math.min(limit, Math.round(canvas.clientWidth * scale)));
     const height = Math.max(1, Math.min(limit, Math.round(canvas.clientHeight * scale)));
-    if (canvas.width !== width || canvas.height !== height) {
-      canvas.width = width;
-      canvas.height = height;
-    }
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
     if (shadowDirty) updateShadow();
     gpu.begin(clear);
     const radius = distance * Math.cos(pitch);

@@ -177,14 +177,19 @@ class GpuRenderer {
       magFilter: mag === 9728 ? "nearest" : "linear",
       minFilter: [9728, 9984, 9986].includes(min) ? "nearest" : "linear",
       mipmapFilter: min >= 9986 ? "linear" : "nearest" }, levels);
-    const source = document.createElement("canvas");
-    for (let level = 0; level < levels; level++) {
-      source.width = Math.max(1, width >> level); source.height = Math.max(1, height >> level);
-      source.getContext("2d").drawImage(image, 0, 0, source.width, source.height);
-      this.device.queue.copyExternalImageToTexture({ source, flipY: false },
-        { texture: result.texture, mipLevel: level, premultipliedAlpha: false }, [source.width, source.height]);
+    try {
+      const source = document.createElement("canvas");
+      for (let level = 0; level < levels; level++) {
+        source.width = Math.max(1, width >> level); source.height = Math.max(1, height >> level);
+        source.getContext("2d").drawImage(image, 0, 0, source.width, source.height);
+        this.device.queue.copyExternalImageToTexture({ source, flipY: false },
+          { texture: result.texture, mipLevel: level, premultipliedAlpha: false }, [source.width, source.height]);
+      }
+      return result;
+    } catch (error) {
+      this.release(result);
+      throw error;
     }
-    return result;
   }
 
   createGltfMesh(positions, normals, uvs, indices) {

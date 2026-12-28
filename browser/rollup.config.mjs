@@ -1,10 +1,12 @@
 import { cpSync, existsSync, readFileSync, rmSync } from "node:fs";
 import { spawnSync } from "node:child_process";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const workspaceRoot = resolve("..");
-const webRoot = resolve("web");
-const distRoot = resolve(".dist");
+const browserRoot = dirname(fileURLToPath(import.meta.url));
+const workspaceRoot = resolve(browserRoot, "..");
+const webRoot = resolve(browserRoot, "web");
+const distRoot = resolve(browserRoot, ".dist");
 
 const mooncraftModules = new Map([
   [

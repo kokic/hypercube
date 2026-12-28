@@ -20,10 +20,8 @@ function createPlayerController({
   };
   const keys = new Set();
   let isRun = false;
-  let lastWUpTime = 0;
-  let wDown = false;
-  let spaceDown = false;
-  let lastSpaceUpTime = 0;
+  let lastWUpTime = -Infinity;
+  let lastSpaceUpTime = -Infinity;
 
   const syncSnapshot = (snapshot) => {
     const position = Array.from(snapshot?.position ?? []).map(Number);
@@ -48,32 +46,20 @@ function createPlayerController({
   const onKey = (event, isDown) => {
     const key = event.code;
     if (!isDown) {
-      keys.delete(key);
+      if (!keys.delete(key)) return;
       if (key === "KeyW") {
         isRun = false;
-        wDown = false;
         lastWUpTime = performance.now();
       }
-      if (key === "Space") {
-        spaceDown = false;
-        lastSpaceUpTime = performance.now();
-      }
+      if (key === "Space") lastSpaceUpTime = performance.now();
       return;
     }
-    if (document.pointerLockElement !== canvas) return;
+    if (document.pointerLockElement !== canvas || event.repeat || keys.has(key)) return;
     keys.add(key);
-    if (key === "KeyW" && !wDown) {
-      const now = performance.now();
-      if (now - lastWUpTime < 300) isRun = true;
-      wDown = true;
-    }
-    if (key === "Space" && !spaceDown) {
-      const now = performance.now();
-      if (now - lastSpaceUpTime < 300 &&
-        typeof window.mcTogglePlayerFlight === "function") {
-        window.mcTogglePlayerFlight();
-      }
-      spaceDown = true;
+    if (key === "KeyW") isRun = performance.now() - lastWUpTime < 300;
+    if (key === "Space" && performance.now() - lastSpaceUpTime < 300 &&
+      typeof window.mcTogglePlayerFlight === "function") {
+      window.mcTogglePlayerFlight();
     }
   };
 
@@ -89,35 +75,53 @@ function createPlayerController({
     canvas.requestPointerLock();
   };
 
+  const applyIntent = (active = true) => {
+    if (!active) {
+      keys.clear();
+      isRun = false;
+      lastWUpTime = -Infinity;
+      lastSpaceUpTime = -Infinity;
+    }
+    setMoveIntent({
+      forward: keys.has("KeyW"),
+      back: keys.has("KeyS"),
+      left: keys.has("KeyA"),
+      right: keys.has("KeyD"),
+      up: keys.has("Space"),
+      down: keys.has("ShiftLeft") || keys.has("ShiftRight"),
+      sprint: isRun,
+      fast: keys.has("ControlLeft") || keys.has("ControlRight"),
+    });
+  };
+
   const onKeyDown = (event) => onKey(event, true);
   const onKeyUp = (event) => onKey(event, false);
+  const releaseInput = () => applyIntent(false);
+  const onPointerLockChange = () => {
+    if (document.pointerLockElement !== canvas) releaseInput();
+  };
+  const onVisibilityChange = () => {
+    if (document.hidden) releaseInput();
+  };
   window.addEventListener("keydown", onKeyDown);
   window.addEventListener("keyup", onKeyUp);
+  window.addEventListener("blur", releaseInput);
+  document.addEventListener("pointerlockchange", onPointerLockChange);
+  document.addEventListener("visibilitychange", onVisibilityChange);
   document.addEventListener("mousemove", onMouseMove);
   canvas.addEventListener("click", onClick);
-
-  const buildMoveIntent = (active) => ({
-    forward: active && keys.has("KeyW"),
-    back: active && keys.has("KeyS"),
-    left: active && keys.has("KeyA"),
-    right: active && keys.has("KeyD"),
-    up: active && keys.has("Space"),
-    down: active && (keys.has("ShiftLeft") || keys.has("ShiftRight")),
-    sprint: active && isRun && keys.has("KeyW"),
-    fast: active && (keys.has("ControlLeft") || keys.has("ControlRight")),
-  });
-
-  const applyIntent = (active = true) => {
-    setMoveIntent(buildMoveIntent(active));
-  };
 
   const sync = (snapshot) => syncSnapshot(snapshot);
 
   const dispose = () => {
     window.removeEventListener("keydown", onKeyDown);
     window.removeEventListener("keyup", onKeyUp);
+    window.removeEventListener("blur", releaseInput);
+    document.removeEventListener("pointerlockchange", onPointerLockChange);
+    document.removeEventListener("visibilitychange", onVisibilityChange);
     document.removeEventListener("mousemove", onMouseMove);
     canvas.removeEventListener("click", onClick);
+    releaseInput();
   };
 
   return { state, applyIntent, sync, dispose };
