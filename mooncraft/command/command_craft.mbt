@@ -23,9 +23,13 @@ fn craft_command(
     Ok(order) => order
     Err(message) => return Err(message)
   }
-  guard player.inventory_snapshot().game_mode == "survival" else {
-    return Err("Crafting requires survival mode")
+  let { material, product, } = order.recipe
+  match player.craft(material, product, order.batches) {
+    SurvivalOnly => Err("Crafting requires survival mode")
+    MustRespawn => Err("Respawn before crafting")
+    MissingMaterial(missing) => Err("Missing \{missing} x \{material.name}")
+    NotEnoughSpace(amount) =>
+      Err("Not enough hotbar space for \{amount} x \{product.name}")
+    Crafted(amount) => Ok("Crafted \{amount} x \{product.name}")
   }
-  guard !player.vitals().dead else { return Err("Respawn before crafting") }
-  craft_transaction(player.inventory, order)
 }

@@ -9,11 +9,29 @@ pub fn PlayerInventoryRuntime::insert_stack(
   guard amount > 0 else { 0 }
   let snapshot = self.snapshot
   guard in_survival_mode(snapshot.game_mode) else { amount }
-  let limit = item.stack_limit()
   let slots = snapshot.hotbar_slots.copy()
+  let remainder = insert_into_slots(slots, item, amount)
+  if remainder < amount {
+    self.snapshot = { ..snapshot, hotbar_slots: slots, }
+  }
+  remainder
+}
+
+///|
+fn HotbarSlot::same_item(self : HotbarSlot, other : HotbarSlot) -> Bool {
+  self.name == other.name && self.category == other.category
+}
+
+///|
+fn insert_into_slots(
+  slots : Array[HotbarSlot?],
+  item : HotbarSlot,
+  amount : Int32,
+) -> Int32 {
+  let limit = item.stack_limit()
   let remaining = for i = 0, left = amount; i < slots.length() && left > 0; {
-    guard slots[i] is Some(stack) && stack.name == item.name &&
-      stack.category == item.category && stack.count < limit else {
+    guard slots[i] is Some(stack) && stack.same_item(item) &&
+      stack.count < limit else {
       continue i + 1, left
     }
     let added = left.min(limit - stack.count)
@@ -22,7 +40,7 @@ pub fn PlayerInventoryRuntime::insert_stack(
   } nobreak {
     left
   }
-  let remainder = for i = 0, left = remaining; i < slots.length() && left > 0; {
+  for i = 0, left = remaining; i < slots.length() && left > 0; {
     guard slots[i] is None else { continue i + 1, left }
     let added = left.min(limit)
     slots[i] = Some({ ..item, count: added, })
@@ -30,8 +48,4 @@ pub fn PlayerInventoryRuntime::insert_stack(
   } nobreak {
     left
   }
-  if remainder < amount {
-    self.snapshot = { ..snapshot, hotbar_slots: slots, }
-  }
-  remainder
 }
