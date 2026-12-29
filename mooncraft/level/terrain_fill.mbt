@@ -14,6 +14,7 @@ priv struct TerrainColumnSample {
   terrain : TerrainColumn
   dirt_depth : Int32
   sand_depth : Int32
+  clay_depth : Int32
   top_solid_wy : Int32
   cactus_top_wy : Int32
   densities : Array[Double]
@@ -28,6 +29,7 @@ priv struct TerrainBlockPalette {
   grass : UInt32
   snow : UInt32
   gravel : UInt32
+  clay : UInt32
   ice : UInt32
   dirt : UInt32
   sand : UInt32
@@ -53,6 +55,7 @@ fn TerrainBlockPalette::new() -> TerrainBlockPalette {
     grass: @block.lookup_by_name("grass").unwrap().internal_id(),
     snow: @block.lookup_by_name("classic.snow").unwrap().internal_id(),
     gravel: @block.lookup_by_name("classic.gravel").unwrap().internal_id(),
+    clay: @block.lookup_by_name("clay").unwrap().internal_id(),
     ice: @block.lookup_by_name("classic.ice").unwrap().internal_id(),
     dirt: @block.lookup_by_name("dirt").unwrap().internal_id(),
     sand: @block.lookup_by_name("sand").unwrap().internal_id(),
@@ -186,6 +189,7 @@ fn prepare_terrain_column(
     terrain,
     dirt_depth: surface_dirt_depth(world, wx, wz),
     sand_depth: desert_sand_depth(world, wx, wz),
+    clay_depth: shore_clay_depth(world, terrain, top_solid_wy),
     top_solid_wy,
     cactus_top_wy: top_solid_wy +
     desert_cactus_height(world, terrain, top_solid_wy),
@@ -321,6 +325,8 @@ fn fill_terrain_block(
     } else {
       fluid_block(column.fluid_at(wy), palette)
     }
+  } else if wy > column.top_solid_wy - column.clay_depth {
+    palette.clay
   } else if wy == column.top_solid_wy {
     top_surface_block(world, column.terrain, wy, palette)
   } else if (

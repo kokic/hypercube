@@ -107,6 +107,31 @@ fn surface_dirt_depth(world : World, wx : Int32, wz : Int32) -> Int32 {
 }
 
 ///|
+/// Use the actual waterline, not the preliminary biome height: a river column
+/// can end up on dry ground after density sampling. Clay thins at patch edges.
+fn shore_clay_depth(
+  world : World,
+  column : TerrainColumn,
+  top : Int32,
+) -> Int32 {
+  let depth = world.sea_level() - top
+  guard depth >= -1 && depth <= 4 else { 0 }
+  let biome = column.surface_biome
+  guard is_wet_surface_biome(biome) || biome is @biome.Beach else { 0 }
+  let deposit = world.terrain_noise.detail.gen2d(
+    world.terrain_field_x(column.wx) / 15.0,
+    world.terrain_field_z(column.wz) / 15.0,
+  )
+  if deposit > 0.3 {
+    2
+  } else if deposit > 0.11 {
+    1
+  } else {
+    0
+  }
+}
+
+///|
 fn desert_sand_depth(world : World, wx : Int32, wz : Int32) -> Int32 {
   let x = world.terrain_field_x(wx)
   let z = world.terrain_field_z(wz)
