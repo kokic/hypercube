@@ -130,15 +130,7 @@ pub let blocks : Array[Block] = [
     )
   })
   .flatten(),
-  ..Block::create_with_classic(
-    "oak_leaves",
-    ["oak_leaves"],
-    material=Material::TintedLeaf,
-    occlusion_cull=false,
-    same_block_cull=false,
-    opacity=0,
-    alpha_mode=AlphaMode::Opaque,
-  ),
+  ..create_oak_leaves_group(),
   Block::create("oak_planks", ["classic/oak_planks"]),
 
   // Wool
@@ -324,6 +316,29 @@ fn create_facing_group(
       ]
     Facing::None => [create_facing(base, 0, faces, facing, id, shape~)]
   }
+}
+
+///|
+fn create_oak_leaves_group() -> Array[Block] {
+  let leaves = Block::create_with_classic(
+    "oak_leaves",
+    ["oak_leaves"],
+    material=Material::TintedLeaf,
+    occlusion_cull=false,
+    same_block_cull=false,
+    opacity=0,
+  )
+  let oak = leaves[0]
+  [
+    ..leaves,
+    {
+      ..oak,
+      name: "fruiting_oak_leaves",
+      state: 1,
+      category: @item.None,
+      faces: TextureNames::isotropic("fruiting_oak_leaves"),
+    },
+  ]
 }
 
 ///|

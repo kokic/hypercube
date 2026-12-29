@@ -24,9 +24,18 @@ pub fn place_oak_tree_genus(
   filler_leaves~ : @schema.InternalID = @block.lookup_by_name("oak_leaves")
     .unwrap()
     .internal_id(),
+  fruiting~ : Bool = false,
   seed~ : UInt32 = 0U,
 ) -> Unit {
   let filler_log_id = filler_log.internal_id()
+  let lower_leaf = (lx : Int32, lz : Int32) => {
+    if fruiting &&
+      feature_noise(seed, center_x + lx, base_y, center_z + lz, 53) < -0.9 {
+      @block.lookup_by_name("fruiting_oak_leaves").unwrap().internal_id()
+    } else {
+      filler_leaves
+    }
+  }
 
   //
   let oak_tree = () => {
@@ -47,7 +56,7 @@ pub fn place_oak_tree_genus(
     for lx in -2..<=2 {
       for lz in -2..<=2 {
         guard !(lx == 0 && lz == 0) else { continue }
-        set_block(center_x + lx, base_y + 4, center_z + lz, filler_leaves)
+        set_block(center_x + lx, base_y + 4, center_z + lz, lower_leaf(lx, lz))
         set_block(center_x + lx, base_y + 5, center_z + lz, filler_leaves)
       }
     }
@@ -68,7 +77,7 @@ pub fn place_oak_tree_genus(
       for lz in -2..<=2 {
         guard !(lx == 0 && lz == 0) else { continue }
         guard !(lx.abs() == 2 && lz.abs() == 2) else { continue }
-        set_block(center_x + lx, base_y + 2, center_z + lz, filler_leaves)
+        set_block(center_x + lx, base_y + 2, center_z + lz, lower_leaf(lx, lz))
         set_block(center_x + lx, base_y + 3, center_z + lz, filler_leaves)
         set_block(center_x + lx, base_y + 4, center_z + lz, filler_leaves)
       }
@@ -85,7 +94,7 @@ pub fn place_oak_tree_genus(
       for lz in -2..<=2 {
         guard !(lx == 0 && lz == 0) else { continue }
         guard !(lx.abs() == 2 || lz.abs() == 2) else { continue }
-        set_block(center_x + lx, base_y + 2, center_z + lz, filler_leaves)
+        set_block(center_x + lx, base_y + 2, center_z + lz, lower_leaf(lx, lz))
         set_block(center_x + lx, base_y + 3, center_z + lz, filler_leaves)
         set_block(center_x + lx, base_y + 4, center_z + lz, filler_leaves)
       }

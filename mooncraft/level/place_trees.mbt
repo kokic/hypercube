@@ -232,6 +232,7 @@ pub fn place_oak_trees_in_chunk(
             wx,
             surface,
             wz,
+            fruiting=true,
             seed=world.seed(),
           )
         }
@@ -308,6 +309,7 @@ fn place_biome_trees_in_chunk_with_biome(
             wz,
             filler_log=log_block,
             filler_leaves=leaves_id,
+            fruiting=log_block.internal_id() == oak_log.internal_id(),
             seed=world.seed(),
           )
         }
