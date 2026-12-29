@@ -14,6 +14,10 @@ let craft_recipes : Map[String, CraftRecipe] = {
     recipes[product.target.name()] = { material, product, }
   }
   add(block("classic.oak_log", 1), block("oak_planks", 3))
+  add(
+    block("classic.iron_ore", 2),
+    @player.InventoryStack::new("bucket", @item.Item),
+  )
   add(block("stone", 1), block("cobblestone", 1))
   add(block("dirt", 3), block("clay", 1))
   add(block("clay", 1), block("bricks", 1))
