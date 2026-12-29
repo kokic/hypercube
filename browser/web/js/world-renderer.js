@@ -2,8 +2,8 @@ import { createChunkMeshes } from "./chunk-meshes.js";
 import { sampleAtmosphere } from "./atmosphere.js";
 import { createBiomeTints } from "./biome-tints.js";
 import { createVisibleMeshes } from "./visible-meshes.js";
-import { getShaderSource } from "virtual:mooncraft-shader";
-import { createGpuRenderer } from "../../../cubical/webgpu/renderer.js";
+import { getShaderSource } from "../cubical/shader/shader.js";
+import { createGpuRenderer } from "../cubical/webgpu/renderer.js";
 import { initializeItemIcons } from "./item-icons.js";
 import {
   createPlayerController,
@@ -18,7 +18,7 @@ import {
   mcMat4Perspective as mat4Perspective,
   mcMat4LookAt as mat4LookAt,
   mcMat4Mul as mat4Mul,
-} from "virtual:mooncraft-camera";
+} from "../cubical/camera/camera.js";
 
 const DEFAULT_MESH_SECTION_SIZE = 8;
 

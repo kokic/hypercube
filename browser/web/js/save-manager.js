@@ -9,7 +9,7 @@ import {
   defaultWorldTypeName,
   isWorldTypeName,
   normalizeInfiniteWorldHeight,
-} from "virtual:mooncraft-level";
+} from "../mooncraft/level/level.js";
 
 function infiniteWorldHeightConfig() {
   const min = Number(globalThis.mcInfiniteWorldMinHeight);

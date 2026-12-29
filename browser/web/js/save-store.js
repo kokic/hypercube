@@ -1,4 +1,4 @@
-import { decodeSaveSummary } from "virtual:mooncraft-runtime";
+import { decodeSaveSummary } from "../mooncraft-browser/mooncraft-browser.js";
 
 const DATABASE_NAME = "mooncraft";
 const SAVE_STORE_NAME = "saves";

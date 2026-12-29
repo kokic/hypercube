@@ -1,10 +1,10 @@
-import { getShaderSource } from "virtual:mooncraft-shader";
-import { createGpuRenderer } from "../../../cubical/webgpu/renderer.js";
+import { getShaderSource } from "../cubical/shader/shader.js";
+import { createGpuRenderer } from "../cubical/webgpu/renderer.js";
 import {
   mcMat4Ortho,
   mcMat4LookAt,
   mcMat4Mul,
-} from "virtual:mooncraft-camera";
+} from "../cubical/camera/camera.js";
 import { createBlockAtlasTexture, createBlockBuffers } from "./block-textures.js";
 
 const ICON_BASE_SIZE = 32;

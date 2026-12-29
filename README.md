@@ -7,21 +7,37 @@
 
 ### Build
 
+From the repository root, with MoonBit and Node.js 22 or newer installed:
+
 ```sh
-# cd browser && npm install # once
-cd browser
-npm run build
+node build.mjs
 ```
+
+No npm install is needed. The script runs `moon build --release` and stages the
+native ES modules, HTML and assets before replacing `browser/.dist/`. Rebuild
+after changing any of these inputs. Running `moon build --release` alone updates
+`_build/`, not the site.
+
+Serve only `browser/.dist/`, either at `/` or under a path such as `/mooncraft/`.
+Serve `.js` files with a JavaScript MIME type. Modules load separately and their
+filenames do not include content hashes. Use `Cache-Control: no-cache` to
+revalidate them instead of treating them as immutable.
 
 ### Run
 
 Requires a WebGPU-capable browser on HTTPS or localhost. This branch uses
 WebGPU exclusively; initialization errors are shown in the save menu.
 
+For local development, install [miniserve](https://github.com/svenstaro/miniserve)
+on your PATH, then run from the repository root and open `http://localhost:8089/`:
+
 ```sh
-cd browser
-npm run serve
+npm --prefix browser run serve
 ```
+
+This command allows uploads under `assets/`. Rebuilding preserves extra files,
+but project files replace uploads with the same path. For public deployment,
+build from a clean checkout so that local uploads are not included.
 
 ### World Type
 

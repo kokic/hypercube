@@ -1,5 +1,5 @@
 import { loadImage } from "./asset-loader.js";
-import * as Block from "virtual:mooncraft-block";
+import * as Block from "../mooncraft/block/block.js";
 
 const BLOCK_IMAGE_ROOT = "./assets/images/block";
 const ITEM_IMAGE_ROOT = "./assets/images/item";

@@ -2,7 +2,7 @@ import { loadBlockTextures } from "./block-textures.js";
 import { renderTestChunk } from "./world-renderer.js";
 import { createSaveMenu } from "./save-manager.js";
 import { createSaveWriter } from "./save-store.js";
-import { initializeGlobalConstants, launchGame, launchDesigner } from "virtual:mooncraft-runtime";
+import { initializeGlobalConstants, launchGame, launchDesigner } from "../mooncraft-browser/mooncraft-browser.js";
 
 initializeGlobalConstants();
 
