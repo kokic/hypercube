@@ -1,6 +1,4 @@
 ///|
-/// Execute every action at the game boundary so nested batches can mix world
-/// and player effects. Preserve action order and the returned dirty chunk keys.
 fn GameRuntime::apply_use_action(
   self : GameRuntime,
   action : @item.UseAction,
@@ -15,10 +13,6 @@ fn GameRuntime::apply_use_action(
         }
       }
       dirty_chunks
-    }
-    Eat(nutrition~, saturation~) => {
-      ignore(self.player_runtime.eat(nutrition, saturation))
-      []
     }
     BreakBlock(wx~, wy~, wz~) => {
       let map = self.chunk_runtime.chunk_map()
@@ -100,6 +94,9 @@ fn GameRuntime::interact(self : GameRuntime, secondary : Bool) -> Unit {
         hit.block[2],
       )
     }
+    return
+  }
+  if self.player_runtime.try_eat_selected() {
     return
   }
   guard self.raycast(camera, held=selected) is Some(hit) && !hit.prev.is_null() else {

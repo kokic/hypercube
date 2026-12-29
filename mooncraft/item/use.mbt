@@ -5,9 +5,7 @@ pub fn use_item(
   block : Array[Int32],
 ) -> UseAction {
   guard block.length() >= 3 else { UseAction::None }
-  // STATUS: INCOMPLETE - durability, tool speed, drops, and non-block actions
-  // are absent.  Only KnownItem items can override the default break action via
-  // their profile; KnownBlock and Empty (empty hand) always break.
+  // Tool speed and durability are not modeled yet.
   match UseTarget::from_wire(name, category) {
     KnownItem(item) => item.use_action(ItemStack::from_item(item), block)
     KnownBlock(_) | Empty =>

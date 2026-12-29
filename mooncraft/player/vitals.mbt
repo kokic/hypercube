@@ -189,17 +189,13 @@ fn Vitals::heal(self : Vitals, amount : Double) -> Vitals {
 
 ///|
 /// Restore food from eating. No effect when dead or already full.
-fn Vitals::eat(
-  self : Vitals,
-  nutrition : Double,
-  saturation : Double,
-) -> Vitals {
-  guard !self.dead && self.hunger < MAX_HUNGER else { self }
-  {
+fn Vitals::eat(self : Vitals, food : @item.Food) -> Vitals? {
+  guard !self.dead && self.hunger < MAX_HUNGER else { None }
+  Some({
     ..self,
-    hunger: (self.hunger + nutrition).min(MAX_HUNGER),
-    saturation: (self.saturation + saturation).min(MAX_SATURATION),
-  }
+    hunger: (self.hunger + food.nutrition).min(MAX_HUNGER),
+    saturation: (self.saturation + food.saturation).min(MAX_SATURATION),
+  })
 }
 
 ///|

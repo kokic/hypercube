@@ -49,6 +49,5 @@ pub enum UseOnAction {
 pub enum UseAction {
   None
   BreakBlock(wx~ : Int32, wy~ : Int32, wz~ : Int32)
-  Eat(nutrition~ : Double, saturation~ : Double)
   Batch(Array[UseAction])
 }

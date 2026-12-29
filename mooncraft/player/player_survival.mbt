@@ -24,14 +24,17 @@ pub fn PlayerRuntime::heal(
 }
 
 ///|
-/// Feed the player and return the resulting snapshot.
-pub fn PlayerRuntime::eat(
-  self : PlayerRuntime,
-  nutrition : Double,
-  saturation : Double,
-) -> PlayerSnapshot {
-  self.vitals = self.vitals.eat(nutrition, saturation)
-  self.snapshot()
+/// Neither the stack nor the player's vitals may change on a failed meal.
+pub fn PlayerRuntime::try_eat_selected(self : PlayerRuntime) -> Bool {
+  let inventory = self.inventory.snapshot()
+  guard inventory.hotbar_slots[inventory.selected_hotbar_index] is Some(slot) &&
+    @item.item_food(slot.name, slot.category) is Some(food) &&
+    self.vitals.eat(food) is Some(fed) else {
+    false
+  }
+  guard self.inventory.consume_selected() else { false }
+  self.vitals = fed
+  true
 }
 
 ///|

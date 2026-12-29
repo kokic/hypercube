@@ -11,7 +11,6 @@ fn can_break_block(internal_id : UInt32) -> Bool {
 
 ///|
 /// Apply world effects in order and return the chunk keys needing remeshing.
-/// Player effects are handled by the game runtime.
 pub fn apply_use_action(
   chunk_map : @hashmap.HashMap[String, Array[UInt32]],
   size : Int32,
@@ -41,7 +40,5 @@ fn BlockInteraction::apply_use_action(
       guard can_break_block(id) else { [] }
       self.set_block(wx, wy, wz, @schema.AIR_ID)
     }
-    // Eating affects the player, not the world, so it is handled by the client.
-    @item.UseAction::Eat(..) => []
   }
 }
