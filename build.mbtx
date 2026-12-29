@@ -1,0 +1,115 @@
+----
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/env",
+}
+----
+
+let dist = "browser/.dist"
+
+async fn main {
+  guard @fs.exists("moon.work") && @fs.exists("browser/web") else {
+    fail("Run moonx build.mbtx from the Mooncraft repository root")
+  }
+  let build = @process.run("moon", ["build", "--release"])
+  if build.exit_code != 0 {
+    @env.exit(build.exit_code)
+  }
+  // Stay on the same filesystem as the live site so publication uses renames.
+  let staging = "\{dist}-\{@env.now()}"
+  @fs.mkdir(staging)
+  errdefer @fs.remove(staging, recursive=true)
+  for path in ["index.html", "favicon.ico", "js", "assets"] {
+    copy("browser/web/\{path}", "\{staging}/\{path}")
+  }
+  let renderer = "cubical/webgpu"
+  @fs.mkdir("\{staging}/\{renderer}", recursive=true)
+  copy("\{renderer}/renderer.js", "\{staging}/\{renderer}/renderer.js")
+  let release = "_build/js/release/build/kokic"
+  for name in ["cubical", "mooncraft", "mooncraft-browser"] {
+    @fs.walk("\{release}/\{name}", (dir, files) => {
+      let out = "\{staging}\{dir[release.length():]}"
+      for file in files {
+        if file.has_suffix(".js") {
+          @fs.mkdir(out, recursive=true, allow_existing=true)
+          copy("\{dir}/\{file}", "\{out}/\{file}")
+        }
+      }
+    })
+  }
+  for path in [
+    "js/app-main.js",
+    "cubical/camera/camera.js",
+    "cubical/shader/shader.js",
+    "mooncraft/block/block.js",
+    "mooncraft/level/level.js",
+    "mooncraft-browser/mooncraft-browser.js",
+  ] {
+    let file = "\{staging}/\{path}"
+    guard @fs.kind(file) is Regular && @fs.file_size(file) > 0 else {
+      fail("Invalid browser module: \{path}")
+    }
+  }
+  publish(staging)
+}
+
+async fn copy(source : String, target : String) -> Unit {
+  match @fs.kind(source, follow_symlink=false) {
+    Directory => {
+      @fs.mkdir(target)
+      for name in @fs.readdir(source) {
+        copy("\{source}/\{name}", "\{target}/\{name}")
+      }
+    }
+    Regular => @fs.write_binary(target, @fs.read_binary(source))
+    _ => fail("Unsupported file: \{source}")
+  }
+}
+
+async fn publish(staging : String) -> Unit {
+  if !@fs.exists(dist) {
+    return @fs.rename(staging, dist, replace=false)
+  }
+  let previous = "\{staging}.previous"
+  @fs.rename(dist, previous, replace=false)
+  let keep = {
+    errdefer @async.protect_from_cancel(() => @fs.rename(previous, dist, replace=false))
+    let keep = merge(previous, staging, "")
+    @fs.rename(staging, dist, replace=false)
+    keep
+  }
+  if keep {
+    eprintln("Replaced assets or unpublished files retained in \{previous}")
+  } else {
+    @fs.remove(previous, recursive=true) catch {
+      err => eprintln("Published but could not remove \{previous}: \{err}")
+    }
+  }
+}
+
+// Only assets/ accepts uploads. Keep the backup if any old content would be lost.
+async fn merge(previous : String, staging : String, path : String) -> Bool {
+  let old = previous + path
+  let next = staging + path
+  let asset = path.has_prefix("/assets/")
+  if !@fs.exists(next) {
+    if asset {
+      copy(old, next)
+    }
+    return !asset
+  }
+  match (@fs.kind(old, follow_symlink=false), @fs.kind(next)) {
+    (Directory, Directory) => {
+      for name in @fs.readdir(old); keep = false {
+        let conflict = merge(previous, staging, "\{path}/\{name}")
+        continue keep || conflict
+      } nobreak {
+        keep
+      }
+    }
+    (Regular, Regular) => asset && @fs.read_binary(old) != @fs.read_binary(next)
+    _ => true
+  }
+}

@@ -7,16 +7,17 @@
 
 ### Build
 
-From the repository root, with MoonBit and Node.js 22 or newer installed:
+From the repository root, with a MoonBit toolchain that includes `moonx`
+and `moonbitlang/core/async`:
 
 ```sh
-node build.mjs
+moonx build.mbtx
 ```
 
-No npm install is needed. The script runs `moon build --release` and stages the
-native ES modules, HTML and assets before replacing `browser/.dist/`. Rebuild
-after changing any of these inputs. Running `moon build --release` alone updates
-`_build/`, not the site.
+The script runs `moon build --release` and stages the native ES modules, HTML
+and assets before replacing `browser/.dist/`. Rebuild after changing any of
+these inputs. Running `moon build --release` alone updates `_build/`, not the
+site.
 
 Serve only `browser/.dist/`, either at `/` or under a path such as `/mooncraft/`.
 Serve `.js` files with a JavaScript MIME type. Modules load separately and their
