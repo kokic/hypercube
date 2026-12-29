@@ -37,9 +37,11 @@ fn GameRuntime::new(
     world,
     chunk_runtime,
     player_runtime,
+    gait: PlayerGait::standing(),
     ground_dust: @player.GroundDustTrail::new(),
     precipitation: PrecipitationBatch::new(),
     mob_runtime,
     debris_palettes: Map([]),
+    perspective: FirstPerson,
   }
 }

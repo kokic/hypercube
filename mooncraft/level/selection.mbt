@@ -8,6 +8,7 @@ pub(all) struct SpawnResult {
 pub struct RaycastResult {
   block : Array[Int32]
   internal_id : @schema.InternalID
+  distance : Double
   /// Adjacent cell along the actual hit face, not the previous DDA cell.
   prev : @ffi.JsValue
   click : (Float, Float, Float)
@@ -136,7 +137,13 @@ pub fn raycast_blocks(
         clamp_click_offset(origin[1] + dy * hit.distance - by.to_double()),
         clamp_click_offset(origin[2] + dz * hit.distance - bz.to_double()),
       )
-      return Some({ block: [bx, by, bz], internal_id: id, prev, click, })
+      return Some({
+        block: [bx, by, bz],
+        internal_id: id,
+        distance: hit.distance,
+        prev,
+        click,
+      })
     }
     if t_max_x <= t_max_y && t_max_x <= t_max_z {
       bx = bx + sx

@@ -3,6 +3,7 @@ import {
   "moonbitlang/core/math",
   "moonbitlang/core/random",
   "kokic/cubical/ffi",
+  "kokic/cubical/ffi/webgpu",
   "kokic/mooncraft/block",
   "kokic/mooncraft/player",
   "kokic/mooncraft/command",

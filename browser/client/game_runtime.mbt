@@ -11,6 +11,7 @@ fn GameRuntime::tick(
   let before = self.player_runtime.position()
   let fall_speed = -self.player_runtime.velocity_y()
   let player = self.player_runtime.tick(delta)
+  self.gait = self.gait.advance(before, player, delta)
   self.emit_water_particles(before, fall_speed, player, delta)
   let sunlight = Sunlight::at(self.world.day_ticks())
   self.emit_vegetation_particles(player.position, previous_tick, sunlight)

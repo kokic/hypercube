@@ -5,6 +5,7 @@ import {
   "moonbitlang/core/env",
   "moonbitlang/core/string",
   "kokic/cubical/core/schema",
+  "kokic/cubical/block/shape",
   "kokic/cubical/camera",
   "kokic/mooncraft/biome",
   "kokic/cubical/util",

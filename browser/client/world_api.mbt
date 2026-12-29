@@ -19,7 +19,9 @@ fn register_world_api(game : GameRuntime) -> Unit {
   @ffi.cast_global_set("mcSetDebrisPalette", (name, rgba, first, stride, w, h) => {
     game.set_debris_palette(name, rgba, first, stride, w, h)
   })
-  @ffi.cast_global_set("mcPlayerView", () => game.player_view())
+  @ffi.cast_global_set("mcPlayerView", (delta : Double, clearance : Double) => {
+    game.player_view(delta, clearance)
+  })
   @ffi.cast_global_set("mcInteract", (secondary : Bool) => {
     game.interact(secondary)
   })

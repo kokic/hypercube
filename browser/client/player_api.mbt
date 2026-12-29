@@ -23,6 +23,7 @@ fn register_player_api(game : GameRuntime) -> Unit {
     ignore(game.player_runtime.set_game_mode(mode))
     game.inventory_view()
   })
+  @ffi.cast_global_set("mcTogglePerspective", () => game.toggle_perspective())
   @ffi.cast_global_set("mcTogglePlayerFlight", () => {
     ignore(game.player_runtime.toggle_flight())
   })

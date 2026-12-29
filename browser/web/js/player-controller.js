@@ -2,6 +2,7 @@
 
 function createPlayerController({
   canvas,
+  canControl,
   sensitivity = 0.0014,
 }) {
   const readSnapshot = window.mcPlayerSnapshot;
@@ -94,6 +95,15 @@ function createPlayerController({
     });
   };
 
+  // Protect the open world from reload even when a menu or chat owns focus.
+  const onPerspectiveKey = (event) => {
+    if (event.code !== "F5") return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!event.repeat && document.pointerLockElement === canvas && canControl()) {
+      window.mcTogglePerspective();
+    }
+  };
   const onKeyDown = (event) => onKey(event, true);
   const onKeyUp = (event) => onKey(event, false);
   const releaseInput = () => applyIntent(false);
@@ -103,6 +113,7 @@ function createPlayerController({
   const onVisibilityChange = () => {
     if (document.hidden) releaseInput();
   };
+  window.addEventListener("keydown", onPerspectiveKey, { capture: true });
   window.addEventListener("keydown", onKeyDown);
   window.addEventListener("keyup", onKeyUp);
   window.addEventListener("blur", releaseInput);
@@ -114,6 +125,7 @@ function createPlayerController({
   const sync = (snapshot) => syncSnapshot(snapshot);
 
   const dispose = () => {
+    window.removeEventListener("keydown", onPerspectiveKey, { capture: true });
     window.removeEventListener("keydown", onKeyDown);
     window.removeEventListener("keyup", onKeyUp);
     window.removeEventListener("blur", releaseInput);

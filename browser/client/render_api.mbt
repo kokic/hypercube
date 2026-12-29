@@ -39,7 +39,7 @@ fn register_render_api(game : GameRuntime) -> Unit {
     @gltf.load_block_gltf_models(@block.block_gltf_specs(), on_done)
   })
   @ffi.cast_global_set("mcCreateGltfRenderer", (gpu, configs, sample_light) => {
-    @gltf.create_gltf_renderer(gpu, configs, sample_light~)
+    SceneRenderer::new(@gltf.create_gltf_renderer(gpu, configs, sample_light~))
   })
   let rabbit_hop = @mob.rabbit_spec().walk_animation
   @ffi.cast_global_set("mcUpdateGltfRenderer", (renderer, delta) => {
@@ -74,7 +74,8 @@ fn register_render_api(game : GameRuntime) -> Unit {
     )
   })
   @ffi.cast_global_set("mcRenderGltfRenderer", (
-    renderer,
+    scene : SceneRenderer,
+    show_local_player : Bool,
     view,
     view_projection,
     camera_position : FixedArray[Double],
@@ -83,14 +84,20 @@ fn register_render_api(game : GameRuntime) -> Unit {
     fog_far,
     submit_blend,
   ) => {
+    let cutouts = if show_local_player {
+      scene.player_parts(game.player_runtime, game.gait)
+    } else {
+      []
+    }
     @gltf.render_gltf_renderer(
-      renderer,
+      scene.entities,
       view,
       view_projection,
       Array::from_fixed_array(camera_position),
       Array::from_fixed_array(fog_color),
       fog_near,
       fog_far,
+      cutouts~,
       submit_blend~,
     )
   })

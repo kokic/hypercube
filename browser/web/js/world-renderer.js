@@ -120,11 +120,12 @@ async function renderTestChunk({
     ? Math.max(1, Math.floor(meshSectionRaw))
     : DEFAULT_MESH_SECTION_SIZE;
   const blockAtlas = createBlockAtlasTexture(gpu, textures);
-  const gltfEntityRenderer = window.mcCreateGltfRenderer(
+  const scene = window.mcCreateGltfRenderer(
     gpu,
     Array.isArray(window.mcGltfEntities) ? window.mcGltfEntities : [],
     (x, y, z) => window.mcSampleWorldLight(x, y, z, currentGameFrame.sunlight.intensity),
   );
+  const gltfEntityRenderer = scene.entities;
   window.mcGltfEntityApi = {
     setAnimation(entityId, clip) {
       return window.mcGltfSetAnimation(gltfEntityRenderer, entityId, clip);
@@ -157,7 +158,8 @@ async function renderTestChunk({
   const biomeTints = createBiomeTints(gpu, textures);
   const biomeTintState = biomeTints.state;
 
-  const player = createPlayerController({ canvas });
+  const canControl = () => !pauseMenu.isOpen() && !isInventoryOpen() && !chat.isOpen();
+  const player = createPlayerController({ canvas, canControl });
   let currentGameFrame = {
     player: player.state,
     inventory: window.mcPlayerInventorySnapshot(),
@@ -372,7 +374,7 @@ async function renderTestChunk({
   let biomeHudCached = "Unknown";
 
   const onMouseDown = (event) => {
-    if (pauseMenu.isOpen() || document.pointerLockElement !== canvas) return;
+    if (!canControl() || document.pointerLockElement !== canvas) return;
     event.preventDefault();
     if (event.button === 0 || event.button === 2) {
       window.mcInteract(event.button === 2);
@@ -452,12 +454,16 @@ async function renderTestChunk({
       }
     }
 
-    const view = window.mcPlayerView();
+    const aspect = canvasSize.width / canvasSize.height;
+    const fov = (window.mcFov ?? 60) * (Math.PI / 180);
+    const nearClip = 0.1;
+    const halfHeight = nearClip * Math.tan(fov / 2);
+    // Enclose all four near-plane corners as the camera rotates.
+    const clearance = Math.hypot(nearClip, halfHeight, halfHeight * aspect);
+    const view = window.mcPlayerView(paused ? 0 : delta, clearance);
     const camera = view.camera;
     const cameraUnderwater = view.underwater;
     const outlineBlock = view.outline;
-    const aspect = canvasSize.width / canvasSize.height;
-    const fov = (window.mcFov ?? 60) * (Math.PI / 180);
     const renderDistance = getRenderDistance();
     const { sunlight, overcast } = currentGameFrame;
     const atmosphere = sampleAtmosphere(sunlight, cameraUnderwater, overcast);
@@ -468,7 +474,7 @@ async function renderTestChunk({
     const fogNear = cameraUnderwater ? fogFar * 0.18 : fogFar * 0.55;
     // Fully fogged geometry must remain inside the camera's far plane.
     const farClip = fogFar + meshSectionSize * Math.sqrt(3);
-    mat4Perspective(projMatrix, fov, aspect, 0.1, farClip);
+    mat4Perspective(projMatrix, fov, aspect, nearClip, farClip);
     mat4LookAt(viewMatrix, camera.position, camera.center, UP_VECTOR);
     mat4Mul(mvpMatrix, projMatrix, viewMatrix);
     gpu.begin();
@@ -488,7 +494,8 @@ async function renderTestChunk({
     for (const part of normalMeshes) drawMeshPart(gpu, "world", part, worldUniforms, blockAtlas);
     for (const part of leafMeshes) drawMeshPart(gpu, "leaf", part, leafUniforms, blockAtlas, biomeTints.leafTexture);
     window.mcRenderGltfRenderer(
-      gltfEntityRenderer,
+      scene,
+      view.showLocalPlayer,
       viewMatrix,
       mvpMatrix,
       camera.position,

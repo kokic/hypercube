@@ -1,5 +1,5 @@
 ///|
-fn GltfRenderer::load_texture(
+pub fn GltfRenderer::load_texture(
   self : GltfRenderer,
   url : String,
   on_load : (@webgpu.Texture) -> Unit,

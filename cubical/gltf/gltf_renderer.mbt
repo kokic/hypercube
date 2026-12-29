@@ -71,10 +71,13 @@ pub fn render_gltf_renderer(
   fog_color : Array[Double],
   fog_near : Double,
   fog_far : Double,
+  cutouts~ : Array[CutoutPrimitive],
   submit_blend? : (Double, () -> Unit) -> Unit,
 ) -> Unit {
-  guard renderer.instances.length() > 0 else { () }
-  let (solid_entries, blend) = renderer.collect_draw_entries(camera_position)
+  guard !renderer.instances.is_empty() || !cutouts.is_empty() else { return }
+  let (solid_entries, blend) = renderer.collect_draw_entries(
+    camera_position, cutouts,
+  )
   renderer.draw_entries(
     solid_entries, false, view, view_projection, fog_color, fog_near, fog_far,
   )

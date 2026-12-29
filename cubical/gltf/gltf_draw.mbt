@@ -1,4 +1,13 @@
 ///|
+/// Rigid, non-mirrored meshes supplied by the caller for this frame only.
+/// They share the opaque pass without entering the scene's entity registry.
+pub(all) struct CutoutPrimitive {
+  primitive : GltfPrimitiveInstance
+  model : @ffi.Float32Array
+  texture : @webgpu.Texture
+}
+
+///|
 priv struct GltfDrawEntry {
   primitive : GltfPrimitiveInstance
   model : @ffi.Float32Array
@@ -56,10 +65,49 @@ fn sort_gltf_blend_entries(entries : Array[GltfDrawEntry]) -> Unit {
 fn GltfRenderer::collect_draw_entries(
   self : GltfRenderer,
   camera_position : Array[Double],
+  cutouts : Array[CutoutPrimitive],
 ) -> (Array[GltfDrawEntry], Array[GltfDrawEntry]) {
   let solid_entries : Array[GltfDrawEntry] = []
   let blend : Array[GltfDrawEntry] = []
   let world_center = [0.0, 0.0, 0.0]
+  fn sample_center(
+    primitive : GltfPrimitiveInstance,
+    model : @ffi.Float32Array,
+  ) -> (Float, Float) {
+    ignore(
+      @camera.transform_point(world_center, model, [
+        primitive.center_x.to_double(),
+        primitive.center_y.to_double(),
+        primitive.center_z.to_double(),
+      ]),
+    )
+    let light = self.sample_light.map_or(1.0F, sample => {
+      sample(world_center[0], world_center[1], world_center[2])
+    })
+    let dx = Float::from_double(world_center[0] - camera_position[0])
+    let dy = Float::from_double(world_center[1] - camera_position[1])
+    let dz = Float::from_double(world_center[2] - camera_position[2])
+    (light, dx * dx + dy * dy + dz * dz)
+  }
+  for part in cutouts {
+    let (light_scale, distance_squared) = sample_center(part.primitive, part.model)
+    solid_entries.push({
+      primitive: part.primitive,
+      model: part.model,
+      mirrored: false,
+      texture: part.texture,
+      has_texture: true,
+      factor_r: 1.0F,
+      factor_g: 1.0F,
+      factor_b: 1.0F,
+      factor_a: 1.0F,
+      alpha_mask: true,
+      alpha_cutoff: 0.5F,
+      double_sided: false,
+      distance_squared,
+      light_scale,
+    })
+  }
   for instance in self.instances {
     for node_index, node in instance.asset.nodes {
       guard node.mesh >= 0 else { continue }
@@ -76,16 +124,7 @@ fn GltfRenderer::collect_draw_entries(
       guard determinant != 0.0 else { continue }
       for primitive in mesh.primitives {
         let (material, texture, has_texture) = instance.material_for(primitive)
-        ignore(
-          @camera.transform_point(world_center, model, [
-            primitive.center_x.to_double(),
-            primitive.center_y.to_double(),
-            primitive.center_z.to_double(),
-          ]),
-        )
-        let dx = Float::from_double(world_center[0] - camera_position[0])
-        let dy = Float::from_double(world_center[1] - camera_position[1])
-        let dz = Float::from_double(world_center[2] - camera_position[2])
+        let (light_scale, distance_squared) = sample_center(primitive, model)
         let entry = GltfDrawEntry::{
           primitive,
           model,
@@ -99,10 +138,8 @@ fn GltfRenderer::collect_draw_entries(
           alpha_mask: material.alpha_mode == "MASK",
           alpha_cutoff: material.alpha_cutoff,
           double_sided: material.double_sided,
-          distance_squared: dx * dx + dy * dy + dz * dz,
-          light_scale: self.sample_light.map_or(1.0F, sample => {
-            sample(world_center[0], world_center[1], world_center[2])
-          }),
+          distance_squared,
+          light_scale,
         }
         if material.alpha_mode == "BLEND" {
           blend.push(entry)
