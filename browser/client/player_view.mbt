@@ -33,7 +33,7 @@ fn GameRuntime::raycast(
   self : GameRuntime,
   camera : @camera.Camera,
   distance~ : Double = INTERACTION_DISTANCE,
-  include_liquid~ : Bool = false,
+  held~ : @player.HotbarSlot? = None,
 ) -> @level.RaycastResult? {
   @level.raycast_blocks(
     self.chunk_runtime.chunk_map(),
@@ -42,38 +42,17 @@ fn GameRuntime::raycast(
     camera.direction,
     distance,
     @schema.AIR_ID,
-    include_liquid,
+    held.map_or(false, item => {
+      @item.item_includes_liquid(item.name, item.category)
+    }),
   )
-}
-
-///|
-fn GameRuntime::outline_target(
-  self : GameRuntime,
-  camera : @camera.Camera,
-) -> OutlineTarget? {
-  guard self.raycast(camera) is Some(hit) else { None }
-  guard @level.get_block_id(
-      self.chunk_runtime.chunk_map(),
-      self.chunk_runtime.chunk_size,
-      hit.block[0],
-      hit.block[1],
-      hit.block[2],
-    )
-    is Some(id) &&
-    id != @schema.AIR_ID else {
-    None
-  }
-  guard @block.get_render_block_by_internal_id(@block.render_registry, id)
-    is Some(render_block) &&
-    render_block.block.selectable else {
-    None
-  }
-  Some({ pos: hit.block, internalId: id, })
 }
 
 ///|
 fn GameRuntime::player_view(self : GameRuntime) -> PlayerView {
   let camera = self.player_camera()
+  let held = selected_slot(self.player_runtime.inventory_snapshot())
+  let target = self.raycast(camera, held~)
   {
     camera,
     underwater: @level.is_water_at(
@@ -83,6 +62,9 @@ fn GameRuntime::player_view(self : GameRuntime) -> PlayerView {
       camera.position[1].floor().to_int(),
       camera.position[2].floor().to_int(),
     ),
-    outline: self.outline_target(camera),
+    outline: target.map(hit => OutlineTarget::{
+      pos: hit.block,
+      internalId: hit.internal_id,
+    }),
   }
 }

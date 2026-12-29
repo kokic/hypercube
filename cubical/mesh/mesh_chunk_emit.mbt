@@ -57,21 +57,16 @@ fn emit_face_vertices(
   flip_v : Bool,
   layer_f : Float,
   tint : (Float, Float, Float, Float),
-  color_scale : Float,
-  alpha_scale : Float,
+  lighting : FaceLighting,
 ) -> Unit {
   let (u0, v0, u1, v1) = uv_rect
-  let (tr, tg, tb, ta) = tint
   let (nx, ny, nz) = face_normal
+  lighting.push_colors(arrays.colors, 6, tint)
   for i in 0..<6 {
     let (vx, vy, vz) = verts[i]
     arrays.positions.push(vx)
     arrays.positions.push(vy)
     arrays.positions.push(vz)
-    arrays.colors.push(color_scale * tr)
-    arrays.colors.push(color_scale * tg)
-    arrays.colors.push(color_scale * tb)
-    arrays.colors.push(ta * alpha_scale)
     if arrays.normals is Some(normals) {
       normals.push(Float::from_int(nx))
       normals.push(Float::from_int(ny))
@@ -88,35 +83,6 @@ fn emit_face_vertices(
 }
 
 ///|
-fn emit_face(
-  arrays : MeshFaceArrays,
-  a : (Float, Float, Float),
-  b : (Float, Float, Float),
-  c : (Float, Float, Float),
-  d : (Float, Float, Float),
-  normal : (Int32, Int32, Int32),
-  uv_rect : (Float, Float, Float, Float),
-  flip_v : Bool,
-  layer_f : Float,
-  tint : (Float, Float, Float, Float),
-  color_scale : Float,
-  alpha_scale : Float,
-) -> Unit {
-  emit_face_vertices(
-    arrays,
-    normal,
-    [a, b, c, a, c, d],
-    face_uvs_base,
-    uv_rect,
-    flip_v,
-    layer_f,
-    tint,
-    color_scale,
-    alpha_scale,
-  )
-}
-
-///|
 fn emit_reversed_face(
   arrays : MeshFaceArrays,
   a : (Float, Float, Float),
@@ -128,8 +94,7 @@ fn emit_reversed_face(
   flip_v : Bool,
   layer_f : Float,
   tint : (Float, Float, Float, Float),
-  color_scale : Float,
-  alpha_scale : Float,
+  lighting : FaceLighting,
 ) -> Unit {
   emit_face_vertices(
     arrays,
@@ -140,13 +105,12 @@ fn emit_reversed_face(
     flip_v,
     layer_f,
     tint,
-    color_scale,
-    alpha_scale,
+    lighting,
   )
 }
 
 ///|
-fn emit_face_cube(
+fn emit_forward_face(
   arrays : MeshFaceArrays,
   rotate_uv : Bool,
   a : (Float, Float, Float),
@@ -158,8 +122,7 @@ fn emit_face_cube(
   flip_v : Bool,
   layer_f : Float,
   tint : (Float, Float, Float, Float),
-  color_scale : Float,
-  alpha_scale : Float,
+  lighting : FaceLighting,
 ) -> Unit {
   let uv_base = if rotate_uv { face_uvs_rot90 } else { face_uvs_base }
   emit_face_vertices(
@@ -171,13 +134,12 @@ fn emit_face_cube(
     flip_v,
     layer_f,
     tint,
-    color_scale,
-    alpha_scale,
+    lighting,
   )
 }
 
 ///|
-/// Emit the cube faces of one block into the target arrays.
+/// Emit custom model geometry or the visible faces of a block.
 fn emit_model_faces(
   chunk : PaddedChunk,
   arrays : MeshFaceArrays,
@@ -204,10 +166,21 @@ fn emit_model_faces(
     layer_f : Float,
     uv_rect : (Float, Float, Float, Float),
     flip_v : Bool,
-    color_scale : Float,
+    shade : Float,
   ) => {
-    emit_face(
-      arrays, a, b, c, d, normal, uv_rect, flip_v, layer_f, tint, color_scale, 1.0F,
+    emit_forward_face(
+      arrays,
+      false,
+      a,
+      b,
+      c,
+      d,
+      normal,
+      uv_rect,
+      flip_v,
+      layer_f,
+      tint,
+      model_lighting(shade, chunk.light(x, y, z)),
     )
   }
   let emit_face_rev = (
@@ -219,10 +192,20 @@ fn emit_model_faces(
     layer_f : Float,
     uv_rect : (Float, Float, Float, Float),
     flip_v : Bool,
-    color_scale : Float,
+    shade : Float,
   ) => {
     emit_reversed_face(
-      arrays, a, b, c, d, normal, uv_rect, flip_v, layer_f, tint, color_scale, 1.0F,
+      arrays,
+      a,
+      b,
+      c,
+      d,
+      normal,
+      uv_rect,
+      flip_v,
+      layer_f,
+      tint,
+      model_lighting(shade, chunk.light(x, y, z)),
     )
   }
   if (model.emit_mesh)(render_info, bx, by, bz, emit_face, emit_face_rev) {
@@ -240,7 +223,7 @@ fn emit_model_faces(
     let uv_rect = (model.uv_rect)(render_info, face.name)
     let layer_f = Float::from_int((model.face_layer)(render_info, face.name))
     let flip_v = flip_uv_for(face.name)
-    emit_face_cube(
+    emit_forward_face(
       arrays,
       rotate_uv,
       a,
@@ -252,8 +235,7 @@ fn emit_model_faces(
       flip_v,
       layer_f,
       tint,
-      lighting.color_scale,
-      lighting.alpha_scale,
+      lighting,
     )
     if is_double_sided {
       emit_reversed_face(
@@ -267,8 +249,7 @@ fn emit_model_faces(
         flip_v,
         layer_f,
         tint,
-        lighting.color_scale,
-        lighting.alpha_scale,
+        lighting,
       )
     }
   }
@@ -290,13 +271,8 @@ fn emit_face_colors(
     state: render_block.block.state,
   }
   let tint = render_block.block.tint
-  let push_color_alpha = (
-    count : Int32,
-    color_scale : Float,
-    alpha_scale : Float,
-  ) => push_face_color_into(target, count, color_scale, tint, alpha_scale)
-  let push_color = (count : Int32, color_scale : Float) => {
-    push_color_alpha(count, color_scale, 1.0F)
+  let push_color = (count : Int32, shade : Float) => {
+    model_lighting(shade, chunk.light(x, y, z)).push_colors(target, count, tint)
   }
   if (model.emit_colors)(render_info, push_color) {
     return
@@ -308,29 +284,6 @@ fn emit_face_colors(
       continue
     }
     let count = if is_double_sided { 12 } else { 6 }
-    push_face_color_into(
-      target,
-      count,
-      lighting.color_scale,
-      tint,
-      lighting.alpha_scale,
-    )
-  }
-}
-
-///|
-fn push_face_color_into(
-  target : Array[Float],
-  count : Int32,
-  color_scale : Float,
-  tint : (Float, Float, Float, Float),
-  alpha_scale : Float,
-) -> Unit {
-  let (tr, tg, tb, ta) = tint
-  for _ in 0..<count {
-    target.push(color_scale * tr)
-    target.push(color_scale * tg)
-    target.push(color_scale * tb)
-    target.push(ta * alpha_scale)
+    lighting.push_colors(target, count, tint)
   }
 }

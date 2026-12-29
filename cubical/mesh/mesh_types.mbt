@@ -8,6 +8,7 @@ pub(all) struct ChunkEntry {
 }
 
 ///|
+/// Each vertex in `colors` stores shaded RGBA followed by sky and block light scales.
 pub(all) struct MeshData {
   positions : Array[Float]
   uvs : Array[Float]
@@ -72,11 +73,6 @@ fn MeshDataBuffer::append_with_offset(
     self.uvs.push(mesh.uvs[uidx])
     self.uvs.push(mesh.uvs[uidx + 1])
     self.layers.push(mesh.layers[i])
-    let cidx = i * 4
-    self.colors.push(mesh.colors[cidx])
-    self.colors.push(mesh.colors[cidx + 1])
-    self.colors.push(mesh.colors[cidx + 2])
-    self.colors.push(mesh.colors[cidx + 3])
     if mesh.normals.length() == mesh.count * 3 {
       let nidx = i * 3
       self.normals.push(mesh.normals[nidx])
@@ -84,6 +80,7 @@ fn MeshDataBuffer::append_with_offset(
       self.normals.push(mesh.normals[nidx + 2])
     }
   }
+  self.colors.append(mesh.colors)
 }
 
 ///|

@@ -4,8 +4,9 @@ fn GameRuntime::save_snapshot(self : GameRuntime, saved_at : Double) -> String {
   @save.SavePayload::new(
     saved_at,
     self.world.seed(),
-    self.world.world_type_name(),
+    self.world.world_type(),
     self.world.height(),
+    self.world.day_ticks(),
     self.player_runtime.position(),
     self.player_runtime.yaw(),
     self.player_runtime.pitch(),
@@ -23,6 +24,7 @@ fn GameRuntime::load_save(
   self : GameRuntime,
   payload : @save.SavePayload,
 ) -> Unit {
+  self.world.set_day_ticks(payload.day_ticks())
   let saved_player = payload.player()
   ignore(
     self.player_runtime.restore(
@@ -33,12 +35,7 @@ fn GameRuntime::load_save(
       velocity_y=saved_player.velocity_y(),
     ),
   )
-  let inventory = self.player_runtime.restore_inventory(payload.inventory())
-  for index, slot in inventory.hotbar_slots {
-    ignore(
-      self.player_runtime.set_hotbar_slot(index, resolve_hotbar_slot(slot)),
-    )
-  }
+  ignore(self.player_runtime.restore_inventory(payload.inventory()))
   for delta in payload.block_deltas() {
     self.chunk_runtime.load_block_delta(delta.x, delta.y, delta.z, delta.id)
   }

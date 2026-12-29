@@ -12,6 +12,9 @@ fn register_command_api(game : GameRuntime) -> Unit {
       ),
     )
   })
+  @ffi.cast_global_set("mcCompleteCommand", (input : String) => {
+    FixedArray::from_array(@command.complete_command(input))
+  })
   @ffi.cast_global_set("mcTickEntityRuntime", (
     renderer : @gltf.GltfRenderer,
     delta : Double,

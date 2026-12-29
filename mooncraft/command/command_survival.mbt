@@ -28,7 +28,7 @@ fn gamemode_command(
   s : ParseScope,
 ) -> String raise CommandError {
   let mode = s.take_string()
-  guard mode == "creative" || mode == "survival" || mode == "spectator" else {
+  guard @player.game_modes.contains(mode) else {
     raise CommandError::InvalidGameMode
   }
   ignore(player.set_game_mode(mode))

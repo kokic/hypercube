@@ -5,7 +5,7 @@ let common_source : String =
   #|   camera: vec4f, fog: vec4f, params: vec4f, tint: vec4f, grid: vec4f,
   #|   color: vec4f, material: vec4f,
   #|   right: vec4f, up: vec4f, forward: vec4f,
-  #|   zenith: vec4f, horizon: vec4f, voidColor: vec4f, offset: vec4f,
+  #|   zenith: vec4f, horizon: vec4f, sun: vec4f, offset: vec4f,
   #| };
   #| @group(0) @binding(0) var<uniform> u: Uniforms;
   #| @group(1) @binding(0) var tex: texture_2d<f32>;

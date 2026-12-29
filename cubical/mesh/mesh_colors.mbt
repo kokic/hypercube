@@ -48,8 +48,7 @@ fn emit_split_block_colors(
     guard @gltf.block_gltf_model(render_block.block.name) is Some(model) else {
       return
     }
-    let light_scale = @util.light_level_scale(chunk.light(x, y, z))
-    emit_gltf_colors_into(model, light_scale, target)
+    emit_gltf_colors_into(model, chunk.light(x, y, z), target)
     return
   }
   emit_face_colors(chunk, target, render_block, x, y, z)

@@ -38,14 +38,13 @@ fn emit_split_block_mesh(
     guard @gltf.block_gltf_model(render_block.block.name) is Some(model) else {
       return
     }
-    let light_scale = @util.light_level_scale(chunk.light(x, y, z))
     emit_gltf_block_into(
       model,
       Float::from_int(x),
       Float::from_int(y),
       Float::from_int(z),
       Float::from_int(render_block.faces.pos_x),
-      light_scale,
+      chunk.light(x, y, z),
       arrays.positions,
       arrays.uvs,
       arrays.layers,

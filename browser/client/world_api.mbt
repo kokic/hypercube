@@ -5,14 +5,16 @@ fn register_world_api(game : GameRuntime) -> Unit {
     x : Double,
     y : Double,
     z : Double,
+    sky_scale : Float,
   ) => {
-    @util.light_level_scale(
-      game.chunk_runtime.light_at(
-        x.floor().to_int(),
-        y.floor().to_int(),
-        z.floor().to_int(),
-      ),
+    let light = game.chunk_runtime.light_at(
+      x.floor().to_int(),
+      y.floor().to_int(),
+      z.floor().to_int(),
     )
+    let sky = @util.light_level_scale(@util.sky_light(light)) * sky_scale
+    let block = @util.light_level_scale(@util.block_light(light))
+    if sky > block { sky } else { block }
   })
   @ffi.cast_global_set("mcPlayerView", () => game.player_view())
   @ffi.cast_global_set("mcInteract", (secondary : Bool) => {

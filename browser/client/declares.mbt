@@ -7,6 +7,7 @@ pub struct GameFrame {
   player : @player.PlayerSnapshot
   inventory : InventoryView
   render_distance : Int32
+  sunlight : Sunlight
 }
 
 ///|

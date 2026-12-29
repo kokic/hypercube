@@ -100,27 +100,68 @@ pub fn capture_design_world(
 }
 
 ///|
-/// Place a blueprint encoded as JSON into the world, aligned so its anchor sits
-/// at (wx, wy, wz). Returns an error message when the text is not a blueprint.
+/// Resolve the entire placement before changing any block or discarding edits.
 pub fn load_blueprint_into_world(
   chunk : @chunk.ChunkRuntime,
   text : String,
   wx : Int32,
   wy : Int32,
   wz : Int32,
+  rotation~ : Int32 = 0,
+  mirror~ : Bool = false,
+  replace_canvas~ : Bool = false,
 ) -> Result[Unit, String] {
-  // Route placement through the chunk runtime so section and lighting
-  // invalidation stays owned by MoonBit.
-  let set_block = (x : Int32, y : Int32, z : Int32, id : UInt32) => {
+  let writes = []
+  let placement = @designer.place_blueprint_text(
+    (x, y, z, id) => writes.push((x, y, z, id)),
+    text,
+    wx,
+    wy,
+    wz,
+    rotation~,
+    mirror~,
+  )
+  if placement is Err(_) {
+    return placement
+  }
+  guard !writes.is_empty() else { Err("Blueprint is empty") }
+  let design = chunk.world.world_type() is @level.WorldType::Design
+  let half_x = @level.DESIGN_WORLD_X_SIZE / 2
+  let half_z = @level.DESIGN_WORLD_Z_SIZE / 2
+  for (x, y, z, id) in writes {
+    if design {
+      guard x >= -half_x &&
+        x < half_x &&
+        z >= -half_z &&
+        z < half_z &&
+        y > @level.DESIGN_MIN_Y &&
+        y <= @level.DESIGN_MAX_Y else {
+        return Err("Blueprint extends outside the design canvas")
+      }
+      guard id != @schema.AIR_ID else {
+        return Err("Invalid blueprint air block")
+      }
+    }
+    guard chunk.chunk_map.contains(@level.chunk_key_by_block_xyz(x, y, z)) else {
+      return Err("Blueprint extends into unloaded chunks")
+    }
+  }
+  // Neither reset nor synchronous writes change chunk residency, the only
+  // condition under which set_block can fail.
+  if replace_canvas {
+    reset_design_world(chunk)
+  }
+  for (x, y, z, id) in writes {
     ignore(chunk.set_block(x, y, z, id))
   }
-  @designer.place_blueprint_text(set_block, text, wx, wy, wz)
+  Ok(())
 }
 
 ///|
 /// Clear every design-world block except the grass floor layer, then rebuild
 /// the resident meshes and lighting for the whole canvas.
 pub fn reset_design_world(chunk : @chunk.ChunkRuntime) -> Unit {
+  guard chunk.world.world_type() is @level.WorldType::Design else { return }
   chunk.clear_block_edits()
   let chunk_map = chunk.chunk_map()
   let size = chunk.chunk_size
@@ -138,41 +179,62 @@ pub fn reset_design_world(chunk : @chunk.ChunkRuntime) -> Unit {
 }
 
 ///|
-/// Publish the browser-side blueprint authoring API for the design world.
-pub fn register_designer_api(game : GameRuntime) -> Unit {
-  @ffi.cast_global_set(
-    "mcParseBlueprintCommand", @designer.parse_blueprint_command,
+fn export_design_world(chunk : @chunk.ChunkRuntime, name : String) -> String {
+  let half_x = @level.DESIGN_WORLD_X_SIZE / 2
+  let half_z = @level.DESIGN_WORLD_Z_SIZE / 2
+  let blueprint = capture_design_world(
+    name,
+    chunk.chunk_map(),
+    chunk.chunk_size,
+    -half_x,
+    @level.DESIGN_MIN_Y,
+    -half_z,
+    half_x - 1,
+    @level.DESIGN_MAX_Y,
+    half_z - 1,
+    @level.DESIGN_MIN_Y,
   )
-  @ffi.cast_global_set("mcExportBlueprint", (name : String) => {
-    let half_x = @level.DESIGN_WORLD_X_SIZE / 2
-    let half_z = @level.DESIGN_WORLD_Z_SIZE / 2
-    capture_design_world(
-      name,
-      game.chunk_runtime.chunk_map(),
-      game.chunk_runtime.chunk_size,
-      -half_x,
-      @level.DESIGN_MIN_Y,
-      -half_z,
-      half_x - 1,
-      @level.DESIGN_MAX_Y,
-      half_z - 1,
-      @level.DESIGN_MIN_Y,
-    ).encode()
-  })
-  @ffi.cast_global_set("mcOpenBlueprint", (text : String) => {
-    FlattenResult::from(game.open_blueprint(text))
-  })
+  // Capture adds a palette entry only when it records a non-floor cell.
+  guard !blueprint.palette.is_empty() else { return "" }
+  blueprint.encode()
 }
 
 ///|
-/// Validate before clearing the canvas. The browser supplies only file contents.
+/// Only a design session owns the whole canvas that /save writes back.
+fn blueprint_exporter(
+  mode : LaunchMode,
+  chunk : @chunk.ChunkRuntime,
+) -> ((String) -> String)? {
+  match (mode, chunk.world.world_type()) {
+    (LaunchMode::Design, @level.WorldType::Design) =>
+      Some(name => export_design_world(chunk, name))
+    _ => None
+  }
+}
+
+///|
+pub fn register_designer_api(game : GameRuntime, mode : LaunchMode) -> Unit {
+  @ffi.cast_global_set(
+    "mcParseBlueprintCommand", @designer.parse_blueprint_command,
+  )
+  @ffi.cast_global_set(
+    "mcExportBlueprint",
+    blueprint_exporter(mode, game.chunk_runtime),
+  )
+  @ffi.cast_global_set("mcOpenBlueprint", (
+    text : String,
+    rotation : Int32,
+    mirror : Bool,
+  ) => FlattenResult::from(game.open_blueprint(text, rotation, mirror)))
+}
+
+///|
 fn GameRuntime::open_blueprint(
   self : GameRuntime,
   text : String,
+  rotation : Int32,
+  mirror : Bool,
 ) -> Result[String, String] {
-  guard @designer.Blueprint::decode(text) is Some(blueprint) else {
-    Err("Blueprint failed to load")
-  }
   guard self.raycast(
       self.player_camera(),
       distance=BLUEPRINT_PLACEMENT_DISTANCE,
@@ -182,13 +244,14 @@ fn GameRuntime::open_blueprint(
     Err("No block in sight for placement")
   }
   let target : Array[Int32] = hit.prev.cast_to()
-  reset_design_world(self.chunk_runtime)
-  @designer.place_blueprint(
-    blueprint,
-    (x, y, z, id) => ignore(self.chunk_runtime.set_block(x, y, z, id)),
+  load_blueprint_into_world(
+    self.chunk_runtime,
+    text,
     target[0],
     target[1],
     target[2],
-  )
-  Ok("Opened blueprint")
+    rotation~,
+    mirror~,
+    replace_canvas=true,
+  ).map(_ => "Opened blueprint")
 }

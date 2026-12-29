@@ -5,6 +5,7 @@ fn GameRuntime::tick(
   registry : @block.RenderRegistry,
   delta : Double,
 ) -> GameFrame {
+  self.world.advance_time(delta)
   let player = self.player_runtime.tick(delta)
   let player_y = player.position[1].floor().to_int()
   let address = @level.BlockAddress::new(
@@ -24,5 +25,6 @@ fn GameRuntime::tick(
     player,
     inventory: self.inventory_view(),
     render_distance: self.chunk_runtime.render_distance(),
+    sunlight: Sunlight::at(self.world.day_ticks()),
   }
 }

@@ -10,9 +10,11 @@ priv struct MobFrame {
 fn MobRuntime::advance(self : MobRuntime, delta : Double) -> MobFrame {
   let spawns = self.pending_render_configs.copy()
   self.pending_render_configs.clear()
+  let animations : Array[(String, String)] = []
+  // AI drains navigation requests; let a new order interrupt the swing first.
+  self.tick_zombie_attack(delta, animations)
   let events = self.tick_ai()
   events.append(self.entity_runtime.tick(delta))
-  let animations : Array[(String, String)] = []
   for event in events {
     let transition = match event {
       MovementStarted(id) => Some((id, true))
@@ -21,6 +23,11 @@ fn MobRuntime::advance(self : MobRuntime, delta : Double) -> MobFrame {
     }
     guard transition is Some((id, moving)) else { continue }
     guard self.entity_runtime.kind(id) is Some(Mob(kind)) else { continue }
+    if kind is Zombie && event is MovementCompleted(ZOMBIE_0_ID) {
+      self.zombie_attack_remaining = ZOMBIE_ATTACK_SECONDS
+      animations.push((id, ZOMBIE_ATTACK_ANIMATION))
+      continue
+    }
     let spec = mob_spec(kind)
     animations.push(
       (id, if moving { spec.walk_animation } else { spec.idle_animation }),

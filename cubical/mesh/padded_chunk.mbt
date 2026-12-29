@@ -1,6 +1,6 @@
 ///|
 /// Padded chunk sampling: resolves block render data and light at any
-/// coordinate, treating out-of-bounds voxels as air (light 15).
+/// coordinate, treating out-of-bounds voxels as air under open sky.
 priv struct PaddedChunk {
   registry : @block.RenderRegistry
   data : Array[UInt32]
@@ -81,13 +81,9 @@ fn PaddedChunk::light(
   x : Int32,
   y : Int32,
   z : Int32,
-) -> Int32 {
+) -> Byte {
   guard self.sample_index(self.light.length(), x, y, z) is Some(index) else {
-    if self.light.length() == self.pad_len {
-      0
-    } else {
-      15
-    }
+    @util.pack_light(15, 0)
   }
-  self.light[index].to_int()
+  self.light[index]
 }

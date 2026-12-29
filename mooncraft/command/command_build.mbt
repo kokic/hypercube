@@ -7,16 +7,16 @@ pub enum BuildType {
 }
 
 ///|
+let build_types : Map[String, BuildType] = {
+  "oak": Oak,
+  "fallen_oak": FallenOak,
+  "cactus": Cactus,
+  "nether_spire": NetherSpire,
+}
+
+///|
 pub fn BuildType::from_name(name : String) -> BuildType? {
-  Some(
-    match name {
-      "oak" => Oak
-      "fallen_oak" => FallenOak
-      "cactus" => Cactus
-      "nether_spire" => NetherSpire
-      _ => return None
-    },
-  )
+  build_types.get(name)
 }
 
 ///|

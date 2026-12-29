@@ -1,7 +1,8 @@
 ///|
 priv struct FaceLighting {
-  color_scale : Float
+  shade : Float
   alpha_scale : Float
+  light : Byte
 }
 
 ///|
@@ -32,9 +33,9 @@ fn face_lighting(
     ) &&
     !render_block.block.occlusion_cull
   guard visible || boundary_transparent else { None }
-  let light = chunk.light(x + nx, y + ny, z + nz)
   Some({
-    color_scale: face_color_scale(light, nx, ny, nz),
+    shade: @util.face_shade_scale(nx, ny, nz),
+    light: chunk.light(x + nx, y + ny, z + nz),
     alpha_scale: if boundary_transparent && !visible {
       0.0F
     } else {
@@ -44,7 +45,32 @@ fn face_lighting(
 }
 
 ///|
-/// Face shade combined with the neighbor light level.
-fn face_color_scale(light : Int32, nx : Int32, ny : Int32, nz : Int32) -> Float {
-  @util.face_shade_scale(nx, ny, nz) * @util.light_level_scale(light)
+/// Custom model faces sit inside the block, not on a shared voxel boundary.
+fn model_lighting(shade : Float, light : Byte) -> FaceLighting {
+  { shade, alpha_scale: 1.0F, light, }
+}
+
+///|
+/// Keep sky and block light independent so changing daylight needs no remesh.
+fn FaceLighting::push_colors(
+  self : FaceLighting,
+  target : Array[Float],
+  count : Int32,
+  tint : (Float, Float, Float, Float),
+) -> Unit {
+  let (tr, tg, tb, ta) = tint
+  let r = self.shade * tr
+  let g = self.shade * tg
+  let b = self.shade * tb
+  let a = ta * self.alpha_scale
+  let sky = @util.light_level_scale(@util.sky_light(self.light))
+  let torch = @util.light_level_scale(@util.block_light(self.light))
+  for _ in 0..<count {
+    target.push(r)
+    target.push(g)
+    target.push(b)
+    target.push(a)
+    target.push(sky)
+    target.push(torch)
+  }
 }
