@@ -23,7 +23,7 @@ pub fn complete_command(
         (Some(Craft), [_]) => craft_recipes.keys()
         (Some(Region), [_]) =>
           [REGION_FILL, REGION_OUTLINE, REGION_REPLACE].iter()
-        (Some(Gamemode), [_]) => @player.game_modes.iter()
+        (Some(Gamemode), [_]) => gamemode_arguments.iter()
         (Some(Weather), [_]) => weather_actions()
         (Some(Time), [_]) => [TIME_QUERY, TIME_SET, TIME_ADD].iter()
         (Some(Time), [_, action]) if action == TIME_SET[:] =>

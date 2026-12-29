@@ -37,7 +37,7 @@ impl Show for CommandError with fn to_string(self) {
     UnloadedStructure => "Structure extends into an unloaded chunk"
     UnloadedTerrain => "extends into an unloaded chunk"
     InvalidGameMode => {
-      let modes = @player.game_modes
+      let modes = gamemode_arguments
       let last = modes.length() - 1
       "Game mode must be \{modes[:last].join(", ")}, or \{modes[last]}"
     }

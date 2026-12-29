@@ -87,7 +87,7 @@ pub fn execute_command(
     Some(Damage) =>
       parse(tokens, "Usage: \{cmd} [amount]", s => damage_command(player, s))
     Some(Gamemode) =>
-      parse(tokens, "Usage: \{cmd} <\{@player.game_modes.join(" | ")}>", s => {
+      parse(tokens, "Usage: \{cmd} <\{gamemode_arguments.join(" | ")}>", s => {
         gamemode_command(player, s)
       })
     Some(Kill) if tokens.length() == 1 => {

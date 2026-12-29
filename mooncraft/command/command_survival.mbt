@@ -23,13 +23,24 @@ fn damage_command(
 }
 
 ///|
+let gamemode_ids : Map[String, String] = { "0": "survival", "1": "creative" }
+
+///|
+let gamemode_arguments : ReadOnlyArray[String] = ReadOnlyArray::from_iter(
+  @player.game_modes.iter().concat(gamemode_ids.keys()),
+)
+
+///|
 fn gamemode_command(
   player : @player.PlayerRuntime,
   s : ParseScope,
 ) -> String raise CommandError {
-  let mode = s.take_string()
-  guard @player.game_modes.contains(mode) else {
-    raise CommandError::InvalidGameMode
+  let arg = s.take_string()
+  let mode = match gamemode_ids.get(arg) {
+    Some(mode) => mode
+    None if arg[:] =~ re"^[+\-]?[0-9]+$" => return ""
+    None if @player.game_modes.contains(arg) => arg
+    None => raise CommandError::InvalidGameMode
   }
   ignore(player.set_game_mode(mode))
   "Game mode set to \{mode}"
