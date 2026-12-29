@@ -17,11 +17,21 @@ fn GameRuntime::apply_use_action(
     BreakBlock(wx~, wy~, wz~) => {
       let map = self.chunk_runtime.chunk_map()
       let size = self.chunk_runtime.chunk_size
-      let before = @level.get_block_id(map, size, wx, wy, wz)
-      let keys = @level.apply_use_action(map, size, action)
-      if !keys.is_empty() && before is Some(id) {
-        self.emit_block_debris(id, wx, wy, wz)
+      guard @level.get_block_id(map, size, wx, wy, wz) is Some(id) else { [] }
+      let inventory = self.player_runtime.inventory
+      let snapshot = inventory.snapshot()
+      let harvest = if snapshot.game_mode == "survival" {
+        guard snapshot.with_harvest(id) is Some(next) else { return [] }
+        Some(next)
+      } else {
+        None
       }
+      let keys = @level.apply_use_action(map, size, action)
+      guard !keys.is_empty() else { [] }
+      if harvest is Some(next) {
+        ignore(inventory.restore(next))
+      }
+      self.emit_block_debris(id, wx, wy, wz)
       keys
     }
   }
