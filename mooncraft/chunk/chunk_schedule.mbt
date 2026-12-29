@@ -78,9 +78,11 @@ pub fn ChunkRuntime::tick(
   center_y~ : Int32 = 0,
 ) -> ChunkRenderFrame {
   self.refresh_mesh_window(center_y)
+  let previous_desired = self.streaming.desired_columns
   self.streaming.refresh_desired(center_x, center_z, self.render_distance)
   let generated = self.generate_queued()
-  let evicted = self.evict_undesired()
+  let evicted = self.evict_undesired(previous_desired)
+  self.streaming.collision_columns.clear()
   let relit = self.refresh_lights()
   let sections = self.take_dirty_sections()
   let mesh_updates = sections.map(section => {

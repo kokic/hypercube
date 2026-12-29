@@ -2,6 +2,7 @@
 /// Owns column residency, desired coverage, and generation scheduling.
 priv struct ColumnScheduler {
   loaded_columns : @hashmap.HashMap[String, Bool]
+  collision_columns : Array[String]
   mut desired_columns : @hashmap.HashMap[String, Bool]
   mut desired_center_x : Int32
   mut desired_center_z : Int32
@@ -18,6 +19,7 @@ fn ColumnScheduler::new(
 ) -> ColumnScheduler {
   {
     loaded_columns,
+    collision_columns: [],
     desired_columns: @hashmap.HashMap([]),
     desired_center_x: 0,
     desired_center_z: 0,

@@ -177,7 +177,13 @@ fn generate_terrain_chunk_column(
   chunk_x : Int32,
   chunk_z : Int32,
 ) -> Array[Chunk] {
-  let generation = world.begin_chunk_column_generation(chunk_x, chunk_z)
+  world.begin_chunk_column_generation(chunk_x, chunk_z).finish()
+}
+
+///|
+pub fn ChunkColumnGeneration::finish(
+  generation : ChunkColumnGeneration,
+) -> Array[Chunk] {
   while !generation.advance(64) {
 
   }

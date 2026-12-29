@@ -93,6 +93,37 @@ pub fn ChunkRuntime::new(
 }
 
 ///|
+/// The browser caps a step at 50 ms, so even diagonal sprinting spans at
+/// most four columns. Hazard probes include the positive body edges.
+pub fn ChunkRuntime::prepare_collision_columns(
+  self : ChunkRuntime,
+  x : Double,
+  z : Double,
+  radius : Double,
+) -> Unit {
+  let size = self.chunk_size.to_double()
+  fn column(coord : Double) -> Int32 {
+    (coord / size).floor().to_int()
+  }
+  self.streaming.collision_columns.clear()
+  for cx in column(x - radius)..<=column(x + radius) {
+    for cz in column(z - radius)..<=column(z + radius) {
+      let key = @level.chunk_column_key_by_chunk_xz(cx, cz)
+      self.streaming.collision_columns.push(key)
+      guard !self.streaming.loaded_columns.contains(key) else { continue }
+      let chunks = match self.streaming.active_column {
+        Some(job) if job.column_key() == key => {
+          self.streaming.active_column = None
+          job.finish()
+        }
+        _ => self.world.generate_chunk_column(cx, cz)
+      }
+      ignore(self.publish_generated_column(key, chunks))
+    }
+  }
+}
+
+///|
 pub fn ChunkRuntime::render_distance(self : ChunkRuntime) -> Int32 {
   self.render_distance
 }

@@ -9,6 +9,9 @@ fn GameRuntime::tick(
   self.world.advance_time(delta)
   // Only sweep this movement step, never a spawn, load or teleport between ticks.
   let before = self.player_runtime.position()
+  if self.player_runtime.collision_radius(delta) is Some(radius) {
+    self.chunk_runtime.prepare_collision_columns(before[0], before[2], radius)
+  }
   let fall_speed = -self.player_runtime.velocity_y()
   let player = self.player_runtime.tick(delta)
   self.gait = self.gait.advance(before, player, delta)

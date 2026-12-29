@@ -26,18 +26,19 @@ fn GameRuntime::load_save(
 ) -> Unit {
   self.world.set_day_ticks(payload.day_ticks())
   let saved_player = payload.player()
-  ignore(
-    self.player_runtime.restore(
-      saved_player.position(),
-      saved_player.yaw(),
-      saved_player.pitch(),
-      vitals=Some(saved_player.vitals()),
-      velocity_y=saved_player.velocity_y(),
-    ),
+  let player = self.player_runtime.restore(
+    saved_player.position(),
+    saved_player.yaw(),
+    saved_player.pitch(),
+    vitals=Some(saved_player.vitals()),
+    velocity_y=saved_player.velocity_y(),
   )
   ignore(self.player_runtime.restore_inventory(payload.inventory()))
   for delta in payload.block_deltas() {
     self.chunk_runtime.load_block_delta(delta.x, delta.y, delta.z, delta.id)
   }
+  self.chunk_runtime.prepare_collision_columns(
+    player.position[0], player.position[2], player.entity_radius,
+  )
   self.mob_runtime.restore_entities(payload.entities())
 }

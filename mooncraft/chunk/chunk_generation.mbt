@@ -136,7 +136,10 @@ fn ChunkRuntime::generate_queued(self : ChunkRuntime) -> Array[String] {
 }
 
 ///|
-fn ChunkRuntime::evict_undesired(self : ChunkRuntime) -> Array[String] {
+fn ChunkRuntime::evict_undesired(
+  self : ChunkRuntime,
+  previous_desired : @hashmap.HashMap[String, Bool],
+) -> Array[String] {
   let evicted : Array[String] = []
   let center_key = @level.chunk_column_key_by_chunk_xz(
     self.streaming.desired_center_x,
@@ -150,6 +153,19 @@ fn ChunkRuntime::evict_undesired(self : ChunkRuntime) -> Array[String] {
       continue
     }
     let (x, z) = @level.chunk_xz_by_chunk_column_key(key)
+    // At render distance zero the body can straddle the render boundary.
+    // Retain CPU data without keeping the old column's meshes on screen.
+    if self.streaming.collision_columns.contains(key) {
+      if previous_desired.contains(key) {
+        for y in self.chunk_min_y..<=self.chunk_max_y {
+          let chunk_key = @level.chunk_key_by_chunk_xyz(x, y, z)
+          self.remove_chunk_sections(chunk_key)
+          self.mark_chunk_sections_dirty(chunk_key)
+          evicted.push(chunk_key)
+        }
+      }
+      continue
+    }
     self.mark_loaded_neighbor_boundaries_dirty(x, z)
     self.streaming.loaded_columns.remove(key)
     self.lighting.light_cache.remove_column(x, z)

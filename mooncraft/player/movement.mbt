@@ -49,6 +49,38 @@ fn resting_motion(position : Array[Double]) -> PlayerMotion {
 }
 
 ///|
+fn MoveInput::stride(self : MoveInput, speed : Double, delta : Double) -> Double {
+  let stride = speed * delta
+  let fast = if self.fast { stride * 2.0 } else { stride }
+  if self.sprinting() { fast * 2.0 } else { fast }
+}
+
+///|
+/// Bound the swept body before water and collision probes. Turning can rotate
+/// the step, and simultaneous forward and lateral input is not normalized.
+pub fn PlayerRuntime::collision_radius(
+  self : PlayerRuntime,
+  delta : Double,
+) -> Double? {
+  guard !self.vitals.dead &&
+    self.inventory.snapshot().game_mode != "spectator" else {
+    return None
+  }
+  let input = self.move_intent
+  let longitudinal = input.forward != input.back
+  let lateral = input.left != input.right
+  let stride = input.stride(self.speed, delta)
+  let reach = if longitudinal && lateral {
+    stride * (2.0).sqrt()
+  } else if longitudinal || lateral {
+    stride
+  } else {
+    0.0
+  }
+  Some(self.entity_radius + reach)
+}
+
+///|
 /// Move the player with collision resolution for solid blocks, applying
 /// gravity and jumping for non-spectator game modes.
 pub fn move_player(
@@ -77,16 +109,8 @@ pub fn move_player(
   let forward = [@math.cos(yaw), 0.0, @math.sin(yaw)]
   let right = [-forward[2], 0.0, forward[0]]
   let in_water = collider.in_water(position)
-  let mut velocity = speed * delta
-  if in_water {
-    velocity = velocity * 0.45
-  }
-  if input.fast {
-    velocity = velocity * 2.0
-  }
-  if input.sprinting() {
-    velocity = velocity * 2.0
-  }
+  let stride = input.stride(speed, delta)
+  let velocity = if in_water { stride * 0.45 } else { stride }
   let mut dx = 0.0
   let mut dz = 0.0
   if input.forward {
