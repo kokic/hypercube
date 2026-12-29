@@ -5,8 +5,19 @@ fn GameRuntime::tick(
   registry : @block.RenderRegistry,
   delta : Double,
 ) -> GameFrame {
+  let previous_tick = self.world.day_ticks().to_int()
   self.world.advance_time(delta)
+  // Only sweep this movement step, never a spawn, load or teleport between ticks.
+  let before = self.player_runtime.position()
+  let fall_speed = -self.player_runtime.velocity_y()
   let player = self.player_runtime.tick(delta)
+  self.emit_water_particles(before, fall_speed, player, delta)
+  let sunlight = Sunlight::at(self.world.day_ticks())
+  self.emit_vegetation_particles(player.position, previous_tick, sunlight)
+  self.emit_heat_particles(player.position, previous_tick)
+  self.ground_dust.observe(self.player_runtime, before, fall_speed, dust => {
+    self.emit_ground_dust(dust)
+  })
   let player_y = player.position[1].floor().to_int()
   let address = @level.BlockAddress::new(
     self.chunk_runtime.chunk_size,
@@ -25,6 +36,12 @@ fn GameRuntime::tick(
     player,
     inventory: self.inventory_view(),
     render_distance: self.chunk_runtime.render_distance(),
-    sunlight: Sunlight::at(self.world.day_ticks()),
+    sunlight,
+    overcast: !(self.world.weather() is Clear),
+    precipitation: self.precipitation.tick(
+      self.chunk_runtime,
+      player.position,
+      delta,
+    ),
   }
 }

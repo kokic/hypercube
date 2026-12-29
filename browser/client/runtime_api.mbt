@@ -22,6 +22,7 @@ pub fn register_runtime_api(
   if save is Some(payload) {
     game.load_save(payload)
   }
+  register_render_api(game)
   register_world_api(game)
   register_player_api(game)
   register_survival_api(game)

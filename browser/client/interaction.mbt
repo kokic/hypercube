@@ -20,12 +20,16 @@ fn GameRuntime::apply_use_action(
       ignore(self.player_runtime.eat(nutrition, saturation))
       []
     }
-    BreakBlock(..) =>
-      @level.apply_use_action(
-        self.chunk_runtime.chunk_map(),
-        self.chunk_runtime.chunk_size,
-        action,
-      )
+    BreakBlock(wx~, wy~, wz~) => {
+      let map = self.chunk_runtime.chunk_map()
+      let size = self.chunk_runtime.chunk_size
+      let before = @level.get_block_id(map, size, wx, wy, wz)
+      let keys = @level.apply_use_action(map, size, action)
+      if !keys.is_empty() && before is Some(id) {
+        self.emit_block_debris(id, wx, wy, wz)
+      }
+      keys
+    }
   }
 }
 
@@ -33,6 +37,7 @@ fn GameRuntime::apply_use_action(
 fn GameRuntime::apply_use_on_action(
   self : GameRuntime,
   action : @item.UseOnAction,
+  hit : @level.RaycastResult,
   slot : Int32,
 ) -> Unit {
   let player = self.player_runtime.snapshot()
@@ -40,16 +45,27 @@ fn GameRuntime::apply_use_on_action(
     self.chunk_runtime.chunk_map(),
     self.chunk_runtime.chunk_size,
     action,
-    player_pos=player.position,
+    player_pos=Array::from_fixed_array(player.position),
     entity_height=player.entity_height,
     entity_radius=player.entity_radius,
   )
   for change in changes {
     let pos = change.position
     self.chunk_runtime.mark_block_changed(pos.x, pos.y, pos.z)
-    if change.held_item is Some(item) {
-      let held = @player.HotbarSlot::new(item.name, item.category.tag())
-      ignore(self.player_runtime.set_hotbar_slot(slot, Some(held)))
+    match change.result {
+      Placed(added~, face~) =>
+        self.emit_placement_dust(
+          added,
+          pos,
+          face.normal(),
+          merged=added != change.id,
+        )
+      Replaced(held_item=Some(item)) => {
+        let held = @player.HotbarSlot::new(item.name, item.category.tag())
+        ignore(self.player_runtime.set_hotbar_slot(slot, Some(held)))
+        self.emit_bucket_particles(change, hit)
+      }
+      Replaced(held_item=None) => ()
     }
   }
 }
@@ -81,20 +97,7 @@ fn GameRuntime::interact(self : GameRuntime, secondary : Bool) -> Unit {
     }
     return
   }
-  guard selected is Some(item) else {
-    if self.raycast(camera) is Some(hit) {
-      ignore(
-        self.mob_runtime.request_zombie_0_navigation(
-          self.chunk_runtime.chunk_map(),
-          self.chunk_runtime.chunk_size,
-          hit.block[0],
-          hit.block[1],
-          hit.block[2],
-        ),
-      )
-    }
-    return
-  }
+  guard selected is Some(item) else { return }
   guard item.category == "item" || item.category == "block" else { return }
   guard self.raycast(camera, held=selected) is Some(hit) && !hit.prev.is_null() else {
     return
@@ -107,5 +110,5 @@ fn GameRuntime::interact(self : GameRuntime, secondary : Bool) -> Unit {
     previous,
     hit.click,
   )
-  self.apply_use_on_action(action, inventory.selected_hotbar_index)
+  self.apply_use_on_action(action, hit, inventory.selected_hotbar_index)
 }

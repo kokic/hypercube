@@ -16,6 +16,9 @@ fn register_world_api(game : GameRuntime) -> Unit {
     let block = @util.light_level_scale(@util.block_light(light))
     if sky > block { sky } else { block }
   })
+  @ffi.cast_global_set("mcSetDebrisPalette", (name, rgba, first, stride, w, h) => {
+    game.set_debris_palette(name, rgba, first, stride, w, h)
+  })
   @ffi.cast_global_set("mcPlayerView", () => game.player_view())
   @ffi.cast_global_set("mcInteract", (secondary : Bool) => {
     game.interact(secondary)

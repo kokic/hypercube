@@ -1,6 +1,6 @@
 ///|
 pub struct OutlineTarget {
-  pos : Array[Int32]
+  pos : FixedArray[Int32]
   internalId : UInt32
 }
 
@@ -18,11 +18,15 @@ const INTERACTION_DISTANCE : Double = 10.0
 const BLUEPRINT_PLACEMENT_DISTANCE : Double = 8.0
 
 ///|
-fn GameRuntime::player_camera(self : GameRuntime) -> @camera.Camera {
+fn GameRuntime::player_eye(self : GameRuntime) -> FixedArray[Double] {
   let position = self.player_runtime.position()
-  position[1] += @player.PLAYER_EYE_HEIGHT
+  [position[0], position[1] + @player.PLAYER_EYE_HEIGHT, position[2]]
+}
+
+///|
+fn GameRuntime::player_camera(self : GameRuntime) -> @camera.Camera {
   @camera.camera_from_yaw_pitch(
-    position,
+    self.player_eye(),
     self.player_runtime.yaw(),
     self.player_runtime.pitch(),
   )
@@ -63,7 +67,7 @@ fn GameRuntime::player_view(self : GameRuntime) -> PlayerView {
       camera.position[2].floor().to_int(),
     ),
     outline: target.map(hit => OutlineTarget::{
-      pos: hit.block,
+      pos: FixedArray::from_array(hit.block),
       internalId: hit.internal_id,
     }),
   }

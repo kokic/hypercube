@@ -39,25 +39,43 @@ pub fn initialize_global_constants() -> Unit {
   @ffi.cast_global_set("mcSpawnFallbackY", @player.SPAWN_FALLBACK_Y)
   @ffi.cast_global_set("mcSpawnYaw", @player.SPAWN_YAW)
   @ffi.cast_global_set("mcSpawnPitch", @player.SPAWN_PITCH)
-  @ffi.cast_global_set("mcOakLeavesDefaultTint", @block_genus.default_tint)
+  @ffi.cast_global_set(
+    "mcOakLeavesDefaultTint",
+    FixedArray::from_array(@block_genus.default_tint),
+  )
 }
 
 ///|
-/// Create the selected world and publish the complete browser client API.
+/// Reject an unrestorable save before creating or publishing any runtime.
 #export_name("launchGame")
 pub fn launch_game(
   seed : UInt32,
   world_type_name : String,
   height : Int32,
   save_text : String,
-) -> Unit {
-  launch_world(
-    seed,
-    world_type_name,
-    height,
-    save_text,
-    @client.LaunchMode::Play,
-  )
+) -> Bool {
+  @client.clear_save_api()
+  let (world_type, save) = if save_text.is_empty() {
+    guard @level.world_type_from_name(world_type_name) is Some(kind) else {
+      return false
+    }
+    if kind is Design {
+      return false
+    }
+    if kind is Infinite && kind.resolve_height(height) != height {
+      return false
+    }
+    (kind, None)
+  } else {
+    guard @save.decode_save_payload(save_text) is Some(payload) &&
+      payload.matches_world(seed, world_type_name, height) else {
+      return false
+    }
+    (payload.world.world_type, Some(payload))
+  }
+  let world = @level.World::new(seed~, world_type~, height~)
+  launch_world(world, save, @client.LaunchMode::Play)
+  true
 }
 
 ///|
@@ -65,7 +83,9 @@ pub fn launch_game(
 /// entities and no save-slot integration. Blueprints are the only persistence.
 #export_name("launchDesigner")
 pub fn launch_designer() -> Unit {
-  launch_world(0U, "Design", 0, "", @client.LaunchMode::Design)
+  @client.clear_save_api()
+  let world = @level.World::new(seed=0U, world_type=Design)
+  launch_world(world, None, @client.LaunchMode::Design)
 }
 
 ///|
@@ -78,35 +98,21 @@ pub fn decode_save_summary(text : String) -> @save.SaveSummary? {
 
 ///|
 fn launch_world(
-  seed : UInt32,
-  world_type_name : String,
-  height : Int32,
-  save_text : String,
+  world : @level.World,
+  save : @save.SavePayload?,
   mode : @client.LaunchMode,
 ) -> Unit {
-  let world_type = @level.world_type_from_name(world_type_name)
-  let world = @level.World::new(seed~, world_type~, height~)
   let initial_chunk = world.generate_chunk(0, 0, 0)
   let mob_runtime = @mob.MobRuntime::new()
-  initialize_client(world, initial_chunk.tile_map, save_text, mob_runtime, mode)
-  match mode {
-    @client.LaunchMode::Play => mob_runtime.install_default_demo(world)
-    @client.LaunchMode::Design => ()
+  if mode is Play && save is None {
+    mob_runtime.install_default_demo(world)
   }
-}
-
-///|
-/// Publish configuration before callable APIs so browser startup observes a
-/// complete, consistent client contract.
-fn initialize_client(
-  world : @level.World,
-  chunk_data : Array[UInt32],
-  save_text : String,
-  mob_runtime : @mob.MobRuntime,
-  mode : @client.LaunchMode,
-) -> Unit {
-  // Register the browser API by domain boundary. Each `mc*` name has exactly one owner in the client package.
-  @client.register_render_api()
   @client.register_gameplay_api(world)
-  @client.register_runtime_api(world, chunk_data, save_text, mob_runtime, mode)
+  @client.register_runtime_api(
+    world,
+    initial_chunk.tile_map,
+    save,
+    mob_runtime,
+    mode,
+  )
 }

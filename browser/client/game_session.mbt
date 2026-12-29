@@ -37,5 +37,13 @@ fn GameRuntime::new(
     @player.SPAWN_YAW,
     @player.SPAWN_PITCH,
   )
-  { world, chunk_runtime, player_runtime, mob_runtime, }
+  {
+    world,
+    chunk_runtime,
+    player_runtime,
+    ground_dust: @player.GroundDustTrail::new(),
+    precipitation: PrecipitationBatch::new(),
+    mob_runtime,
+    debris_palettes: Map([]),
+  }
 }

@@ -28,7 +28,9 @@ npm run serve
 The `launchGame` browser entry point selects the world type (`browser/main.mbt`):
 
 ```js
-launchGame(seed, "Infinite", height, saveText)
+if (!launchGame(seed, "Infinite", height, saveText)) {
+  throw new Error("Cannot restore this world");
+}
 ```
 
 Supported play-world names:

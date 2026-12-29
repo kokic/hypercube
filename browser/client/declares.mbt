@@ -8,6 +8,8 @@ pub struct GameFrame {
   inventory : InventoryView
   render_distance : Int32
   sunlight : Sunlight
+  overcast : Bool
+  precipitation : @ffi.Float32Array
 }
 
 ///|
@@ -18,5 +20,8 @@ pub struct GameRuntime {
   world : @level.World
   chunk_runtime : @chunk.ChunkRuntime
   player_runtime : @player.PlayerRuntime
+  priv ground_dust : @player.GroundDustTrail
+  priv precipitation : PrecipitationBatch
   mob_runtime : @mob.MobRuntime
+  priv debris_palettes : Map[String, Array[Int32]]
 }

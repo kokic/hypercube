@@ -1,28 +1,84 @@
 ///|
-/// Publish pure camera, matrix, quaternion, mesh, and GLTF rendering APIs.
-pub fn register_render_api() -> Unit {
+fn crossed_pose_marker(
+  previous : Float,
+  current : Float,
+  marker : Float,
+) -> Bool {
+  if previous > current {
+    previous < marker || marker <= current
+  } else {
+    previous < marker && marker <= current
+  }
+}
+
+///|
+/// Publish camera, mesh, particle and GLTF rendering APIs.
+fn register_render_api(game : GameRuntime) -> Unit {
   @ffi.cast_global_set("mcCameraFromYawPitch", @camera.camera_from_yaw_pitch)
   @ffi.cast_global_set("mcUpVector", @camera.up_vector)
 
+  clear_particles()
+  @ffi.cast_global_set("mcEmitParticle", emit_particle)
+  @ffi.cast_global_set("mcParticleFrame", particle_frame)
+  @ffi.cast_global_set("mcClearParticles", clear_particles)
   @ffi.cast_global_set("mcBlocks", @block.render_registry)
 
   @ffi.cast_global_set(
     "mcGetRenderBlockByInternalId", @block.get_render_block_by_internal_id,
   )
   @ffi.cast_global_set("mcBuildUiItemMesh", @ui.build_ui_item_mesh)
+  @ffi.cast_global_set("mcMeshFloats", (values : Array[Float]) => {
+    let buffer = @ffi.Float32Array::new(values.length())
+    let data = buffer.as_array()
+    for i, value in values {
+      data[i] = value.to_double()
+    }
+    buffer
+  })
   @ffi.cast_global_set("mcLoadBlockGltfModels", (on_done : (String) -> Unit) => {
     @gltf.load_block_gltf_models(@block.block_gltf_specs(), on_done)
   })
   @ffi.cast_global_set("mcCreateGltfRenderer", (gpu, configs, sample_light) => {
     @gltf.create_gltf_renderer(gpu, configs, sample_light~)
   })
-  @ffi.cast_global_set("mcUpdateGltfRenderer", @gltf.update_gltf_renderer)
+  let rabbit_hop = @mob.rabbit_spec().walk_animation
+  @ffi.cast_global_set("mcUpdateGltfRenderer", (renderer, delta) => {
+    let eye = game.player_eye()
+    let chunks = game.chunk_runtime
+    @gltf.update_gltf_renderer(
+      renderer,
+      delta,
+      paused=id => game.mob_runtime.stride_paused(id),
+      adjust_pose=(id, loop_clip, model, pose) => {
+        game.mob_runtime.pose_glance(
+          id,
+          loop_clip,
+          model,
+          pose,
+          delta,
+          eye,
+          chunks.chunk_map,
+          chunks.chunk_size,
+        )
+      },
+      on_pose=(id, clip, previous, current, model, nodes) => {
+        if clip == rabbit_hop {
+          if crossed_pose_marker(previous, current, 0.425F) &&
+            game.mob_runtime.is_moving(id) {
+            game.emit_rabbit_dust(model, nodes)
+          }
+        } else {
+          emit_snow_powder(clip, previous, current, model, nodes)
+        }
+      },
+    )
+  })
   @ffi.cast_global_set("mcRenderGltfRenderer", (
     renderer,
     view,
     view_projection,
-    camera_position,
-    fog_color,
+    camera_position : FixedArray[Double],
+    fog_color : FixedArray[Double],
     fog_near,
     fog_far,
     submit_blend,
@@ -31,8 +87,8 @@ pub fn register_render_api() -> Unit {
       renderer,
       view,
       view_projection,
-      camera_position,
-      fog_color,
+      Array::from_fixed_array(camera_position),
+      Array::from_fixed_array(fog_color),
       fog_near,
       fog_far,
       submit_blend~,

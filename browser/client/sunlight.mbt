@@ -1,7 +1,7 @@
 ///|
 /// A single solar sample drives the sky palette, terrain and entity lighting.
 pub struct Sunlight {
-  direction : Array[Double]
+  direction : FixedArray[Double]
   daylight : Double
   intensity : Float
 }

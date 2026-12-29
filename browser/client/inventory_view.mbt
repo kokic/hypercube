@@ -18,12 +18,14 @@ fn collect_inventory_items() -> Array[@ui.UiItemView] {
 pub struct InventoryView {
   game_mode : String
   selected_hotbar_index : Int32
-  hotbar_slots : Array[@ui.UiItemView?]
+  hotbar_slots : FixedArray[@ui.UiItemView?]
   inventory_open : Bool
 }
 
 ///|
-let inventory_items : Array[@ui.UiItemView] = collect_inventory_items()
+let inventory_items : FixedArray[@ui.UiItemView] = FixedArray::from_array(
+  collect_inventory_items(),
+)
 
 ///|
 let ui_items_by_key : Map[(String, String), @ui.UiItemView] = {
@@ -65,8 +67,8 @@ fn GameRuntime::inventory_view(self : GameRuntime) -> InventoryView {
   {
     game_mode: snapshot.game_mode,
     selected_hotbar_index: snapshot.selected_hotbar_index,
-    hotbar_slots: snapshot.hotbar_slots.map(slot => {
-      slot.bind(slot => resolve_ui_item(slot.name, slot.category))
+    hotbar_slots: FixedArray::makei(snapshot.hotbar_slots.length(), i => {
+      snapshot.hotbar_slots[i].bind(slot => resolve_ui_item(slot.name, slot.category))
     }),
     inventory_open: snapshot.inventory_open,
   }

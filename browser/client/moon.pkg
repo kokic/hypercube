@@ -1,6 +1,7 @@
 import {
   "moonbitlang/core/hashmap",
   "moonbitlang/core/math",
+  "moonbitlang/core/random",
   "kokic/cubical/ffi",
   "kokic/mooncraft/block",
   "kokic/mooncraft/player",
