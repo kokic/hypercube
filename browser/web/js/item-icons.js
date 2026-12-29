@@ -5,7 +5,7 @@ import {
   mcMat4LookAt,
   mcMat4Mul,
 } from "virtual:mooncraft-camera";
-import { createBlockAtlasTexture } from "./block-textures.js";
+import { createBlockAtlasTexture, createBlockBuffers } from "./block-textures.js";
 
 const ICON_BASE_SIZE = 32;
 const ICON_DEFAULT_CANVAS_SIZE = 256;
@@ -58,19 +58,12 @@ class ItemIconRenderer {
     if (!Number.isFinite(internalId)) throw new Error(`mcGetInternalIdByName failed for ${item.name}`);
     const mesh = window.mcBuildUiItemMesh(window.mcBlocks, internalId);
     if (!mesh) throw new Error("mcBuildUiItemMesh returned null");
-    const atlasUvs = new Float32Array(mesh.uvs.length);
-    for (let i = 0; i < mesh.layers.length; i++) {
-      const rect = textures.rectByIndex[mesh.layers[i]];
-      atlasUvs[i * 2] = rect.u0 + mesh.uvs[i * 2] * (rect.u1 - rect.u0);
-      atlasUvs[i * 2 + 1] = rect.v0 + mesh.uvs[i * 2 + 1] * (rect.v1 - rect.v0);
-    }
     const useLeaf = item.material === "tinted_leaf";
-    const data = [Float32Array.from(mesh.positions), Float32Array.from(mesh.colors), atlasUvs];
-    if (!useLeaf) data.push(Float32Array.from(mesh.normals));
-    const buffers = data.map(values => gpu.buffer(values));
+    const buffers = createBlockBuffers(gpu, textures, mesh);
+    if (!useLeaf) buffers.push(gpu.buffer(window.mcMeshFloats(mesh.normals)));
     gpu.begin([0, 0, 0, 0]);
     gpu.draw(useLeaf ? "leaf" : "item", buffers, mesh.count, {
-      mvp: this.mvpMatrix, params: [1000, 2000, 0, 0],
+      mvp: this.mvpMatrix, params: [1000, 2000, 0, 0], sun: [0, 0, 0, 1],
       tint: window.mcOakLeavesDefaultTint.slice(0, 3), material: [0, 0, 0, 1],
     }, this.atlas, undefined, { cullMode: "none" });
     gpu.end();
@@ -138,4 +131,15 @@ export function drawItemSlot(canvas, textures, item, { alpha = true, ...options 
     return;
   }
   drawItemIcon(ctx, textures, item, options);
+  if (item.count > 1) {
+    const unit = Math.min(canvas.width, canvas.height) / 20;
+    ctx.save();
+    ctx.font = `bold ${7 * unit}px monospace`;
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#222";
+    ctx.fillText(String(item.count), canvas.width - unit, canvas.height - 2 * unit);
+    ctx.fillStyle = "#fff";
+    ctx.fillText(String(item.count), canvas.width - 2 * unit, canvas.height - 3 * unit);
+    ctx.restore();
+  }
 }

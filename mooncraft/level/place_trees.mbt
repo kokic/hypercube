@@ -56,7 +56,7 @@ pub let desert_lakes_tree_params : PlacementParams = PlacementParams::{
 }
 
 ///|
-fn sample_oak_cell_offset(
+fn sample_vegetation_cell_offset(
   cell_x : Int32,
   cell_z : Int32,
   spacing : Int32,
@@ -70,35 +70,40 @@ fn sample_oak_cell_offset(
 }
 
 ///|
+fn vegetation_density_at_anchor(
+  noise : @util.PerlinNoise,
+  wx : Int32,
+  wz : Int32,
+  params : PlacementParams,
+) -> Double? {
+  let spacing = params.min_spacing
+  let jitter = if spacing <= 1 {
+    0.0
+  } else {
+    let cell_x = @util.floor_div(wx, spacing)
+    let cell_z = @util.floor_div(wz, spacing)
+    let (ox, oz) = sample_vegetation_cell_offset(cell_x, cell_z, spacing)
+    guard wx == cell_x * spacing + ox && wz == cell_z * spacing + oz else {
+      return None
+    }
+    @util.Noise::fast(cell_x * 961748927 + cell_z * 982451653 + 719) * 0.22
+  }
+  Some(
+    noise.gen2d(wx.to_double() * params.freq, wz.to_double() * params.freq) +
+    jitter,
+  )
+}
+
+///|
 pub fn should_place_oak(
   noise : @util.PerlinNoise,
   wx : Int32,
   wz : Int32,
   params : PlacementParams,
 ) -> Bool {
-  if params.min_spacing <= 1 {
-    noise.gen2d(wx.to_double() * params.freq, wz.to_double() * params.freq) >
-    params.threshold
-  } else {
-    let cell_x = @util.floor_div(wx, params.min_spacing)
-    let cell_z = @util.floor_div(wz, params.min_spacing)
-    let (ox, oz) = sample_oak_cell_offset(cell_x, cell_z, params.min_spacing)
-    let target_x = cell_x * params.min_spacing + ox
-    let target_z = cell_z * params.min_spacing + oz
-    if wx != target_x || wz != target_z {
-      false
-    } else {
-      let density = noise.gen2d(
-        target_x.to_double() * params.freq,
-        target_z.to_double() * params.freq,
-      )
-      let cell_jitter = @util.Noise::fast(
-          cell_x * 961748927 + cell_z * 982451653 + 719,
-        ) *
-        0.22
-      density + cell_jitter > params.threshold
-    }
-  }
+  vegetation_density_at_anchor(noise, wx, wz, params).map_or(false, density => {
+    density > params.threshold
+  })
 }
 
 ///|
@@ -197,8 +202,8 @@ pub fn place_oak_trees_in_chunk(
     internal_id == @block.lookup_by_name("grass").unwrap().internal_id()
   },
 ) -> Unit {
-  apply_pending_to_chunk(chunk)
-  let region = ChunkRegion::new(chunk)
+  world.apply_pending_to_chunk(chunk)
+  let region = ChunkRegion::new(world, chunk)
   let air = @schema.AIR_ID
   for rx in 0..<CHUNK_X_SIZE {
     for rz in 0..<CHUNK_Z_SIZE {
@@ -242,8 +247,8 @@ fn place_biome_trees_in_chunk_with_biome(
   surface_biome_at : (Int32, Int32) -> @biome.Biome,
   is_grass : (UInt32) -> Bool,
 ) -> Unit {
-  apply_pending_to_chunk(chunk)
-  let region = ChunkRegion::new(chunk)
+  world.apply_pending_to_chunk(chunk)
+  let region = ChunkRegion::new(world, chunk)
 
   // blocks
   let air = @schema.AIR_ID

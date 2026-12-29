@@ -15,7 +15,7 @@ pub struct PlayerRuntime {
   mut yaw_intent : Double
   mut pitch_intent : Double
   mut velocity_y : Double
-  mut fall_distance : Double
+  mut fall_start_y : Double?
   mut on_ground : Bool
   mut flying : Bool
   mut vitals : Vitals
@@ -60,7 +60,7 @@ pub fn PlayerRuntime::new(
     yaw_intent: 0.0,
     pitch_intent: 0.0,
     velocity_y: 0.0,
-    fall_distance: 0.0,
+    fall_start_y: None,
     on_ground: false,
     flying: false,
     vitals: Vitals::full(),
@@ -112,7 +112,7 @@ pub fn PlayerRuntime::restore(
   self.pitch = clamp_pitch(pitch)
   self.clear_input()
   self.velocity_y = velocity_y
-  self.fall_distance = 0.0
+  self.fall_start_y = None
   self.flying = false
   if vitals is Some(value) {
     self.vitals = value
@@ -129,6 +129,7 @@ pub fn PlayerRuntime::teleport(
   z : Double,
 ) -> PlayerSnapshot {
   self.position = [x, y, z]
+  self.fall_start_y = None
   self.clear_input()
   self.snapshot()
 }
@@ -162,14 +163,21 @@ pub fn PlayerRuntime::tick(
     self.world_min_y,
     game_mode,
     self.velocity_y,
-    self.fall_distance,
+    self.fall_start_y,
     self.flying,
   )
+  let pace : MovementPace = if motion.position[0] == self.position[0] &&
+    motion.position[2] == self.position[2] {
+    Idle
+  } else if self.move_intent.sprinting() {
+    Sprint
+  } else {
+    Walk
+  }
   self.position = motion.position
   self.velocity_y = motion.velocity_y
   self.on_ground = motion.on_ground
-  self.fall_distance = if motion.on_ground { 0.0 } else { motion.fall_distance }
-  let input = self.move_intent
+  self.fall_start_y = if motion.on_ground { None } else { motion.fall_start_y }
   let ctx = collect_vitals_context(
     self.chunk_map,
     self.chunk_size,
@@ -178,11 +186,10 @@ pub fn PlayerRuntime::tick(
     self.entity_radius,
     self.world_min_y,
     game_mode,
-    input.forward || input.back || input.left || input.right,
-    input.sprint && input.forward,
+    pace,
     motion.jumped,
     motion.on_ground,
-    motion.fall_distance,
+    motion.fall_start_y.map_or(0.0, start_y => start_y - self.position[1]),
   )
   self.vitals = self.vitals.tick(ctx, delta)
   self.snapshot()

@@ -3,7 +3,8 @@ struct LightColumn {
   opacity : FixedArray[Byte]
   luminance : FixedArray[Byte]
   sky : FixedArray[Byte]
-  seeds : FixedArray[Int32]
+  sky_seeds : FixedArray[Int32]
+  emitters : FixedArray[Int32]
 }
 
 ///|
@@ -71,10 +72,10 @@ fn LightCache::refresh_shaft(
     let next = direct_sky_below(above, column.opacity[i].to_int()).to_byte()
     let chunk = i / (plane * self.size)
     if column.sky[i] > 0 {
-      column.seeds[chunk] = column.seeds[chunk] - 1
+      column.sky_seeds[chunk] = column.sky_seeds[chunk] - 1
     }
     if next > 0 {
-      column.seeds[chunk] = column.seeds[chunk] + 1
+      column.sky_seeds[chunk] = column.sky_seeds[chunk] + 1
     }
     column.sky[i] = next
   }
@@ -88,12 +89,14 @@ pub fn LightCache::update_column(
   z : Int32,
 ) -> Unit {
   let cells = self.size * self.size * self.size
-  let count = (self.max_cy - self.min_cy + 1) * cells
+  let height = self.max_cy - self.min_cy + 1
+  let count = height * cells
   let column = LightColumn::{
     opacity: FixedArray::make(count, MAX_LIGHT.to_byte()),
     luminance: FixedArray::make(count, 0),
     sky: FixedArray::make(count, 0),
-    seeds: FixedArray::make(self.max_cy - self.min_cy + 1, 0),
+    sky_seeds: FixedArray::make(height, 0),
+    emitters: FixedArray::make(height, 0),
   }
   for cy in self.min_cy..<=self.max_cy {
     guard chunks.get(chunk_key_by_chunk_xyz(x, cy, z)) is Some(data) else {
@@ -106,7 +109,8 @@ pub fn LightCache::update_column(
       column.opacity[index] = opacity
       column.luminance[index] = luminance
       if luminance > 0 {
-        column.seeds[cy - self.min_cy] = column.seeds[cy - self.min_cy] + 1
+        let chunk = cy - self.min_cy
+        column.emitters[chunk] = column.emitters[chunk] + 1
       }
     }
   }
@@ -137,10 +141,10 @@ pub fn LightCache::update_block(
   column.opacity[index] = opacity
   let chunk = index / (self.size * self.size * self.size)
   if column.luminance[index] > 0 {
-    column.seeds[chunk] = column.seeds[chunk] - 1
+    column.emitters[chunk] = column.emitters[chunk] - 1
   }
   if luminance > 0 {
-    column.seeds[chunk] = column.seeds[chunk] + 1
+    column.emitters[chunk] = column.emitters[chunk] + 1
   }
   column.luminance[index] = luminance
   if changed {
@@ -159,31 +163,40 @@ pub fn LightCache::remove_column(
 }
 
 ///|
-/// Fully sky-lit buffers and fully opaque, non-emitting buffers have exact
-/// solutions without flooding. Include padding so boundary faces stay correct.
+/// Full sky is uniform only if no emitter can reach the padded output.
 pub fn LightCache::uniform_light(self : LightCache, key : String) -> Bytes? {
+  let pad = self.size + 2
+  let cells = pad * pad * pad
+  if USE_FIXED_LIGHT {
+    return Some(Bytes::make(cells, @util.pack_light(MAX_LIGHT, MAX_LIGHT)))
+  }
   let (cx, cy, cz) = chunk_xyz_by_chunk_key(key)
   let halo = (MAX_LIGHT + self.size - 1) / self.size
-  let mut has_source = false
+  // The padding above the world is open sky even over a solid top layer.
+  let open_top = cy == self.max_cy
+  let mut has_sky = open_top
+  let mut has_emitter = false
   for x in (cx - halo)..<=(cx + halo) {
     for z in (cz - halo)..<=(cz + halo) {
       guard self.columns.get(chunk_column_key_by_chunk_xz(x, z)) is Some(column) else {
         continue
       }
       for y in (cy - halo)..<=(cy + halo) {
-        if y >= self.min_cy &&
-          y <= self.max_cy &&
-          column.seeds[y - self.min_cy] > 0 {
-          has_source = true
-        }
+        guard y >= self.min_cy && y <= self.max_cy else { continue }
+        let chunk = y - self.min_cy
+        has_sky = has_sky || column.sky_seeds[chunk] > 0
+        has_emitter = has_emitter ||
+          (ENABLE_TORCH_LIGHTING && column.emitters[chunk] > 0)
       }
     }
   }
-  let pad = self.size + 2
-  guard has_source else { return Some(Bytes::make(pad * pad * pad, 0)) }
+  guard has_sky || has_emitter else { return Some(Bytes::make(cells, 0)) }
+  // Smoothed padding also samples cells outside the padded output.
+  guard !ENABLE_SMOOTH_LIGHTING else { return None }
   let plane = self.size * self.size
-  let mut dark = true
-  let mut bright = true
+  let full = MAX_LIGHT.to_byte()
+  let mut dark = !open_top
+  let mut bright = !has_emitter
   for x in -1..<=self.size {
     for z in -1..<=self.size {
       let wx = cx * self.size + x
@@ -192,13 +205,16 @@ pub fn LightCache::uniform_light(self : LightCache, key : String) -> Bytes? {
       let nz = @util.floor_div(wz, self.size)
       let column = self.columns.get(chunk_column_key_by_chunk_xz(nx, nz))
       for y in -1..<=self.size {
+        if open_top && y == self.size {
+          continue
+        }
         let index = (cy * self.size + y - self.min_cy * self.size) * plane +
           (wz - nz * self.size) * self.size +
           wx -
           nx * self.size
         if column is Some(data) && index >= 0 && index < data.sky.length() {
-          dark = dark && data.opacity[index] == 15 && data.luminance[index] == 0
-          bright = bright && data.sky[index] == 15
+          dark = dark && data.opacity[index] == full && data.luminance[index] == 0
+          bright = bright && data.sky[index] == full
         } else {
           bright = false
         }
@@ -206,5 +222,6 @@ pub fn LightCache::uniform_light(self : LightCache, key : String) -> Bytes? {
       }
     }
   }
-  Some(Bytes::make(pad * pad * pad, if bright { 15 } else { 0 }))
+  let light : Byte = if bright { @util.pack_light(MAX_LIGHT, 0) } else { 0 }
+  Some(Bytes::make(cells, light))
 }

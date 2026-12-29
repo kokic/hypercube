@@ -94,13 +94,31 @@ pub fn HorizontalFacing::face_layer(
 }
 
 ///|
+/// Side faces turn with their layer mapping. The two caps keep their layers
+/// but have opposite U axes, so their quarter turns have opposite signs.
+fn horizontal_cap_uv(face : @shape.FaceName, state : UInt32) -> (Bool, Bool) {
+  match (face, state) {
+    (PosY | NegY, 1) => (false, true)
+    (PosY, 2) | (NegY, 3) => (true, false)
+    (NegY, 2) | (PosY, 3) => (true, true)
+    _ => (false, false)
+  }
+}
+
+///|
 pub let horizontal_facing_model : @shape.Model = @shape.Model::{
   face_layer: fn(info : @shape.FaceSource, world_face : @shape.FaceName) {
     HorizontalFacing::face_layer(info.faces, info.state, world_face)
   },
   face_box: default_model.face_box,
-  uv_rect: default_model.uv_rect,
-  rotate_uv: default_model.rotate_uv,
+  uv_rect: fn(info, face) {
+    let (_, flip) = horizontal_cap_uv(face, info.state)
+    uv_rect_with_flips(flip, flip)
+  },
+  rotate_uv: fn(info, face) {
+    let (rotate, _) = horizontal_cap_uv(face.name, info.state)
+    rotate
+  },
   double_sided: default_model.double_sided,
   face_visible: default_model.face_visible,
   emit_mesh: default_model.emit_mesh,

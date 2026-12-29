@@ -15,7 +15,7 @@ pub fn scene_lighting(bounds : Array[Double]) -> Lighting {
   for i in 0..<3 {
     direction[i] /= length
   }
-  let center = [
+  let center : FixedArray[Double] = [
     (bounds[0] + bounds[3]) * 0.5,
     (bounds[1] + bounds[4]) * 0.5,
     (bounds[2] + bounds[5]) * 0.5,
@@ -25,7 +25,7 @@ pub fn scene_lighting(bounds : Array[Double]) -> Lighting {
   let dz = bounds[5] - bounds[2]
   let radius = (dx * dx + dy * dy + dz * dz).sqrt().max(1.0) * 0.5 + 2.0
   let distance = radius + 10.0
-  let eye = [
+  let eye : FixedArray[Double] = [
     center[0] + direction[0] * distance,
     center[1] + direction[1] * distance,
     center[2] + direction[2] * distance,

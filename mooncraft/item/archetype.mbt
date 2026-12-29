@@ -24,8 +24,11 @@ pub fn shovel_use_on(
       wx=x,
       wy=y,
       wz=z,
-      expected=BlockSelector::AnyOf(["grass", "pre-classic.grass"]),
-      neo=BlockSelector::Exact("grass_path"),
+      expected=AnyOf([
+        "grass", "pre-classic.grass", "grass_snow", "classic.grass_snow",
+      ]),
+      block="grass_path",
+      held_item=None,
       require_above_air=true,
     )
   } else {

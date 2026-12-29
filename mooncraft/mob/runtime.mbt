@@ -3,18 +3,37 @@
 priv struct MobFrame {
   spawns : Array[@gltf.GltfEntityConfig]
   snapshots : Array[@entity.EntitySnapshot]
+  requests : Array[(String, @gltf.AnimationRequest)]
   animations : Array[(String, String)]
+}
+
+///|
+pub fn MobRuntime::is_moving(self : MobRuntime, id : String) -> Bool {
+  self.entity_runtime.is_moving(id)
+}
+
+///|
+pub fn MobRuntime::stride_paused(self : MobRuntime, id : String) -> Bool {
+  // A first order can take several frames to plan too, but its idle pose
+  // or explicitly previewed clip should keep playing during that search.
+  self.path_searches.contains(id) && self.is_moving(id)
 }
 
 ///|
 fn MobRuntime::advance(self : MobRuntime, delta : Double) -> MobFrame {
   let spawns = self.pending_render_configs.copy()
   self.pending_render_configs.clear()
+  let requests = self.animation_requests.iter().to_array()
+  self.animation_requests.clear()
   let animations : Array[(String, String)] = []
   // AI drains navigation requests; let a new order interrupt the swing first.
   self.tick_zombie_attack(delta, animations)
   let events = self.tick_ai()
-  events.append(self.entity_runtime.tick(delta))
+  // A replacement search is anchored at the current position. Keep the old
+  // route paused there until the result, so a failed order can resume it.
+  events.append(
+    self.entity_runtime.tick(delta, paused=id => self.path_searches.contains(id)),
+  )
   for event in events {
     let transition = match event {
       MovementStarted(id) => Some((id, true))
@@ -29,11 +48,16 @@ fn MobRuntime::advance(self : MobRuntime, delta : Double) -> MobFrame {
       continue
     }
     let spec = mob_spec(kind)
-    animations.push(
-      (id, if moving { spec.walk_animation } else { spec.idle_animation }),
-    )
+    let animation = if moving {
+      spec.walk_animation
+    } else if event is MovementCompleted(_) {
+      spec.arrival_animation.unwrap_or(spec.idle_animation)
+    } else {
+      spec.idle_animation
+    }
+    animations.push((id, animation))
   }
-  { spawns, snapshots: self.entity_runtime.snapshots(), animations, }
+  { spawns, snapshots: self.entity_runtime.snapshots(), requests, animations, }
 }
 
 ///|
@@ -43,4 +67,5 @@ pub fn MobRuntime::tick(
   delta : Double,
 ) -> Unit {
   self.advance(delta).apply(renderer)
+  self.render_demo_ride(renderer)
 }

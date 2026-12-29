@@ -3,7 +3,3 @@ import {
   "moonbitlang/core/json",
   "kokic/mooncraft/block",
 }
-
-import {
-  "moonbitlang/core/test",
-} for "wbtest"

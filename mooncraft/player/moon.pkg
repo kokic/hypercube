@@ -3,10 +3,7 @@ import {
   "moonbitlang/core/math",
   "kokic/cubical/core/schema",
   "kokic/mooncraft/block",
+  "kokic/mooncraft/item",
   "kokic/mooncraft/level",
   "kokic/cubical/block/shape",
 }
-
-import {
-  "moonbitlang/core/test",
-} for "wbtest"

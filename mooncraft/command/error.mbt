@@ -7,11 +7,16 @@ priv suberror CommandError {
   UnknownCommand(String)
   EmptyCommand
   InvalidBuildingType
+  DesignOnly
+  UnknownBlock(String)
+  RegionTooLarge
+  UnloadedRegion
   NoBlockInSight
   UnloadedStructure
   UnloadedTerrain
   InvalidGameMode
   UnsupportedMob
+  MobMoving(String)
   DuplicateEntity
 }
 
@@ -24,11 +29,20 @@ impl Show for CommandError with fn to_string(self) {
     UnknownCommand(command) => "Unknown command: \{command}"
     EmptyCommand => "Command cannot be empty"
     InvalidBuildingType => "Invalid building type"
+    DesignOnly => "Region editing is only available in a design world"
+    UnknownBlock(name) => "Unknown block: \{name}"
+    RegionTooLarge => "Region exceeds the limit of \{REGION_MAX_VOLUME} blocks"
+    UnloadedRegion => "Region extends into an unloaded chunk"
     NoBlockInSight => "No block in sight"
     UnloadedStructure => "Structure extends into an unloaded chunk"
     UnloadedTerrain => "extends into an unloaded chunk"
-    InvalidGameMode => "Game mode must be creative, survival, or spectator"
+    InvalidGameMode => {
+      let modes = @player.game_modes
+      let last = modes.length() - 1
+      "Game mode must be \{modes[:last].join(", ")}, or \{modes[last]}"
+    }
     UnsupportedMob => "Entity type must be a supported mob"
+    MobMoving(id) => "Wait for \{id} to stop moving before playing an action"
     DuplicateEntity => "An entity with that id already exists"
   }
 }

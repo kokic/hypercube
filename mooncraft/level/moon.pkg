@@ -15,9 +15,4 @@ import {
   "kokic/cubical/ffi",
 }
 
-import {
-  "moonbitlang/core/hashmap",
-  "moonbitlang/core/test",
-} for "wbtest"
-
 pkgtype(kind: "foreign_library")

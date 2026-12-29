@@ -40,28 +40,69 @@ fn GltfRenderer::load_texture(
 }
 
 ///|
-fn GltfAsset::animation_index(self : GltfAsset, name : String) -> Int32 {
+fn GltfAsset::animation_index(self : GltfAsset, name : String) -> Int32? {
   if name == "none" {
-    return -1
+    return Some(-1)
   }
-  for index, animation in self.animations {
-    if animation.name == name {
-      return index
-    }
-  }
-  if self.animations.length() > 0 {
-    0
-  } else {
-    -1
-  }
+  self.animations.search_by(clip => clip.name == name)
 }
 
 ///|
-fn GltfRenderer::create_instance(
-  self : GltfRenderer,
-  config : GltfEntityConfig,
-  asset : GltfAsset,
+fn GltfAsset::resolve_animation(
+  self : GltfAsset,
+  request : AnimationRequest,
+  one_shot : (String, String)?,
+) -> (Int32, Int32?)? {
+  let (name, next) = match (request, one_shot) {
+    (Once(name, next), _) => (name, next)
+    (Named(name), Some((once, next))) if name == once => (name, next)
+    (Named(name), _) => return self.animation_index(name).map(index => (index, None))
+  }
+  guard self.animation_index(name) is Some(index) && index >= 0 &&
+    self.animation_index(next) is Some(return_to) else { return None }
+  Some((index, Some(return_to)))
+}
+
+///|
+fn PendingGltfEntity::new(config : GltfEntityConfig) -> PendingGltfEntity {
+  { config, requests: [Named(config.animation)] }
+}
+
+///|
+fn PendingGltfEntity::request_animation(
+  self : PendingGltfEntity,
+  request : AnimationRequest,
 ) -> Unit {
+  // Until the clips arrive, only the last occurrence of each request can win.
+  if self.requests.last() == Some(request) {
+    return
+  }
+  if self.requests.search(request) is Some(index) {
+    ignore(self.requests.remove(index))
+  }
+  self.requests.push(request)
+}
+
+///|
+fn PendingGltfEntity::initial_animation(
+  self : PendingGltfEntity,
+  asset : GltfAsset,
+) -> (Int32, Int32?) {
+  for request in self.requests.rev_iter() {
+    if asset.resolve_animation(request, self.config.one_shot) is Some(playback) {
+      return playback
+    }
+  }
+  (-1, None)
+}
+
+///|
+fn GltfInstance::new(
+  entity : PendingGltfEntity,
+  asset : GltfAsset,
+) -> GltfInstance {
+  let config = entity.config
+  let (animation_index, return_to) = entity.initial_animation(asset)
   let rotation = [0.0, 0.0, 0.0, 1.0]
   ignore(@camera.quat_normalize(rotation, config.rotation))
   ignore(@camera.quat_apply_yaw_offset(rotation, rotation, @math.PI))
@@ -77,16 +118,34 @@ fn GltfRenderer::create_instance(
     base_model_rotation: rotation.copy(),
     node_local: asset.nodes.map(_ => @camera.mat4_create()),
     node_world: asset.nodes.map(_ => @camera.mat4_create()),
-    animation_index: asset.animation_index(config.animation),
+    animation_index,
+    return_to,
     animation_time: 0.0F,
     animation_speed: Float::from_double(config.speed),
     animation_looped: config.looped,
+    one_shot: config.one_shot,
+    blend: if config.blend_seconds > 0.0 {
+      Some({ duration: config.blend_seconds, current: None, transition: None, })
+    } else {
+      None
+    },
     default_texture: None,
     texture_by_index: @hashmap.HashMap([]),
     texture_by_name: @hashmap.HashMap([]),
   }
-  self.instances.push(instance)
   instance.update(0.0)
+  instance
+}
+
+///|
+fn GltfRenderer::create_instance(
+  self : GltfRenderer,
+  entity : PendingGltfEntity,
+  asset : GltfAsset,
+) -> Unit {
+  let config = entity.config
+  let instance = GltfInstance::new(entity, asset)
+  self.instances.push(instance)
   if config.texture.length() > 0 {
     self.load_texture(config.texture, texture => {
       instance.default_texture = Some(texture)
@@ -102,14 +161,6 @@ fn GltfRenderer::create_instance(
       instance.texture_by_name[material_override.material] = texture
     })
   }
-}
-
-///|
-pub fn GltfRenderer::add_entity(
-  self : GltfRenderer,
-  config : GltfEntityConfig,
-) -> Unit {
-  self.load_asset(config.url, asset => self.create_instance(config, asset))
 }
 
 ///|
@@ -139,15 +190,80 @@ fn GltfInstance::refresh_model(self : GltfInstance) -> Unit {
 }
 
 ///|
+/// Inherit the root heading, but let the child pose respond to the animated
+/// node in parent model space, without inheriting the parent's scale.
+pub fn GltfRenderer::align_to_node(
+  self : GltfRenderer,
+  id : String,
+  parent_id : String,
+  node : Int32,
+  point : Array[Double],
+  pivot_y~ : Double,
+  pose_child~ : (@ffi.Float32Array, Array[@ffi.Float32Array]) -> Unit,
+) -> Unit {
+  guard self.find_instance(parent_id) is Some(parent) &&
+    self.find_instance(id) is Some(child) &&
+    parent.node_world.get(node) is Some(pose) else { return }
+  let position = child.model_position
+  ignore(@camera.transform_point(position, pose, point))
+  ignore(@camera.transform_point(position, parent.model, position))
+  position[1] -= pivot_y * child.model_scale[1]
+  for i in 0..<4 {
+    child.model_rotation[i] = parent.model_rotation[i]
+  }
+  child.refresh_model()
+  pose_child(pose, child.node_local)
+  child.update_world()
+}
+
+///|
 pub fn gltf_set_animation(
   renderer : GltfRenderer,
   id : String,
   animation : String,
 ) -> Bool {
-  guard renderer.find_instance(id) is Some(instance) else { false }
-  instance.animation_index = instance.asset.animation_index(animation)
-  instance.animation_time = 0.0F
-  true
+  renderer.request_animation(id, Named(animation))
+}
+
+///|
+pub fn GltfRenderer::request_animation(
+  self : GltfRenderer,
+  id : String,
+  request : AnimationRequest,
+) -> Bool {
+  if self.find_instance(id) is Some(instance) {
+    guard instance.asset.resolve_animation(request, instance.one_shot)
+      is Some((index, return_to)) else {
+      return false
+    }
+    instance.play(index, return_to)
+    return true
+  }
+  // Movement events fire once, even when the model is still loading.
+  for slot in self.assets.values() {
+    guard slot is Loading(pending) else { continue }
+    for entity in pending {
+      if entity.config.id == id {
+        entity.request_animation(request)
+        return true
+      }
+    }
+  }
+  false
+}
+
+///|
+fn GltfInstance::play(
+  self : GltfInstance,
+  index : Int32,
+  return_to : Int32?,
+) -> Unit {
+  if self.blend is Some(blend) && blend.current is Some(pose) {
+    blend.transition = Some((pose, 0.0))
+  }
+  self.animation_index = index
+  self.return_to = return_to
+  self.animation_time = 0.0F
 }
 
 ///|

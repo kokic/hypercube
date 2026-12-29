@@ -2,11 +2,12 @@
 pub const HOTBAR_SLOT_COUNT : Int32 = 9
 
 ///|
-/// The persistent identity of one selected UI item.
-#derive(Debug, ToJson, FromJson)
+/// An occupied slot. Empty slots are represented by None, never by count zero.
+#derive(Debug)
 pub struct HotbarSlot {
   name : String
   category : String
+  count : Int32
 }
 
 ///|
@@ -19,8 +20,50 @@ pub extend HotbarSlot with ToJson::{to_json}
 pub extend HotbarSlot with FromJson::{from_json}
 
 ///|
-pub fn HotbarSlot::new(name : String, category : String) -> HotbarSlot {
-  { name, category, }
+pub impl ToJson for HotbarSlot with fn to_json(self) {
+  let fields : Map[String, Json] = {
+    "name": Json::string(self.name),
+    "category": Json::string(self.category),
+  }
+  if self.count > 1 {
+    fields["count"] = ToJson::to_json(self.count)
+  }
+  Json::object(fields)
+}
+
+///|
+pub impl FromJson for HotbarSlot with fn from_json(json, path) {
+  guard json is { "name": String(name), "category": String(category), .. } else {
+    raise path.error("Expected a hotbar entry")
+  }
+  let count : Int32 = match json {
+    { "count": value, .. } => FromJson::from_json(value, path.add_key("count"))
+    _ => 1
+  }
+  guard HotbarSlot::from_parts(name, category, count) is Some(slot) else {
+    raise path.error("Invalid stack size for \{name}: \{count}")
+  }
+  slot
+}
+
+///|
+fn HotbarSlot::from_parts(
+  name : String,
+  category : String,
+  count : Int32,
+) -> HotbarSlot? {
+  let slot = HotbarSlot::{ name, category, count, }
+  guard count > 0 && count <= slot.stack_limit() else { None }
+  Some(slot)
+}
+
+///|
+pub fn HotbarSlot::new(
+  name : String,
+  category : String,
+  count~ : Int32 = 1,
+) -> HotbarSlot {
+  HotbarSlot::from_parts(name, category, count).unwrap()
 }
 
 ///|
@@ -49,10 +92,16 @@ pub struct PlayerInventoryRuntime {
 }
 
 ///|
+pub let game_modes : ReadOnlyArray[String] = [
+  "creative", "survival", "spectator",
+]
+
+///|
 fn normalize_game_mode(mode : String) -> String {
-  match mode {
-    "creative" | "survival" | "spectator" => mode
-    _ => "creative"
+  if game_modes.contains(mode) {
+    mode
+  } else {
+    "creative"
   }
 }
 
@@ -127,7 +176,9 @@ pub fn PlayerInventoryRuntime::set_hotbar_slot(
   index : Int32,
   slot : HotbarSlot?,
 ) -> PlayerInventorySnapshot {
-  self.snapshot.hotbar_slots[clamp_hotbar_index(index)] = slot
+  let slots = self.snapshot.hotbar_slots.copy()
+  slots[clamp_hotbar_index(index)] = slot
+  self.snapshot = { ..self.snapshot, hotbar_slots: slots, }
   self.snapshot
 }
 

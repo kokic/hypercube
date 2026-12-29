@@ -33,6 +33,9 @@ pub fn material_texture_override(
 pub struct GltfEntityConfig {
   id : String
   url : String
+  motion_url : String?
+  blend_seconds : Double
+  one_shot : (String, String)?
   texture : String
   texture_overrides : Array[TextureIndexOverride]
   material_texture_overrides : Array[MaterialTextureOverride]
@@ -48,6 +51,9 @@ pub struct GltfEntityConfig {
 pub fn entity_config(
   id : String,
   url : String,
+  motion_url~ : String? = None,
+  blend_seconds~ : Double = 0.0,
+  one_shot~ : (String, String)? = None,
   texture~ : String = "",
   texture_overrides~ : Array[TextureIndexOverride] = [],
   material_texture_overrides~ : Array[MaterialTextureOverride] = [],
@@ -61,6 +67,9 @@ pub fn entity_config(
   GltfEntityConfig::{
     id,
     url,
+    motion_url,
+    blend_seconds,
+    one_shot,
     texture,
     texture_overrides,
     material_texture_overrides,

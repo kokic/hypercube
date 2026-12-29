@@ -1,10 +1,20 @@
 ///|
+pub(all) enum Weather {
+  Clear
+  Rain
+  Snow
+}
+
+///|
 pub struct World {
   seed : UInt32
   kind : WorldType
-  infinite_height : Int32
+  height : Int32
   noise : @util.PerlinNoise
   terrain_noise : TerrainNoiseRouter
+  priv pending_tree_blocks : @hashmap.HashMap[String, Array[BlockPlacement]]
+  priv mut day_ticks : Double
+  priv mut weather : Weather
 }
 
 ///|
@@ -15,8 +25,26 @@ pub fn World::new(
 ) -> World {
   let noise = @util.PerlinNoise::new(seed~)
   let terrain_noise = TerrainNoiseRouter::new(seed)
-  let infinite_height = normalize_infinite_world_height(height)
-  World::{ seed, kind: world_type, infinite_height, noise, terrain_noise, }
+  World::{
+    seed,
+    kind: world_type,
+    height: world_type.resolve_height(height),
+    noise,
+    terrain_noise,
+    pending_tree_blocks: @hashmap.HashMap([]),
+    day_ticks: DAY_TICKS.to_double() / 4.0,
+    weather: Clear,
+  }
+}
+
+///|
+pub fn World::weather(self : World) -> Weather {
+  self.weather
+}
+
+///|
+pub fn World::set_weather(self : World, weather : Weather) -> Unit {
+  self.weather = weather
 }
 
 ///|
@@ -30,17 +58,21 @@ pub fn World::world_type(self : World) -> WorldType {
 }
 
 ///|
-pub fn World::world_type_name(self : World) -> String {
-  world_type_name(self.kind)
+/// New worlds may normalize a requested height; persisted worlds must already
+/// have this exact span before block coordinates can be restored.
+pub fn WorldType::resolve_height(self : WorldType, height : Int32) -> Int32 {
+  match self {
+    Infinite => normalize_infinite_world_height(height)
+    Flat => WORLD_MAX_Y - WORLD_MIN_Y + 1
+    Finite => FINITE_WORLD_Y_SIZE
+    PreClassic => PRECLASSIC_WORLD_Y_SIZE
+    Design => DESIGN_WORLD_Y_SIZE
+  }
 }
 
 ///|
-/// Total vertical block span for this world.
 pub fn World::height(self : World) -> Int32 {
-  match self.kind {
-    WorldType::Infinite => self.infinite_height
-    _ => self.max_y() - self.min_y() + 1
-  }
+  self.height
 }
 
 ///|
@@ -55,11 +87,5 @@ pub fn World::min_y(self : World) -> Int32 {
 
 ///|
 pub fn World::max_y(self : World) -> Int32 {
-  match self.kind {
-    WorldType::Infinite => WORLD_MIN_Y + self.infinite_height - 1
-    WorldType::Finite => FINITE_MAX_Y
-    WorldType::PreClassic => PRECLASSIC_MAX_Y
-    WorldType::Design => DESIGN_MAX_Y
-    _ => WORLD_MAX_Y
-  }
+  self.min_y() + self.height - 1
 }

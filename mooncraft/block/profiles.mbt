@@ -83,6 +83,16 @@ fn grass_path_boxes(_state : UInt32) -> Array[@shape.Box] {
 }
 
 ///|
+fn liquid_boxes(_state : UInt32) -> Array[@shape.Box] {
+  [
+    @shape.Box::{
+      min: [0.0F, 0.0F, 0.0F],
+      max: [1.0F, @genus.LIQUID_MAX_Y, 1.0F],
+    },
+  ]
+}
+
+///|
 fn cactus_boxes(_state : UInt32) -> Array[@shape.Box] {
   [
     @shape.Box::{
@@ -163,8 +173,8 @@ let grass_path_profile : BlockProfile = {
 let liquid_profile : BlockProfile = {
   model: @genus.liquid_model,
   collision_boxes: no_boxes,
-  raycast_boxes: full_cube_boxes,
-  outline_boxes: no_boxes,
+  raycast_boxes: liquid_boxes,
+  outline_boxes: liquid_boxes,
   selectable: false,
   raycast_mode: RaycastMode::LiquidBounds,
   placement_state: default_placement_state,

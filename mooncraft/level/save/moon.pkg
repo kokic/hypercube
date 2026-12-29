@@ -1,10 +1,9 @@
 import {
   "kokic/mooncraft/level",
   "moonbitlang/core/json",
+  "moonbitlang/core/hashset",
+  "kokic/mooncraft/block",
+  "kokic/mooncraft/item",
   "kokic/mooncraft/player",
   "kokic/mooncraft/entity",
 }
-
-import {
-  "moonbitlang/core/test",
-} for "wbtest"

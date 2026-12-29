@@ -21,7 +21,3 @@ import {
   "kokic/mooncraft/designer",
   "kokic/cubical/core/schema",
 }
-
-import {
-  "moonbitlang/core/test",
-} for "wbtest"

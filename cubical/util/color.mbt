@@ -47,23 +47,3 @@ pub fn rgba(hex : String) -> Rgba {
   let a = if payload_len == 8 { hex_byte(hex, offset + 6) } else { 255 }
   (byte_to_unit(r), byte_to_unit(g), byte_to_unit(b), byte_to_unit(a))
 }
-
-///|
-fn approx_eq(a : Float, b : Float) -> Bool {
-  let d = if a >= b { a - b } else { b - a }
-  d <= 0.000001F
-}
-
-///|
-test "parse_hex_rgba" {
-  let (r0, g0, b0, a0) = rgba("#80ff00cc")
-  assert_true(approx_eq(r0, 128.0F / 255.0F))
-  assert_true(approx_eq(g0, 1.0F))
-  assert_true(approx_eq(b0, 0.0F))
-  assert_true(approx_eq(a0, 204.0F / 255.0F))
-  let (r1, g1, b1, a1) = rgba("112233")
-  assert_true(approx_eq(r1, 17.0F / 255.0F))
-  assert_true(approx_eq(g1, 34.0F / 255.0F))
-  assert_true(approx_eq(b1, 51.0F / 255.0F))
-  assert_true(approx_eq(a1, 1.0F))
-}

@@ -14,11 +14,26 @@ fn collect_inventory_items() -> Array[@ui.UiItemView] {
 }
 
 ///|
-/// Browser-ready inventory data, derived from the canonical item registry.
+/// Keep the icon payload flat for the shared item renderer. Counts belong to
+/// individual slots, never to the shared catalog entry.
+pub struct HotbarSlotView {
+  name : @schema.UniqueID
+  kind : String
+  shape : String
+  material : String
+  category : String
+  top : @ui.UiTexture
+  side : @ui.UiTexture
+  bottom : @ui.UiTexture
+  texture : @ui.UiTexture
+  count : Int32
+}
+
+///|
 pub struct InventoryView {
   game_mode : String
   selected_hotbar_index : Int32
-  hotbar_slots : FixedArray[@ui.UiItemView?]
+  hotbar_slots : FixedArray[HotbarSlotView?]
   inventory_open : Bool
 }
 
@@ -35,30 +50,24 @@ let ui_items_by_key : Map[(String, String), @ui.UiItemView] = {
     if !items.contains(key) {
       items[key] = item
     }
-    let fallback = (item.name, "none")
-    if !items.contains(fallback) {
-      items[fallback] = item
-    }
   }
   items
 }
 
 ///|
-fn resolve_ui_item(name : String, category : String) -> @ui.UiItemView? {
-  guard !name.is_empty() else { None }
-  for category in [category, "block", "item", "none"] {
-    if ui_items_by_key.get((name, category)) is Some(item) {
-      return Some(item)
-    }
-  }
-  None
-}
-
-///|
-fn resolve_hotbar_slot(slot : @player.HotbarSlot?) -> @player.HotbarSlot? {
-  slot
-  .bind(slot => resolve_ui_item(slot.name, slot.category))
-  .map(item => @player.HotbarSlot::new(item.name, item.category))
+fn hotbar_slot_view(slot : @player.HotbarSlot) -> HotbarSlotView? {
+  ui_items_by_key.get((slot.name, slot.category)).map(item => HotbarSlotView::{
+    name: item.name,
+    kind: item.kind,
+    shape: item.shape,
+    material: item.material,
+    category: item.category,
+    top: item.top,
+    side: item.side,
+    bottom: item.bottom,
+    texture: item.texture,
+    count: slot.count,
+  })
 }
 
 ///|
@@ -68,7 +77,7 @@ fn GameRuntime::inventory_view(self : GameRuntime) -> InventoryView {
     game_mode: snapshot.game_mode,
     selected_hotbar_index: snapshot.selected_hotbar_index,
     hotbar_slots: FixedArray::makei(snapshot.hotbar_slots.length(), i => {
-      snapshot.hotbar_slots[i].bind(slot => resolve_ui_item(slot.name, slot.category))
+      snapshot.hotbar_slots[i].bind(hotbar_slot_view)
     }),
     inventory_open: snapshot.inventory_open,
   }

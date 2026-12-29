@@ -25,18 +25,23 @@ fn player_body_overlaps(
 }
 
 ///|
-fn is_player_in_water(
-  chunk_map : @hashmap.HashMap[String, Array[UInt32]],
-  size : Int32,
-  px : Double,
-  py : Double,
-  pz : Double,
-  entity_height : Double,
-  entity_radius : Double,
+fn PlayerCollider::in_water(
+  self : PlayerCollider,
+  position : Array[Double],
 ) -> Bool {
-  player_body_overlaps([px, py, pz], entity_height, entity_radius, (wx, wy, wz) => {
-    @level.is_water_at(chunk_map, size, wx, wy, wz)
-  })
+  let (min_x, max_x) = self.span(position, 0)
+  let (min_y, max_y) = self.span(position, 1)
+  let (min_z, max_z) = self.span(position, 2)
+  for wx in min_x.floor().to_int()..<max_x.ceil().to_int() {
+    for wy in min_y.floor().to_int()..<max_y.ceil().to_int() {
+      for wz in min_z.floor().to_int()..<max_z.ceil().to_int() {
+        if @level.is_water_at(self.chunk_map, self.size, wx, wy, wz) {
+          return true
+        }
+      }
+    }
+  }
+  false
 }
 
 ///|
@@ -95,8 +100,7 @@ fn collect_vitals_context(
   entity_radius : Double,
   world_min_y : Int32,
   game_mode : String,
-  moved : Bool,
-  sprinted : Bool,
+  pace : MovementPace,
   jumped : Bool,
   on_ground : Bool,
   fall_distance : Double,
@@ -106,8 +110,7 @@ fn collect_vitals_context(
   let pz = position[2]
   {
     game_mode,
-    moved,
-    sprinted,
+    pace,
     jumped,
     on_ground,
     fall_distance,

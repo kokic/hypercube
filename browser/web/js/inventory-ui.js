@@ -3,9 +3,8 @@ import { drawItemSlot, ICON_DEFAULT_CANVAS_SIZE, ICON_FLAT_SIZE } from "./item-i
 function createInventoryUI({
   parent = document.body,
   textures,
-  items = [],
-  columns = 9,
-  rows = 6,
+  columns,
+  rows,
   slotSize = 52,
   gap = 6,
   canvasSize = ICON_DEFAULT_CANVAS_SIZE,
@@ -51,8 +50,7 @@ function createInventoryUI({
 
   const panel = document.createElement("div");
   panel.style.display = "grid";
-  panel.style.gridTemplateColumns = `repeat(${columns}, ${slotSize}px)`;
-  panel.style.gridTemplateRows = `repeat(${rows}, ${slotSize}px)`;
+  panel.style.gridAutoRows = `${slotSize}px`;
   panel.style.gap = `${gap}px`;
   panel.style.padding = "18px";
   panel.style.background = "rgba(0, 0, 0, 0.35)";
@@ -111,16 +109,20 @@ function createInventoryUI({
   }
 
   const state = {
-    items: items.slice(),
-    textures,
+    items: [],
+    columns,
+    visibleSlots: capacity,
     open: false,
     selectedIndex: -1,
   };
   let nameFadeTimer = null;
 
   const renderItems = () => {
+    panel.style.gridTemplateColumns = `repeat(${state.columns}, ${slotSize}px)`;
     for (let i = 0; i < slotCanvases.length; i += 1) {
-      drawItemSlot(slotCanvases[i], state.textures, state.items[i], {
+      const canvas = slotCanvases[i];
+      canvas.hidden = i >= state.visibleSlots;
+      if (!canvas.hidden) drawItemSlot(canvas, textures, state.items[i], {
         alpha: false,
         flatSize: ICON_FLAT_SIZE,
       });
@@ -187,18 +189,27 @@ function createInventoryUI({
     }, 10);
   };
 
-  for (let i = 0; i < slotCanvases.length; i += 1) {
-    const canvas = slotCanvases[i];
-    canvas.addEventListener("click", () => {
-      const item = state.items[i];
-      if (!item) return;
-      state.selectedIndex = i;
-      updateSelection();
-      if (typeof onSelect === "function") {
-        onSelect(item, i);
-      }
-    });
-  }
+  const selectItem = (index) => {
+    if (index < 0 || index >= state.items.length) return;
+    state.selectedIndex = index;
+    updateSelection();
+    if (typeof onSelect === "function") onSelect(state.items[index], index);
+  };
+
+  slotCanvases.forEach((canvas, index) => {
+    canvas.addEventListener("click", () => selectItem(index));
+  });
+
+  const moveSelection = (dx, dy) => {
+    const index = state.selectedIndex;
+    if (index < 0) return;
+    const column = index % state.columns + dx;
+    if (column < 0 || column >= state.columns) return;
+    const next = index + dx + dy * state.columns;
+    if (next < 0 || next >= state.items.length) return;
+    state.selectedIndex = next;
+    updateSelection();
+  };
 
   const setOpen = (open) => {
     state.open = open;
@@ -219,16 +230,29 @@ function createInventoryUI({
       if (typeof onEscape === "function") onEscape();
       return;
     }
-    if (event.repeat) return;
+    if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const target = event.target;
+    if (target?.isContentEditable || target?.matches?.("input, textarea, select, button")) return;
     if (event.code === "KeyE") {
-      if (state.open) return;
+      if (event.repeat || typeof onToggle !== "function") return;
       if (typeof canToggle === "function" && !canToggle()) return;
-      if (typeof onToggle === "function") {
-        onToggle();
-        event.preventDefault();
-        event.stopImmediatePropagation();
+      onToggle();
+    } else {
+      if (!state.open) return;
+      switch (event.code) {
+        case "ArrowLeft": moveSelection(-1, 0); break;
+        case "ArrowRight": moveSelection(1, 0); break;
+        case "ArrowUp": moveSelection(0, -1); break;
+        case "ArrowDown": moveSelection(0, 1); break;
+        case "Enter":
+        case "NumpadEnter":
+          if (!event.repeat) selectItem(state.selectedIndex);
+          break;
+        default: return;
       }
     }
+    event.preventDefault();
+    event.stopImmediatePropagation();
   };
   const onKeyUp = (event) => {
     if (!state.open) return;
@@ -242,12 +266,15 @@ function createInventoryUI({
   document.addEventListener("keydown", onKeyDown, { capture: true });
   document.addEventListener("keyup", onKeyUp, { capture: true });
 
-  const setItems = (itemsNext, texturesNext) => {
-    state.items = Array.isArray(itemsNext) ? itemsNext.slice(0, capacity) : [];
-    while (state.items.length < capacity) state.items.push(null);
-    if (texturesNext) state.textures = texturesNext;
-    renderItems();
-    updateSelection();
+  const setItems = (items, selectedSlot) => {
+    state.items = items;
+    state.visibleSlots = selectedSlot === null ? capacity : items.length;
+    state.columns = Math.min(columns, state.visibleSlots);
+    state.selectedIndex = selectedSlot ?? (items[state.selectedIndex] ? state.selectedIndex : 0);
+    if (state.open) {
+      renderItems();
+      updateSelection();
+    }
   };
 
   return {

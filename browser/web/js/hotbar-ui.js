@@ -58,7 +58,8 @@ function mod(n, m) {
 function createHotbarUI({
   parent = document.body,
   canvas = null,
-  slotCount = 9,
+  canSelect,
+  slotCount,
   widgetsUrl = new URL("../assets/images/gui/widgets.png", import.meta.url).toString(),
 } = {}) {
   const host = document.createElement("div");
@@ -269,6 +270,7 @@ function createHotbarUI({
   const selectPrev = () => select(state.index - 1);
 
   const onWheel = (event) => {
+    if (!canSelect()) return;
     const inventoryOpen = window.mcInventoryOpen === true;
     if (!inventoryOpen) {
       if (canvas && document.pointerLockElement && document.pointerLockElement !== canvas) return;
@@ -284,8 +286,20 @@ function createHotbarUI({
     }
   };
 
+  const onInventoryClick = (event) => {
+    // The inventory backdrop covers the hotbar. Never pick through the item grid.
+    if (!canSelect() || !window.mcInventoryOpen || !event.target.matches(".mc-inventory")) return;
+    const { top, bottom } = host.getBoundingClientRect();
+    if (event.clientY < top || event.clientY >= bottom) return;
+    const index = itemCanvases.findIndex((slot) => {
+      const { left, right } = slot.getBoundingClientRect();
+      return event.clientX >= left && event.clientX < right;
+    });
+    if (index !== -1) select(index);
+  };
+
   const onKeyDown = (event) => {
-    if (event.repeat) return;
+    if (event.repeat || !canSelect()) return;
     const code = event.code;
     if (!code.startsWith("Digit")) return;
     const digit = Number(code.slice(5));
@@ -297,10 +311,12 @@ function createHotbarUI({
 
   window.addEventListener("wheel", onWheel, { passive: false });
   window.addEventListener("keydown", onKeyDown);
+  parent.addEventListener("click", onInventoryClick);
 
   const dispose = () => {
     window.removeEventListener("wheel", onWheel);
     window.removeEventListener("keydown", onKeyDown);
+    parent.removeEventListener("click", onInventoryClick);
     host.remove();
   };
 
@@ -324,12 +340,13 @@ function createHotbarUI({
     getSelectedIndex: () => state.index,
     getItems: () => state.items.slice(),
     setItems: (items, textures) => {
+      const previousName = state.items[state.index]?.name;
       state.items = Array.isArray(items) ? items.slice(0, slotCount) : [];
       while (state.items.length < slotCount) state.items.push(null);
       if (textures) state.textures = textures;
       renderItems(state.textures);
       requestAnimationFrame(() => renderItems(state.textures));
-      requestAnimationFrame(updateLabel);
+      if (previousName !== state.items[state.index]?.name) requestAnimationFrame(updateLabel);
     },
     setItem: (index, item, textures) => {
       if (index < 0 || index >= slotCount) return;

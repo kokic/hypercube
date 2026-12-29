@@ -192,15 +192,6 @@ fn WorldLightJob::spread(
 }
 
 ///|
-fn WorldLightJob::combined(self : WorldLightJob, index : Int32) -> Int32 {
-  if self.sky[index].to_int() > self.torch[index].to_int() {
-    self.sky[index].to_int()
-  } else {
-    self.torch[index].to_int()
-  }
-}
-
-///|
 /// Spend at most `budget` voxel/queue operations. No whole-region pass runs
 /// outside this budget. Fixed-size typed buffers avoid growing JS number arrays.
 pub fn WorldLightJob::advance(self : WorldLightJob, budget : Int32) -> Bool {
@@ -318,22 +309,27 @@ pub fn WorldLightJob::advance(self : WorldLightJob, budget : Int32) -> Bool {
           (offset / pad % pad - 1) * self.dim_x +
           offset % pad -
           1
-        let light = if USE_FIXED_LIGHT {
-          MAX_LIGHT
-        } else if index < 0 || index >= total {
+        let light : Byte = if USE_FIXED_LIGHT {
+          @util.pack_light(MAX_LIGHT, MAX_LIGHT)
+        } else if index >= total {
+          // The halo covers every side except the world ceiling and floor.
+          @util.pack_light(MAX_LIGHT, 0)
+        } else if index < 0 {
           0
         } else if ENABLE_SMOOTH_LIGHTING {
-          let mut sum = self.combined(index)
+          let mut sky = self.sky[index].to_int()
+          let mut torch = self.torch[index].to_int()
           let mut count = 1
           self.neighbors(index, (neighbor, _) => {
-            sum = sum + self.combined(neighbor)
+            sky = sky + self.sky[neighbor].to_int()
+            torch = torch + self.torch[neighbor].to_int()
             count = count + 1
           })
-          sum / count
+          @util.pack_light(sky / count, torch / count)
         } else {
-          self.combined(index)
+          @util.pack_light(self.sky[index].to_int(), self.torch[index].to_int())
         }
-        self.buffer.push(light.to_byte())
+        self.buffer.push(light)
         if offset + 1 == padded_cells {
           self.results.push((key, Bytes::from_array(self.buffer)))
           self.buffer.clear()

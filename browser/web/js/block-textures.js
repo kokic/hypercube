@@ -34,9 +34,16 @@ async function loadBlockTextures() {
 
   // Per-tile normalized content rects in `textureIndex` order (inset by the
   // self-edge border).
+  const pixels = canvas.getContext("2d").getImageData(0, 0, atlasWidth, atlasHeight).data;
+  const rgba = new Uint8Array(pixels.buffer);
   const rectByIndex = [];
   for (let i = 0; i < images.length; i += 1) {
     const r = rects[i];
+    const name = texture_names[i];
+    if (!name.startsWith("item/")) {
+      const first = (r.y + ATLAS_PAD) * atlasWidth + r.x + ATLAS_PAD;
+      window.mcSetDebrisPalette(name, rgba, first, atlasWidth, images[i].width, images[i].height);
+    }
     rectByIndex.push({
       u0: (r.x + ATLAS_PAD) / atlasWidth,
       v0: (r.y + ATLAS_PAD) / atlasHeight,
@@ -109,6 +116,21 @@ function packTiles(images) {
   }
 
   return { canvas, atlasWidth, atlasHeight, rects };
+}
+
+export function createBlockBuffers(gpu, textures, mesh) {
+  const uvs = window.mcMeshFloats(mesh.uvs);
+  const layers = window.mcMeshFloats(mesh.layers);
+  for (let i = 0; i < layers.length; i++) {
+    const rect = textures.rectByIndex[layers[i]];
+    uvs[i * 2] = rect.u0 + uvs[i * 2] * (rect.u1 - rect.u0);
+    uvs[i * 2 + 1] = rect.v0 + uvs[i * 2 + 1] * (rect.v1 - rect.v0);
+  }
+  return [
+    gpu.buffer(window.mcMeshFloats(mesh.positions)),
+    gpu.buffer(window.mcMeshFloats(mesh.colors)),
+    gpu.buffer(uvs),
+  ];
 }
 
 function createBlockAtlasTexture(gpu, textures) {

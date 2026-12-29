@@ -1,6 +1,44 @@
 ///|
-fn noise_usage() -> String {
-  "Usage: /noise [seed : uint := random] [size : [1, \{NOISE_MAX_SIZE}] := \{NOISE_DEFAULT_SIZE}] [frequency : [\{NOISE_MIN_FREQUENCY}, \{NOISE_MAX_FREQUENCY}] := \{NOISE_DEFAULT_FREQUENCY}] [octaves : [1, \{NOISE_MAX_OCTAVES}] := \{NOISE_DEFAULT_OCTAVES}] [amplitude : (0, \{NOISE_MAX_AMPLITUDE}] := \{NOISE_DEFAULT_AMPLITUDE}] [soil_depth : [\{NOISE_MIN_SOIL_DEPTH}, \{NOISE_MAX_SOIL_DEPTH}] := \{NOISE_DEFAULT_SOIL_DEPTH}]"
+priv enum Command {
+  Tp
+  Time
+  Weather
+  Rd
+  Summon
+  Animate
+  Build
+  Craft
+  Region
+  Noise
+  Heal
+  Damage
+  Gamemode
+  Kill
+  Respawn
+}
+
+///|
+let commands : Map[String, Command] = {
+  "/tp": Tp,
+  "/time": Time,
+  "/weather": Weather,
+  "/rd": Rd,
+  "/summon": Summon,
+  "/animate": Animate,
+  "/build": Build,
+  "/craft": Craft,
+  "/region": Region,
+  "/noise": Noise,
+  "/heal": Heal,
+  "/damage": Damage,
+  "/gamemode": Gamemode,
+  "/kill": Kill,
+  "/respawn": Respawn,
+}
+
+///|
+fn noise_usage(cmd : StringView) -> String {
+  "Usage: \{cmd} [seed : uint := random] [size : [1, \{NOISE_MAX_SIZE}] := \{NOISE_DEFAULT_SIZE}] [frequency : [\{NOISE_MIN_FREQUENCY}, \{NOISE_MAX_FREQUENCY}] := \{NOISE_DEFAULT_FREQUENCY}] [octaves : [1, \{NOISE_MAX_OCTAVES}] := \{NOISE_DEFAULT_OCTAVES}] [amplitude : (0, \{NOISE_MAX_AMPLITUDE}] := \{NOISE_DEFAULT_AMPLITUDE}] [soil_depth : [\{NOISE_MIN_SOIL_DEPTH}, \{NOISE_MAX_SOIL_DEPTH}] := \{NOISE_DEFAULT_SOIL_DEPTH}]"
 }
 
 ///|
@@ -12,50 +50,56 @@ pub fn execute_command(
   mob_runtime : @mob.MobRuntime,
   input : String,
 ) -> Result[String, String] {
-  let tokens = input.trim().split(" ").filter(t => !t.is_empty()).to_array()
-  match tokens {
-    ["/tp", ..] =>
-      parse(tokens, "Usage: /tp <x> <y> <z>", s => tp_command(player, s))
-    ["/rd", ..] =>
+  let tokens = command_tokens(input.trim())
+  guard tokens is [cmd, ..] else {
+    return Err(Show::to_string(CommandError::EmptyCommand))
+  }
+  match commands.get_from_string(cmd) {
+    Some(Tp) =>
+      parse(tokens, "Usage: \{cmd} <x> <y> <z>", s => tp_command(player, s))
+    Some(Time) => parse(tokens, time_usage(cmd), s => time_command(world, s))
+    Some(Weather) => weather_command(world, tokens)
+    Some(Rd) =>
       parse(
         tokens,
-        "Usage: /rd <distance: \{@chunk.MIN_RENDER_DISTANCE}..\{@chunk.MAX_RENDER_DISTANCE}>",
+        "Usage: \{cmd} <distance: \{@chunk.MIN_RENDER_DISTANCE}..\{@chunk.MAX_RENDER_DISTANCE}>",
         s => rd_command(chunk, s),
       )
-    ["/summon", ..] => {
+    Some(Summon) => {
       let position = player.crosshair_block(
         chunk_size=chunk.chunk_size,
         chunk_map=chunk.chunk_map(),
       )
       summon_command(mob_runtime, tokens, position~, yaw=player.yaw())
     }
-    ["/build", ..] =>
-      parse(
-        tokens,
-        "Usage: /build <oak | fallen_oak | cactus | nether_spire>",
-        s => build_command(player, chunk, world, s),
-      )
-    ["/noise", ..] =>
-      parse(tokens, noise_usage(), s => noise_command(player, chunk, s))
-    ["/heal", ..] =>
-      parse(tokens, "Usage: /heal [amount]", s => heal_command(player, s))
-    ["/damage", ..] =>
-      parse(tokens, "Usage: /damage [amount]", s => damage_command(player, s))
-    ["/gamemode", ..] =>
-      parse(tokens, "Usage: /gamemode <creative | survival | spectator>", s => {
+    Some(Animate) => animate_command(mob_runtime, tokens)
+    Some(Build) =>
+      parse(tokens, "Usage: \{cmd} <\{build_types.keys().join(" | ")}>", s => {
+        build_command(player, chunk, world, s)
+      })
+    Some(Craft) => craft_command(player, tokens)
+    Some(Region) =>
+      parse(tokens, region_usage(cmd), s => region_command(chunk, s))
+    Some(Noise) =>
+      parse(tokens, noise_usage(cmd), s => noise_command(player, chunk, s))
+    Some(Heal) =>
+      parse(tokens, "Usage: \{cmd} [amount]", s => heal_command(player, s))
+    Some(Damage) =>
+      parse(tokens, "Usage: \{cmd} [amount]", s => damage_command(player, s))
+    Some(Gamemode) =>
+      parse(tokens, "Usage: \{cmd} <\{@player.game_modes.join(" | ")}>", s => {
         gamemode_command(player, s)
       })
-    ["/kill"] => {
+    Some(Kill) if tokens.length() == 1 => {
       ignore(player.kill())
       Ok("Killed player")
     }
-    ["/respawn"] => {
+    Some(Respawn) if tokens.length() == 1 => {
       ignore(player.respawn())
       Ok("Respawned")
     }
-    [cmd, ..] =>
+    Some(Kill | Respawn) | None =>
       Err(Show::to_string(CommandError::UnknownCommand(cmd.to_owned())))
-    [] => Err(Show::to_string(CommandError::EmptyCommand))
   }
 }
 

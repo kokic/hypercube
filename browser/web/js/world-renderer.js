@@ -1,4 +1,5 @@
 import { createChunkMeshes } from "./chunk-meshes.js";
+import { sampleAtmosphere } from "./atmosphere.js";
 import { createBiomeTints } from "./biome-tints.js";
 import { createVisibleMeshes } from "./visible-meshes.js";
 import { getShaderSource } from "virtual:mooncraft-shader";
@@ -19,7 +20,6 @@ import {
   mcMat4Mul as mat4Mul,
 } from "virtual:mooncraft-camera";
 
-const UPDATE_LABEL = window.mcUpdateLabel;
 const DEFAULT_MESH_SECTION_SIZE = 8;
 
 function getBlockOutlineDesc(internalId) {
@@ -91,11 +91,11 @@ async function renderTestChunk({
   designer = false,
   onSaveAndQuit,
 }) {
-  const { mcUpVector: UP_VECTOR } = window;
+  const { mcUpVector: UP_VECTOR, mcUpdateLabel: UPDATE_LABEL } = window;
   const canvas = createCanvas();
   let gpu;
   try {
-    gpu = await createGpuRenderer(canvas, getShaderSource, ["world", "leaf", "water", "outline", "sky", "gltf"]);
+    gpu = await createGpuRenderer(canvas, getShaderSource, ["world", "leaf", "water", "outline", "sky", "gltf", "particle"]);
     await initializeItemIcons();
   } catch (error) {
     gpu?.dispose(); canvas.remove(); throw error;
@@ -123,7 +123,7 @@ async function renderTestChunk({
   const gltfEntityRenderer = window.mcCreateGltfRenderer(
     gpu,
     Array.isArray(window.mcGltfEntities) ? window.mcGltfEntities : [],
-    window.mcSampleWorldLight,
+    (x, y, z) => window.mcSampleWorldLight(x, y, z, currentGameFrame.sunlight.intensity),
   );
   window.mcGltfEntityApi = {
     setAnimation(entityId, clip) {
@@ -157,53 +157,19 @@ async function renderTestChunk({
   const biomeTints = createBiomeTints(gpu, textures);
   const biomeTintState = biomeTints.state;
 
-  // Sky palette. The horizon matches the fog color so distant geometry fades
-  // into the sky; below the horizon the gradient darkens into the void.
-  const skyZenithColor = [0.30, 0.52, 0.92];
-  const skyHorizonColor = [0.6, 0.8, 1.0];
-  const skyVoidColor = [0.0, 0.0, 0.0];
-  const skyUnderwaterZenithColor = [0.02, 0.05, 0.14];
-  const skyUnderwaterHorizonColor = [0.10, 0.25, 0.48];
-  const drawSky = (camera, fov, aspect, underwater) => {
-    const dir = camera.direction;
-    let rx = -dir[2];
-    let rz = dir[0];
-    const rlen = Math.hypot(rx, rz);
-    if (rlen < 1e-5) {
-      rx = 1;
-      rz = 0;
-    } else {
-      rx /= rlen;
-      rz /= rlen;
-    }
-    const ux = -rz * dir[1];
-    const uy = rz * dir[0] - rx * dir[2];
-    const uz = rx * dir[1];
-    const zenith = underwater ? skyUnderwaterZenithColor : skyZenithColor;
-    const horizon = underwater ? skyUnderwaterHorizonColor : skyHorizonColor;
-    gpu.draw("sky", [], 3, {
-      right: [rx, 0, rz, Math.tan(fov * 0.5)], up: [ux, uy, uz, aspect],
-      forward: dir, zenith, horizon, voidColor: skyVoidColor,
-    });
-  };
-
   const player = createPlayerController({ canvas });
   let currentGameFrame = {
     player: player.state,
     inventory: window.mcPlayerInventorySnapshot(),
   };
-  let syncInventorySnapshot = () => { };
   let lastFrameTime = performance.now();
-  const getInventorySnapshot = () => currentGameFrame?.inventory ?? null;
+  const getInventorySnapshot = () => currentGameFrame.inventory;
   const getRenderDistance = () => {
     const value = Number(currentGameFrame?.render_distance);
     return Number.isInteger(value) && value >= 0
       ? value
       : (window.mcRenderDistance ?? 2);
   };
-  // Game mode is normalized by the MoonBit player runtime; the snapshot is the
-  // single source of truth.
-  const getGameMode = () => getInventorySnapshot()?.game_mode ?? "creative";
 
   const debugHud = document.createElement("div");
   debugHud.style.position = "fixed";
@@ -235,7 +201,12 @@ async function renderTestChunk({
   crosshair.style.backgroundRepeat = "no-repeat";
   document.body.appendChild(crosshair);
 
-  const hotbar = createHotbarUI({ parent: document.body, canvas });
+  const hotbar = createHotbarUI({
+    parent: document.body,
+    canvas,
+    slotCount: window.mcHotbarSlotCount,
+    canSelect: () => !pauseMenu.isOpen() && !chat.isOpen(),
+  });
   hotbar.loadImages().catch((err) => {
     console.error("hotbar load failed", err);
   });
@@ -264,16 +235,6 @@ async function renderTestChunk({
     applyGameFrame(tick(blockRegistry, delta));
   };
 
-  const padItems = (items, limit) => {
-    const out = Array.isArray(items)
-      ? items.slice(0, typeof limit === "number" ? limit : items.length)
-      : [];
-    if (typeof limit === "number") {
-      while (out.length < limit) out.push(null);
-    }
-    return out;
-  };
-
   const reportMissingTextures = (items, scope) => {
     if (!textures?.textureIndex) return;
     const missing = new Set();
@@ -298,12 +259,10 @@ async function renderTestChunk({
     }
   };
 
-  let hotbarViewItems = [];
-  const isInventoryOpen = () => getInventorySnapshot()?.inventory_open === true;
-  window.mcInventoryOpen = isInventoryOpen();
+  const isInventoryOpen = () => getInventorySnapshot().inventory_open;
   const chat = createChatUI({
     parent: document.body,
-    canOpen: () => !isInventoryOpen(),
+    canOpen: () => !pauseMenu.isOpen() && !isInventoryOpen(),
     onOpen: () => {
       if (document.pointerLockElement) document.exitPointerLock();
       crosshair.style.display = "none";
@@ -314,6 +273,7 @@ async function renderTestChunk({
       canvas.focus();
       canvas.requestPointerLock();
     },
+    onComplete: window.mcCompleteCommand,
     onSubmit: (text) => {
       if (!text.trimStart().startsWith("/")) return null;
       const handled = blueprintFs.handleCommand(text);
@@ -330,99 +290,81 @@ async function renderTestChunk({
     },
   });
   const blueprintFs = createBlueprintFs();
-  const getSelectedHotbarIndex = () =>
-    getInventorySnapshot().selected_hotbar_index;
-
-  const setHotbarItem = (index, item) => {
-    syncInventorySnapshot(window.mcSetPlayerHotbarSlot(index, item?.name ?? "", item?.category ?? ""));
-  };
-
   const selectHotbarIndex = (index) => {
-    syncInventorySnapshot(window.mcSelectPlayerHotbar(index));
+    if (index !== getInventorySnapshot().selected_hotbar_index) {
+      syncInventorySnapshot(window.mcSelectPlayerHotbar(index));
+    }
   };
 
-  const inventoryColumns = window.mcInventoryGridX ?? 9;
-  const inventoryRows = window.mcInventoryGridY ?? 6;
-  const inventoryItems = padItems(
-    window.mcCollectInventoryItems?.() ?? [],
-    inventoryColumns * inventoryRows,
-  );
-  let setInventoryOpen = (open) => {
-    window.mcInventoryOpen = open === true;
-  };
-  reportMissingTextures(inventoryItems, "inventory");
+  const creativeItems = window.mcCollectInventoryItems();
+  reportMissingTextures(creativeItems, "inventory");
   const inventory = createInventoryUI({
     parent: document.body,
     textures,
-    items: inventoryItems,
-    columns: inventoryColumns,
-    rows: inventoryRows,
-    onSelect: (item) => {
-      const slotIndex = getSelectedHotbarIndex();
-      const category = item?.category ?? null;
-      if (category == null) {
-        console.error("[hotbar] missing category on item", item);
-        return;
+    columns: window.mcInventoryGridX,
+    rows: window.mcInventoryGridY,
+    onSelect: (item, index) => {
+      const snapshot = getInventorySnapshot();
+      if (snapshot.game_mode === "creative") {
+        syncInventorySnapshot(window.mcSetPlayerHotbarSlot(
+          snapshot.selected_hotbar_index, item.name, item.category,
+        ));
+      } else if (snapshot.game_mode === "survival") {
+        selectHotbarIndex(index);
       }
-      setHotbarItem(slotIndex, item);
     },
     onClose: () => {
       setInventoryOpen(false);
     },
-    onEscape: () => {
-      canvas.focus();
-      setInventoryOpen(false);
-    },
+    onEscape: () => setInventoryOpen(false),
     onToggle: () => {
       setInventoryOpen(!isInventoryOpen());
     },
-    canToggle: () => getGameMode() === "creative" && !chat.isOpen(),
+    canToggle: () => !pauseMenu.isOpen() && !chat.isOpen() &&
+      (isInventoryOpen() || getInventorySnapshot().game_mode !== "spectator"),
   });
-  setInventoryOpen = (open, forceRender = false) => {
-    const next = open === true;
-    if (isInventoryOpen() === next && !forceRender) {
-      return;
-    }
-    const snapshot = window.mcSetPlayerInventoryOpen(next);
-    const openState = snapshot.inventory_open;
-    syncInventorySnapshot(snapshot);
-    if (openState) {
-      if (document.pointerLockElement) document.exitPointerLock();
-      crosshair.style.display = "none";
-    } else if (!chat.isOpen()) {
-      crosshair.style.display = "block";
-      canvas.focus();
-      canvas.requestPointerLock();
-    }
+  const setInventoryOpen = (open) => {
+    syncInventorySnapshot(window.mcSetPlayerInventoryOpen(open));
   };
 
-  const initialInventory = getInventorySnapshot();
   let renderedInventory = null;
-  syncInventorySnapshot = (snapshot) => {
+  function syncInventorySnapshot(snapshot) {
     currentGameFrame.inventory = snapshot;
+    const previous = renderedInventory;
+    renderedInventory = snapshot;
     const items = snapshot.hotbar_slots;
-    const changed = hotbarViewItems.length !== items.length || items.some((item, index) => {
-      const current = hotbarViewItems[index];
-      return item?.name !== current?.name || item?.category !== current?.category;
+    const changed = !previous || items.some((item, index) => {
+      const current = previous.hotbar_slots[index];
+      return item?.name !== current?.name || item?.category !== current?.category ||
+        item?.count !== current?.count;
     });
     if (changed) {
-      hotbarViewItems = items;
       reportMissingTextures(items, "hotbar");
       hotbar.setItems(items, textures);
     }
-    const previous = renderedInventory;
-    renderedInventory = snapshot;
-    if (previous?.selected_hotbar_index !== snapshot.selected_hotbar_index) {
+    const creative = snapshot.game_mode === "creative";
+    const selectionChanged = previous?.selected_hotbar_index !== snapshot.selected_hotbar_index;
+    if (snapshot.inventory_open && (!previous?.inventory_open ||
+      previous.game_mode !== snapshot.game_mode || (!creative && (changed || selectionChanged)))) {
+      if (creative) inventory.setItems(creativeItems, null);
+      else inventory.setItems(items, snapshot.selected_hotbar_index);
+    }
+    if (selectionChanged) {
       hotbar.select(snapshot.selected_hotbar_index);
     }
     if (previous?.inventory_open !== snapshot.inventory_open) {
       window.mcInventoryOpen = snapshot.inventory_open;
       inventory.setOpen(snapshot.inventory_open);
       crosshair.style.display = snapshot.inventory_open || chat.isOpen() ? "none" : "block";
+      if (snapshot.inventory_open) {
+        if (document.pointerLockElement) document.exitPointerLock();
+      } else if (!chat.isOpen()) {
+        canvas.focus();
+        canvas.requestPointerLock();
+      }
     }
-  };
-  syncInventorySnapshot(initialInventory);
-  setInventoryOpen(initialInventory.inventory_open, true);
+  }
+  syncInventorySnapshot(getInventorySnapshot());
   const pauseMenu = createPauseMenu({
     parent: document.body,
     designer,
@@ -456,7 +398,7 @@ async function renderTestChunk({
   let biomeHudCached = "Unknown";
 
   const onMouseDown = (event) => {
-    if (document.pointerLockElement !== canvas) return;
+    if (pauseMenu.isOpen() || document.pointerLockElement !== canvas) return;
     event.preventDefault();
     if (event.button === 0 || event.button === 2) {
       window.mcInteract(event.button === 2);
@@ -511,7 +453,11 @@ async function renderTestChunk({
         : "Unknown";
     }
     biomeHudFrame += 1;
-    debugHud.textContent =
+    const { game_mode, health, hunger, air, dead } = currentGameFrame.player;
+    const status = dead ? "Dead | /respawn\n" : game_mode === "survival"
+      ? `HP: ${Math.ceil(health)} | Food: ${hunger.toFixed(1)} | Air: ${Math.ceil(air)}s\n`
+      : "";
+    debugHud.textContent = status +
       `X: ${player.state.position[0].toFixed(0)} ` +
       `Y: ${player.state.position[1].toFixed(0)} ` +
       `Z: ${player.state.position[2].toFixed(0)} ` +
@@ -529,7 +475,8 @@ async function renderTestChunk({
     const now = performance.now();
     const delta = Math.min(0.05, (now - lastFrameTime) / 1000);
     lastFrameTime = now;
-    if (!pauseMenu.isOpen()) {
+    const paused = pauseMenu.isOpen();
+    if (!paused) {
       tickGame(delta, !isInventoryOpen() && !chat.isOpen());
       window.mcUpdateGltfRenderer(gltfEntityRenderer, delta);
       if (typeof window.mcTickEntityRuntime === "function") {
@@ -544,11 +491,9 @@ async function renderTestChunk({
     const aspect = canvasSize.width / canvasSize.height;
     const fov = (window.mcFov ?? 60) * (Math.PI / 180);
     const renderDistance = getRenderDistance();
-    const activeFogColor = cameraUnderwater
-      ? skyUnderwaterHorizonColor
-      : skyHorizonColor;
-    gpu.begin([...skyVoidColor, 1]);
-    drawSky(camera, fov, aspect, cameraUnderwater);
+    const { sunlight, overcast } = currentGameFrame;
+    const atmosphere = sampleAtmosphere(sunlight, cameraUnderwater, overcast);
+    const activeFogColor = atmosphere.horizon;
     const fogFar = cameraUnderwater
       ? Math.max(8, size * 1.65)
       : (renderDistance + 0.6) * size;
@@ -558,9 +503,14 @@ async function renderTestChunk({
     mat4Perspective(projMatrix, fov, aspect, 0.1, farClip);
     mat4LookAt(viewMatrix, camera.position, camera.center, UP_VECTOR);
     mat4Mul(mvpMatrix, projMatrix, viewMatrix);
+    gpu.begin();
+    gpu.draw("sky", [], 3, {
+      ...atmosphere, view: viewMatrix,
+      params: [1 / projMatrix[0], 1 / projMatrix[5], sunlight.daylight],
+    });
     const leafTint = window.mcOakLeavesDefaultTint;
     worldUniforms = {
-      mvp: mvpMatrix, camera: camera.position, fog: activeFogColor,
+      mvp: mvpMatrix, camera: camera.position, fog: activeFogColor, sun: atmosphere.sun,
       params: [fogNear, fogFar, window.mcDebugSolid ? 1 : 0, cameraUnderwater ? 1 : 0],
       grid: [biomeTintState.originX, biomeTintState.originZ, 1 / biomeTintState.width, 1 / biomeTintState.height],
     };
@@ -580,6 +530,8 @@ async function renderTestChunk({
       (distanceSquared, draw) => transparentDraws.push({ distanceSquared, draw }),
     );
 
+    gpu.drawParticles(window.mcParticleFrame(paused ? 0 : delta), worldUniforms, viewMatrix);
+    gpu.drawParticles(currentGameFrame.precipitation, worldUniforms, viewMatrix, { rain: true });
     drawTransparentMeshes();
 
     drawOutline(outlineBlock, camera);
@@ -610,6 +562,7 @@ async function renderTestChunk({
       inventory.dispose();
       chat.dispose();
       pauseMenu.dispose();
+      window.mcClearParticles();
       meshStore.dispose();
       for (const outline of outlineCache.values()) {
         gpu.release(outline.buffer);
@@ -619,6 +572,7 @@ async function renderTestChunk({
       biomeTints.dispose();
       gpu.dispose();
       delete window.mcGltfEntityApi;
+      delete window.mcEncodeGameSave;
       window.mcInventoryOpen = false;
       debugHud.remove();
       crosshair.remove();

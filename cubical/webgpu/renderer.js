@@ -27,9 +27,31 @@ const UNIFORM_BYTES = 416;
 const DRAWS_PER_PAGE = 256;
 const OFFSETS = { mvp: 0, model: 16, view: 32, camera: 48, fog: 52, params: 56,
   tint: 60, grid: 64, color: 68, material: 72, right: 76, up: 80, forward: 84,
-  zenith: 88, horizon: 92, voidColor: 96, offset: 100 };
-const LAYOUTS = { world: [3, 4, 2], leaf: [3, 4, 2], water: [3, 4, 2],
-  item: [3, 4, 2, 3], gltf: [3, 3, 2], solid: [3, 3, 3], "solid-shadow": [3], outline: [3], sky: [] };
+  zenith: 88, horizon: 92, sun: 96, offset: 100 };
+
+function vertexBuffer(size, shaderLocation) {
+  return { arrayStride: size * 4, attributes: [{ shaderLocation, offset: 0, format: `float32x${size}` }] };
+}
+
+// MeshData.colors interleaves RGBA and the two light scales for single-buffer relighting.
+const blockLayout = [vertexBuffer(3, 0), {
+  arrayStride: 6 * 4,
+  attributes: [
+    { shaderLocation: 1, offset: 0, format: "float32x4" },
+    { shaderLocation: 4, offset: 16, format: "float32x2" },
+  ],
+}, vertexBuffer(2, 2)];
+const particleLayout = {
+  arrayStride: 8 * 4, stepMode: "instance",
+  attributes: [
+    { shaderLocation: 0, offset: 0, format: "float32x4" },
+    { shaderLocation: 1, offset: 16, format: "float32x3" },
+    { shaderLocation: 2, offset: 28, format: "float32" },
+  ],
+};
+const LAYOUTS = { world: blockLayout, leaf: blockLayout, water: blockLayout, particle: [particleLayout],
+  item: [...blockLayout, vertexBuffer(3, 3)], gltf: [3, 3, 2].map(vertexBuffer),
+  solid: [3, 3, 3].map(vertexBuffer), "solid-shadow": [3].map(vertexBuffer), outline: [3].map(vertexBuffer), sky: [] };
 
 export async function createGpuRenderer(canvas, shaderSource, kinds, { alpha = false } = {}) {
   const device = await requestDevice();
@@ -110,9 +132,7 @@ class GpuRenderer {
     };
     const pipeline = this.device.createRenderPipeline({ label: key,
       layout: shadow ? this.shadowPipelineLayout : kind === "solid" ? this.solidPipelineLayout : this.pipelineLayout,
-      vertex: { module, entryPoint: "vs", buffers: LAYOUTS[kind].map((size, location) => ({
-        arrayStride: size * 4, attributes: [{ shaderLocation: location, offset: 0, format: `float32x${size}` }],
-      })) },
+      vertex: { module, entryPoint: "vs", buffers: LAYOUTS[kind] },
       fragment: shadow ? undefined : { module, entryPoint: "fs", targets: [target] },
       primitive: { topology: kind === "outline" ? "line-list" : "triangle-list", frontFace, cullMode },
       depthStencil: { format: shadow ? "depth32float" : "depth24plus", depthWriteEnabled,
@@ -272,7 +292,25 @@ class GpuRenderer {
     if (options.index) {
       this.pass.setIndexBuffer(options.index, options.indexFormat);
       this.pass.drawIndexed(count);
-    } else this.pass.draw(count);
+    } else this.pass.draw(count, options.instanceCount ?? 1);
+  }
+
+  drawParticles(instances, worldUniforms, view, { rain = false } = {}) {
+    if (!instances.byteLength) return;
+    // Both uploads precede command submission; the two draws cannot share a slot.
+    const slot = rain ? "rainBuffer" : "particleBuffer";
+    const capacity = this[slot]?.size ?? 0;
+    if (instances.byteLength > capacity) {
+      this.release(this[slot]);
+      this[slot] = this.device.createBuffer({
+        size: Math.max(instances.byteLength, capacity * 2),
+        usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+      });
+      this.resources.add(this[slot]);
+    }
+    this.device.queue.writeBuffer(this[slot], 0, instances);
+    this.draw("particle", [this[slot]], 6, { ...worldUniforms, view, material: [rain ? 1 : 0] },
+      this.white, this.white, { blend: rain, instanceCount: instances.byteLength / particleLayout.arrayStride });
   }
 
   drawGltf(mesh, model, view, mvp, fog, near, far, texture, hasTexture, color, mask, cutoff, light, blend, mirrored, doubleSided) {

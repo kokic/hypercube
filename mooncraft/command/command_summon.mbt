@@ -5,12 +5,15 @@ fn summon_command(
   position~ : @schema.BlockPos?,
   yaw~ : Double,
 ) -> Result[String, String] {
-  let usage = "Usage: /summon <entity_type> [animation] [sx] [sy] [sz]"
+  let usage = "Usage: \{tokens[0]} <entity_type> [animation] [sx] [sy] [sz]"
   parse(tokens, usage, s => {
-    guard @entity.MobKind::from_name(s.take_string()) is Some(kind) else {
+    let name = s.take_string()
+    guard @entity.MobKind::from_name(name) is Some(kind) else {
       raise CommandError::UnsupportedMob
     }
-    let animation = s.take_string(default=Some("none"))
+    let animation = s.take_string(
+      default=Some(@mob.mob_spec(kind).idle_animation),
+    )
     let upside_down = animation == "jeb_"
     let animation = if upside_down { "none" } else { animation }
 
@@ -20,34 +23,21 @@ fn summon_command(
       s.take_double(default=Some(1)), // scale Z
     ]
 
-    let target = position.map(p => {
-      (
-        p.x.to_double() + 0.5,
-        p.y.to_double() + 1,
-        p.z.to_double() + 0.5,
-        yaw + @math.PI,
-      )
-    })
-    match target {
-      Some((x, y, z, yaw)) =>
-        if mob_runtime.spawn(
-            @mob.MobSpawnRequest::new(
-              @env.now().to_string(),
-              kind,
-              x,
-              y,
-              z,
-              animation~,
-              upside_down~,
-              yaw~,
-              scale,
-            ),
-          ) {
-          "Summoned mob"
-        } else {
-          raise CommandError::DuplicateEntity
-        }
-      None => raise CommandError::NoBlockInSight
+    guard position is Some(p) else { raise CommandError::NoBlockInSight }
+    let request = @mob.MobSpawnRequest::new(
+      @env.now().to_string(),
+      kind,
+      p.x.to_double() + 0.5,
+      p.y.to_double() + 1,
+      p.z.to_double() + 0.5,
+      animation~,
+      upside_down~,
+      yaw=yaw + @math.PI,
+      scale,
+    )
+    guard mob_runtime.spawn(request) else {
+      raise CommandError::DuplicateEntity
     }
+    "Summoned \{name} (\{request.id})"
   })
 }

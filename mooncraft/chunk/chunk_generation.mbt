@@ -61,6 +61,23 @@ fn ChunkRuntime::publish_generated_column(
 }
 
 ///|
+/// Design generates only the excluded floor. Above it, every nonempty
+/// evicted chunk has edits; replay them without changing live residency.
+pub fn ChunkRuntime::design_canvas_chunks(
+  self : ChunkRuntime,
+) -> @hashmap.HashMap[String, Array[UInt32]] {
+  let canvas = self.chunk_map.copy()
+  for key in self.edits.chunks.keys() {
+    guard !canvas.contains(key) else { continue }
+    let (cx, cy, cz) = @level.chunk_xyz_by_chunk_key(key)
+    let data = self.world.generate_chunk(cx, cy, cz).tile_map
+    self.edits.apply(self.chunk_size, key, data)
+    canvas[key] = data
+  }
+  canvas
+}
+
+///|
 fn ChunkRuntime::generate_queued_incremental(
   self : ChunkRuntime,
 ) -> Array[String] {

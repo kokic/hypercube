@@ -13,7 +13,7 @@ pub fn Torch::unique_name(base : String, state : UInt32) -> String {
 }
 
 ///|
-fn torch_state_from_face(face : @shape.FaceName) -> UInt32 {
+pub fn Torch::state_from_face(face : @shape.FaceName) -> UInt32 {
   match face {
     @shape.FaceName::PosZ => 1
     @shape.FaceName::NegZ => 2
@@ -30,7 +30,7 @@ pub fn Torch::torch_state_from_placement(
   prev : Array[Int32],
 ) -> UInt32 {
   @shape.FaceName::from_adjacent_blocks(block, prev)
-  .map(torch_state_from_face)
+  .map(Torch::state_from_face)
   .unwrap_or(0)
 }
 

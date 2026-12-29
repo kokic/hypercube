@@ -1,4 +1,9 @@
 ///|
+fn command_tokens(text : StringView) -> Array[StringView] {
+  text.split(" ").filter(t => !t.is_empty()).to_array()
+}
+
+///|
 priv struct ParseScope {
   tokens : Array[StringView]
   mut pos : Int32

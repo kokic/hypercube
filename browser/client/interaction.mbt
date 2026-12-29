@@ -53,13 +53,15 @@ fn GameRuntime::apply_use_on_action(
     let pos = change.position
     self.chunk_runtime.mark_block_changed(pos.x, pos.y, pos.z)
     match change.result {
-      Placed(added~, face~) =>
+      Placed(added~, face~) => {
+        ignore(self.player_runtime.consume_selected())
         self.emit_placement_dust(
           added,
           pos,
           face.normal(),
           merged=added != change.id,
         )
+      }
       Replaced(held_item=Some(item)) => {
         let held = @player.HotbarSlot::new(item.name, item.category.tag())
         ignore(self.player_runtime.set_hotbar_slot(slot, Some(held)))
@@ -81,6 +83,9 @@ fn selected_slot(
 /// Resolve the held item, target and all resulting world changes in one place.
 fn GameRuntime::interact(self : GameRuntime, secondary : Bool) -> Unit {
   let inventory = self.player_runtime.inventory_snapshot()
+  guard !self.player_runtime.vitals().dead && inventory.game_mode != "spectator" else {
+    return
+  }
   let selected = selected_slot(inventory)
   let camera = self.player_camera()
   if !secondary {
@@ -97,15 +102,13 @@ fn GameRuntime::interact(self : GameRuntime, secondary : Bool) -> Unit {
     }
     return
   }
-  guard selected is Some(item) else { return }
-  guard item.category == "item" || item.category == "block" else { return }
   guard self.raycast(camera, held=selected) is Some(hit) && !hit.prev.is_null() else {
     return
   }
   let previous : Array[Int32] = hit.prev.cast_to()
   let action = @item.use_item_on(
-    item.name,
-    item.category,
+    selected.map(slot => slot.name).unwrap_or(""),
+    selected.map(slot => slot.category).unwrap_or("none"),
     hit.block,
     previous,
     hit.click,

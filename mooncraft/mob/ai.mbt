@@ -5,8 +5,8 @@ const PATH_SEARCH_EXPANSIONS_PER_TICK : Int32 = 96
 priv struct NavigationRequest {
   chunk_map : @hashmap.HashMap[String, Array[UInt32]]
   size : Int32
-  target_wx : Int32
-  target_wz : Int32
+  goal : PathNode
+  height : Int32
 }
 
 ///|
@@ -19,9 +19,12 @@ pub fn MobRuntime::save_entities(
 ///|
 fn MobRuntime::reset(self : MobRuntime) -> Unit {
   self.entity_runtime.restore_entities([])
+  self.commandable.clear()
   self.navigation_requests.clear()
   self.path_searches.clear()
   self.pending_render_configs.clear()
+  self.animation_requests.clear()
+  self.zombie_attack_remaining = 0.0
 }
 
 ///|
@@ -31,42 +34,49 @@ fn find_standable_y(
   wx : Int32,
   wy : Int32,
   wz : Int32,
+  height : Int32,
 ) -> Int32 {
   for dy in 0..<4 {
     let candidate = wy - dy
-    guard is_walkable(chunk_map, size, wx, candidate, wz) else { continue }
+    guard is_walkable(chunk_map, size, wx, candidate, wz, height) else {
+      continue
+    }
     return candidate
   }
   wy
 }
 
 ///|
-fn MobRuntime::request_navigation(
-  self : MobRuntime,
-  entity_id : String,
-  chunk_map : @hashmap.HashMap[String, Array[UInt32]],
-  size : Int32,
-  target_wx : Int32,
-  target_wz : Int32,
-) -> Unit {
-  self.navigation_requests[entity_id] = {
-    chunk_map,
-    size,
-    target_wx,
-    target_wz,
-  }
+fn PathNode::position(self : PathNode) -> @entity.EntityPosition {
+  @entity.EntityPosition::new(
+    self.wx.to_double() + 0.5,
+    self.wy.to_double(),
+    self.wz.to_double() + 0.5,
+  )
 }
 
 ///|
-pub fn MobRuntime::request_zombie_0_navigation(
+pub fn MobRuntime::request_mob_navigation(
   self : MobRuntime,
+  id : String,
   chunk_map : @hashmap.HashMap[String, Array[UInt32]],
   size : Int32,
   target_wx : Int32,
-  _target_wy : Int32,
+  target_wy : Int32,
   target_wz : Int32,
 ) -> Unit {
-  self.request_navigation(ZOMBIE_0_ID, chunk_map, size, target_wx, target_wz)
+  let goal : PathNode = { wx: target_wx, wy: target_wy + 1, wz: target_wz, }
+  guard self.commandable.get(id) is Some(orders) else { return }
+  let unchanged = match self.path_searches.get(id) {
+    Some(search) => search.goal == goal
+    None => self.entity_runtime.is_at_or_moving_to(id, goal.position())
+  }
+  if unchanged {
+    // The last request wins even if it restores the goal before the next tick.
+    self.navigation_requests.remove(id)
+  } else {
+    self.navigation_requests[id] = { chunk_map, size, goal, height: orders.height, }
+  }
 }
 
 ///|
@@ -74,14 +84,21 @@ fn MobRuntime::start_path_search(
   self : MobRuntime,
   entity_id : String,
   request : NavigationRequest,
-) -> Array[@entity.EntityEvent] {
-  let events = []
-  if self.entity_runtime.cancel_movement(entity_id) is Some(event) {
-    events.push(event)
-  }
+) -> Unit {
   self.path_searches.remove(entity_id)
   guard self.entity_runtime.position(entity_id) is Some(position) else {
-    events
+    return
+  }
+  let goal = request.goal
+  guard is_walkable(
+    request.chunk_map,
+    request.size,
+    goal.wx,
+    goal.wy,
+    goal.wz,
+    request.height,
+  ) else {
+    return
   }
   let start_wx = position.x.floor().to_int()
   let start_wz = position.z.floor().to_int()
@@ -91,24 +108,19 @@ fn MobRuntime::start_path_search(
     start_wx,
     position.y.floor().to_int(),
     start_wz,
+    request.height,
   )
   self.path_searches[entity_id] = PathSearch::new(
     request.chunk_map,
     request.size,
-    start_wx,
-    start_wy,
-    start_wz,
-    request.target_wx,
-    request.target_wz,
+    { wx: start_wx, wy: start_wy, wz: start_wz, },
+    goal,
+    height=request.height,
   )
-  events
 }
 
 ///|
-fn MobRuntime::start_pending_path_searches(
-  self : MobRuntime,
-) -> Array[@entity.EntityEvent] {
-  let events = []
+fn MobRuntime::start_pending_path_searches(self : MobRuntime) -> Unit {
   let requests = self.navigation_requests
     .keys()
     .to_array()
@@ -116,9 +128,8 @@ fn MobRuntime::start_pending_path_searches(
   self.navigation_requests.clear()
   for request_entry in requests {
     let (entity_id, request) = request_entry
-    events.append(self.start_path_search(entity_id, request))
+    self.start_path_search(entity_id, request)
   }
-  events
 }
 
 ///|
@@ -127,26 +138,35 @@ fn MobRuntime::apply_found_path(
   entity_id : String,
   nodes : Array[PathNode],
 ) -> Unit {
-  match nodes {
-    [] => ()
-    [_, .. waypoints] =>
-      ignore(
-        self.entity_runtime.set_path(
-          entity_id,
-          waypoints.map(node => {
-            @entity.EntityPosition::new(
-              node.wx.to_double() + 0.5,
-              node.wy.to_double(),
-              node.wz.to_double() + 0.5,
-            )
-          }),
-        ),
-      )
+  let (waypoints, approach) = match nodes {
+    [] => return
+    [goal] => {
+      // Entering the goal cell doesn't imply reaching its center.
+      let center = goal.position()
+      guard !self.entity_runtime.is_at_or_moving_to(entity_id, center) else {
+        return
+      }
+      ([center], None)
+    }
+    [start, next, ..] => {
+      guard self.entity_runtime.position(entity_id) is Some(pos) else { return }
+      // A new route can interrupt a step in midair, or a walk partly under
+      // a beam. Use the cleared start column for any landing or new lift.
+      let center = start.position()
+      let land = pos.y > start.wy.max(next.wy).to_double()
+      let align = pos.y < next.wy.to_double() &&
+        (pos.x != center.x || pos.z != center.z)
+      let approach = if land || align { Some(center) } else { None }
+      (nodes[1:].map(PathNode::position), approach)
+    }
   }
+  ignore(self.entity_runtime.set_path(entity_id, waypoints, approach~))
 }
 
 ///|
-fn MobRuntime::tick_path_searches(self : MobRuntime) -> Unit {
+fn MobRuntime::tick_ai(self : MobRuntime) -> Array[@entity.EntityEvent] {
+  self.start_pending_path_searches()
+  let events = []
   let entity_ids = self.path_searches.keys().to_array()
   for entity_id in entity_ids {
     guard self.path_searches.get(entity_id) is Some(search) else { continue }
@@ -154,6 +174,9 @@ fn MobRuntime::tick_path_searches(self : MobRuntime) -> Unit {
       InProgress => ()
       Found(path) => {
         self.path_searches.remove(entity_id)
+        if self.entity_runtime.cancel_movement(entity_id) is Some(event) {
+          events.push(event)
+        }
         self.apply_found_path(entity_id, path)
       }
       Unreachable => {
@@ -162,11 +185,5 @@ fn MobRuntime::tick_path_searches(self : MobRuntime) -> Unit {
       }
     }
   }
-}
-
-///|
-fn MobRuntime::tick_ai(self : MobRuntime) -> Array[@entity.EntityEvent] {
-  let events = self.start_pending_path_searches()
-  self.tick_path_searches()
   events
 }

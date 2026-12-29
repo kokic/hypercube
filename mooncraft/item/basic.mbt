@@ -15,6 +15,7 @@ pub struct Item {
   id : ItemId
   texture : String
   category : Category
+  stackable : Bool
   profile : ItemProfile
 }
 
@@ -56,7 +57,8 @@ fn Item::create(
   name : @schema.UniqueID,
   category~ : Category = Category::Item,
   profile~ : ItemProfile = generic_profile,
+  stackable~ : Bool = false,
   texture : String,
 ) -> Item {
-  Item::{ name, id: alloc_item_id(), texture, category, profile, }
+  Item::{ name, id: alloc_item_id(), texture, category, stackable, profile, }
 }

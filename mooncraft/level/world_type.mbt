@@ -1,4 +1,5 @@
 ///|
+#derive(Debug)
 pub(all) enum WorldType {
   Flat
   Infinite
@@ -6,6 +7,14 @@ pub(all) enum WorldType {
   Finite
   Design
 }
+
+///|
+pub extend WorldType with Debug::{to_repr}
+
+///|
+let world_types : FixedArray[WorldType] = [
+  Flat, Infinite, PreClassic, Finite, Design,
+]
 
 ///|
 pub fn world_type_name(kind : WorldType) -> String {
@@ -19,41 +28,42 @@ pub fn world_type_name(kind : WorldType) -> String {
 }
 
 ///|
-pub fn world_type_from_name(
-  name : String,
-  fallback~ : WorldType = WorldType::PreClassic,
-) -> WorldType {
-  match name {
-    "Flat" => WorldType::Flat
-    "Infinite" => WorldType::Infinite
-    "PreClassic" => WorldType::PreClassic
-    "Finite" => WorldType::Finite
-    "Design" => WorldType::Design
-    _ => fallback
+pub fn world_type_from_name(name : String) -> WorldType? {
+  for kind in world_types {
+    if world_type_name(kind) == name {
+      return Some(kind)
+    }
   }
+  None
+}
+
+///|
+pub impl ToJson for WorldType with fn to_json(self) {
+  Json::string(world_type_name(self))
+}
+
+///|
+pub impl FromJson for WorldType with fn from_json(json, path) {
+  guard json is String(name) && world_type_from_name(name) is Some(kind) else {
+    raise path.error("Unknown world type")
+  }
+  kind
 }
 
 ///|
 #export_name("getWorldTypeNames")
 pub fn get_world_type_names() -> FixedArray[String] {
-  ["Flat", "Infinite", "PreClassic", "Finite", "Design"]
+  world_types.map(world_type_name)
 }
 
 ///|
 #export_name("defaultWorldTypeName")
 pub fn default_world_type_name() -> String {
-  get_world_type_names()[0]
+  world_type_name(world_types[0])
 }
 
 ///|
-/// Whether `name` is one of the canonical world type names. Derived from
-/// `get_world_type_names` so the accepted set has a single definition.
 #export_name("isWorldTypeName")
 pub fn is_world_type_name(name : String) -> Bool {
-  for candidate in get_world_type_names() {
-    if candidate == name {
-      return true
-    }
-  }
-  false
+  world_type_from_name(name) is Some(_)
 }

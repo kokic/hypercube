@@ -94,6 +94,7 @@ pub fn ChunkRuntime::block_deltas(
 /// scratch (design reset) so stale overrides cannot resurrect removed blocks.
 pub fn ChunkRuntime::clear_block_edits(self : ChunkRuntime) -> Unit {
   self.edits = BlockEdits::new()
+  self.edit_revision += 1
 }
 
 ///|
@@ -105,6 +106,7 @@ pub fn ChunkRuntime::mark_block_changed(
   wy : Int32,
   wz : Int32,
 ) -> Unit {
+  self.edit_revision += 1
   for
     offset in [
       (0, 0, 0),

@@ -23,8 +23,41 @@ pub fn create_gltf_renderer(
 pub fn update_gltf_renderer(
   renderer : GltfRenderer,
   delta_seconds : Double,
+  paused~ : (String) -> Bool,
+  adjust_pose? : (String, String?, @ffi.Float32Array, GltfPose) -> Unit,
+  on_pose? : (
+    String,
+    String,
+    Float,
+    Float,
+    @ffi.Float32Array,
+    Array[@ffi.Float32Array],
+  ) -> Unit,
 ) -> Unit {
-  renderer.instances.each(instance => instance.update(delta_seconds))
+  for instance in renderer.instances {
+    if paused(instance.id) {
+      continue
+    }
+    let index = instance.animation_index
+    let previous = instance.animation_time
+    instance.update(delta_seconds, adjust_pose~)
+    // A one-shot can switch clips inside update. Its two clocks are unrelated.
+    guard on_pose is Some(notify) &&
+      index == instance.animation_index &&
+      instance.animation_speed > 0.0F &&
+      previous != instance.animation_time &&
+      instance.asset.animations.get(index) is Some(clip) else {
+      continue
+    }
+    notify(
+      instance.id,
+      clip.name,
+      previous,
+      instance.animation_time,
+      instance.model,
+      instance.node_world,
+    )
+  }
 }
 
 ///|

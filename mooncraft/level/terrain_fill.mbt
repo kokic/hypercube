@@ -15,6 +15,7 @@ priv struct TerrainColumnSample {
   dirt_depth : Int32
   sand_depth : Int32
   top_solid_wy : Int32
+  cactus_top_wy : Int32
   densities : Array[Double]
   fluids : Array[TerrainFluid]
 }
@@ -30,6 +31,7 @@ priv struct TerrainBlockPalette {
   ice : UInt32
   dirt : UInt32
   sand : UInt32
+  cactus : UInt32
   sandstone : UInt32
   water : UInt32
   lava : UInt32
@@ -54,6 +56,7 @@ fn TerrainBlockPalette::new() -> TerrainBlockPalette {
     ice: @block.lookup_by_name("classic.ice").unwrap().internal_id(),
     dirt: @block.lookup_by_name("dirt").unwrap().internal_id(),
     sand: @block.lookup_by_name("sand").unwrap().internal_id(),
+    cactus: @block.lookup_by_name("cactus").unwrap().internal_id(),
     sandstone: @block.lookup_by_name("sandstone").unwrap().internal_id(),
     water: @block.lookup_by_name("water").unwrap().internal_id(),
     lava: @block.lookup_by_name("lava").unwrap().internal_id(),
@@ -184,8 +187,42 @@ fn prepare_terrain_column(
     dirt_depth: surface_dirt_depth(world, wx, wz),
     sand_depth: desert_sand_depth(world, wx, wz),
     top_solid_wy,
+    cactus_top_wy: top_solid_wy +
+    desert_cactus_height(world, terrain, top_solid_wy),
     densities,
     fluids,
+  }
+}
+
+///|
+fn below_snow_line(world : World, column : TerrainColumn, wy : Int32) -> Bool {
+  wy.to_double() <
+  world.terrain_wy_at_field_y(140.0 + column.sample.temperature * 40.0)
+}
+
+///|
+/// Desert vegetation shares one anchor per cell. Reserve the existing tree
+/// anchors, and sample the rest once per column, independent of chunk order.
+fn desert_cactus_height(
+  world : World,
+  column : TerrainColumn,
+  top : Int32,
+) -> Int32 {
+  guard column.surface_biome is (@biome.Desert | @biome.DesertLakes) else { 0 }
+  guard top >= world.sea_level() && below_snow_line(world, column, top) else {
+    0
+  }
+  let params = desert_lakes_tree_params
+  guard vegetation_density_at_anchor(world.noise, column.wx, column.wz, params)
+    is Some(density) &&
+    density <= params.threshold else {
+    0
+  }
+  let height = @feature.cactus_height(world.seed, column.wx, top, column.wz)
+  if top + height <= world.max_y() {
+    height
+  } else {
+    0
   }
 }
 
@@ -199,10 +236,7 @@ fn top_surface_block(
   palette : TerrainBlockPalette,
 ) -> UInt32 {
   let biome = column.surface_biome
-  let snow_line = world.terrain_wy_at_field_y(
-    140.0 + column.sample.temperature * 40.0,
-  )
-  guard wy.to_double() < snow_line else { palette.snow }
+  guard below_snow_line(world, column, wy) else { palette.snow }
   match biome {
     @biome.Ocean
     | @biome.DeepOcean
@@ -278,7 +312,9 @@ fn fill_terrain_block(
   let block = if is_terrain_bedrock(world, wx, wy, wz) {
     palette.bedrock
   } else if density <= 0.0 {
-    if biome is @biome.FrozenRiver &&
+    if wy > column.top_solid_wy && wy <= column.cactus_top_wy {
+      palette.cactus
+    } else if biome is @biome.FrozenRiver &&
       wy == world.sea_level() &&
       column.fluid_at(wy) is Water {
       palette.ice
@@ -329,7 +365,7 @@ fn place_biome_trees_in_generated_chunk(
 ) -> Unit {
   guard chunk.y * CHUNK_Y_SIZE < TREE_LINE &&
     chunk_has_terrain_surface(chunk, columns) else {
-    apply_pending_to_chunk(chunk)
+    world.apply_pending_to_chunk(chunk)
     return
   }
   let base_x = chunk.x * CHUNK_X_SIZE

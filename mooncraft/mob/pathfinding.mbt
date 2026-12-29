@@ -1,4 +1,5 @@
 ///|
+#derive(Eq)
 priv struct PathNode {
   wx : Int32
   wy : Int32
@@ -28,19 +29,35 @@ fn is_passable(internal_id : UInt32) -> Bool {
 }
 
 ///|
+fn has_headroom(
+  chunk_map : @hashmap.HashMap[String, Array[UInt32]],
+  size : Int32,
+  wx : Int32,
+  feet_y : Int32,
+  wz : Int32,
+  height : Int32,
+) -> Bool {
+  for dy in 1..<height {
+    let block = @level.get_block_id(chunk_map, size, wx, feet_y + dy, wz)
+    guard block.map_or(false, is_passable) else { return false }
+  }
+  true
+}
+
+///|
 fn is_walkable(
   chunk_map : @hashmap.HashMap[String, Array[UInt32]],
   size : Int32,
   wx : Int32,
   wy : Int32,
   wz : Int32,
+  height : Int32,
 ) -> Bool {
   let floor = @level.get_block_id(chunk_map, size, wx, wy - 1, wz)
   let feet = @level.get_block_id(chunk_map, size, wx, wy, wz)
-  let head = @level.get_block_id(chunk_map, size, wx, wy + 1, wz)
   floor.map_or(false, is_solid_floor) &&
   feet.map_or(false, is_passable) &&
-  head.map_or(false, is_passable)
+  has_headroom(chunk_map, size, wx, wy, wz, height)
 }
 
 ///|

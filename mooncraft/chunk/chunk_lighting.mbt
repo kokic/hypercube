@@ -15,15 +15,15 @@ pub fn ChunkRuntime::chunk_light(self : ChunkRuntime, key : String) -> Bytes? {
 }
 
 ///|
-/// Sample the current combined sky/block light at a world block coordinate.
-/// Unloaded lighting uses the same full-bright fallback as chunk meshes.
+/// Retain both light channels so entities can follow the same daylight as meshes.
+/// Unloaded cells are open sky, not artificial light sources.
 pub fn ChunkRuntime::light_at(
   self : ChunkRuntime,
   wx : Int32,
   wy : Int32,
   wz : Int32,
-) -> Int32 {
-  guard !@level.USE_FIXED_LIGHT else { 15 }
+) -> Byte {
+  guard !@level.USE_FIXED_LIGHT else { @util.pack_light(15, 15) }
   let size = self.chunk_size
   let address = @level.BlockAddress::new(size, wx, wy, wz)
   let key = address.chunk_key()
@@ -36,7 +36,7 @@ pub fn ChunkRuntime::light_at(
   } else {
     return 15
   }
-  light[address.index(stride, padding=offset)].to_int()
+  light[address.index(stride, padding=offset)]
 }
 
 ///|
@@ -140,7 +140,7 @@ fn ChunkLighting::new(
     lights: @hashmap.HashMap([]),
     fixed_section_light: Bytes::make(
       section_size * section_size * section_size,
-      15,
+      @util.pack_light(15, 15),
     ),
   }
 }

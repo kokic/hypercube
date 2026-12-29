@@ -25,7 +25,7 @@ pub fn EntityPosition::new(
 }
 
 ///|
-#derive(Debug, ToJson, FromJson)
+#derive(Eq, Debug, ToJson, FromJson)
 pub(all) enum MobKind {
   Zombie
   Rabbit
@@ -144,7 +144,8 @@ pub struct EntitySnapshot {
 pub extend EntitySnapshot with Debug::{to_repr}
 
 ///|
-/// Persistent movement state for an entity that was moving when the world was saved.
+/// `waypoints[0]` is the route origin, not a destination. `next_index == 0`
+/// means the entity is still approaching it after a mid-step redirection.
 #derive(Debug, ToJson, FromJson)
 pub struct EntityMovementSave {
   waypoints : Array[EntityPosition]
@@ -174,6 +175,15 @@ pub struct EntitySave {
   turn_speed : Double
   upside_down : Bool
   movement : EntityMovementSave?
+}
+
+///|
+pub fn EntitySave::with_movement_speeds(
+  self : EntitySave,
+  move_speed : Double,
+  turn_speed : Double,
+) -> EntitySave {
+  { ..self, move_speed, turn_speed, }
 }
 
 ///|

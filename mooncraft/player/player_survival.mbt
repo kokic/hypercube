@@ -46,7 +46,7 @@ pub fn PlayerRuntime::kill(self : PlayerRuntime) -> PlayerSnapshot {
 pub fn PlayerRuntime::respawn(self : PlayerRuntime) -> PlayerSnapshot {
   self.position = self.spawn_position.copy()
   self.velocity_y = 0.0
-  self.fall_distance = 0.0
+  self.fall_start_y = None
   self.on_ground = false
   self.flying = false
   self.vitals = Vitals::full()

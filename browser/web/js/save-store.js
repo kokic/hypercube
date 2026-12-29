@@ -33,10 +33,10 @@ function openDatabase() {
     const request = globalThis.indexedDB.open(DATABASE_NAME, schemaVersion);
     request.onupgradeneeded = () => {
       const database = request.result;
-      if (database.objectStoreNames.contains(SAVE_STORE_NAME)) {
-        database.deleteObjectStore(SAVE_STORE_NAME);
+      // A save payload upgrade must not erase the player's existing slots.
+      if (!database.objectStoreNames.contains(SAVE_STORE_NAME)) {
+        database.createObjectStore(SAVE_STORE_NAME, { keyPath: "id" });
       }
-      database.createObjectStore(SAVE_STORE_NAME, { keyPath: "id" });
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error ?? new Error("Failed to open IndexedDB"));
@@ -51,6 +51,8 @@ function openDatabase() {
 function normalizeSlot(record) {
   if (!record || typeof record !== "object") return null;
   if (typeof record.id !== "string" || record.id.length === 0) return null;
+  // Only an explicit null denotes an unplayed slot. Undefined is unreadable.
+  const payload = Object.hasOwn(record, "payload") ? record.payload : undefined;
   return {
     id: record.id,
     name: typeof record.name === "string" && record.name.length > 0
@@ -65,7 +67,7 @@ function normalizeSlot(record) {
     newWorldHeight: Number.isSafeInteger(Number(record.newWorldHeight))
       ? Number(record.newWorldHeight)
       : null,
-    payload: typeof record.payload === "string" ? record.payload : null,
+    payload: payload === null || typeof payload === "string" ? payload : undefined,
   };
 }
 
@@ -144,10 +146,8 @@ async function writeSavePayload(slotId, payload) {
   readRequest.onerror = () => transaction.abort();
   readRequest.onsuccess = () => {
     const slot = normalizeSlot(readRequest.result);
-    if (!slot) {
-      transaction.abort();
-      return;
-    }
+    // The stored record may have changed since the menu opened.
+    if (!slot || (slot.payload !== null && !parseSavePayload(slot.payload))) return;
     updatedSlot = {
       ...slot,
       newWorldType: null,
@@ -158,7 +158,7 @@ async function writeSavePayload(slotId, payload) {
   };
   await completed;
   if (!updatedSlot) {
-    throw new Error(`Save slot ${slotId} no longer exists`);
+    throw new Error(`Save slot ${slotId} is missing or unreadable`);
   }
   return updatedSlot;
 }

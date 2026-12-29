@@ -87,7 +87,12 @@ pub fn ChunkRuntime::tick(
     self.build_mesh_command(registry, section)
   })
   let recolors = self.build_recolor_commands(registry, relit, mesh_updates)
-  { generated, evicted, mesh_updates, recolors, }
+  {
+    generated: FixedArray::from_array(generated),
+    evicted: FixedArray::from_array(evicted),
+    mesh_updates: FixedArray::from_array(mesh_updates),
+    recolors: FixedArray::from_array(recolors),
+  }
 }
 
 ///|

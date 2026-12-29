@@ -1,7 +1,34 @@
+import { createChatCompletion } from "./chat-completion.js";
+
+function createChatHistory(limit) {
+  const entries = [];
+  let offset = 0;
+  let draft = "";
+
+  return {
+    record(text) {
+      entries.push(text);
+      if (entries.length > limit) entries.shift();
+    },
+    move(step, currentText) {
+      const next = offset + step;
+      if (next < 0 || next > entries.length) return null;
+      if (offset === 0) draft = currentText;
+      offset = next;
+      return offset === 0 ? draft : entries[entries.length - offset];
+    },
+    reset() {
+      offset = 0;
+      draft = "";
+    },
+  };
+}
+
 function createChatUI({
   parent = document.body,
   canOpen = () => true,
   onSubmit = null,
+  onComplete = null,
   onOpen = null,
   onClose = null,
 } = {}) {
@@ -66,6 +93,11 @@ function createChatUI({
 
   const state = { open: false };
   const maxMessages = 100;
+  const history = createChatHistory(maxMessages);
+  const completion = createChatCompletion(input, onComplete);
+  input.addEventListener("input", completion.reset);
+  input.addEventListener("blur", completion.reset);
+  let pendingSubmit = null;
   let hideTimer = null;
   const stopInputPropagation = (event) => {
     if (state.open) event.stopPropagation();
@@ -116,6 +148,10 @@ function createChatUI({
       input.setSelectionRange(input.value.length, input.value.length);
       if (typeof onOpen === "function") onOpen();
     } else {
+      pendingSubmit = null;
+      input.readOnly = false;
+      history.reset();
+      completion.reset();
       input.value = "";
       input.style.display = "none";
       host.style.pointerEvents = "none";
@@ -141,6 +177,10 @@ function createChatUI({
       setOpen(false);
       return;
     }
+    const submission = {};
+    pendingSubmit = submission;
+    input.readOnly = true;
+    history.record(text);
     addMessage(text);
     let result = null;
     try {
@@ -152,7 +192,7 @@ function createChatUI({
     if (result && typeof result.message === "string" && result.message.length > 0) {
       addMessage(result.message, result.success === false ? "error" : "success");
     }
-    setOpen(false, "", true);
+    if (pendingSubmit === submission) setOpen(false, "", true);
   };
 
   host.addEventListener("mousedown", (event) => {
@@ -168,6 +208,11 @@ function createChatUI({
   };
 
   const onKeyDown = (event) => {
+    if (event.isComposing || event.keyCode === 229) {
+      // Keep Escape available to the IME without opening the pause menu.
+      if (state.open && event.code === "Escape") event.stopImmediatePropagation();
+      return;
+    }
     if (state.open) {
       if (event.code === "Escape") {
         event.preventDefault();
@@ -175,10 +220,26 @@ function createChatUI({
         setOpen(false);
         return;
       }
-      if (event.code === "Enter" && !event.isComposing) {
+      if (event.code === "Enter") {
         event.preventDefault();
         event.stopImmediatePropagation();
-        submit();
+        if (!pendingSubmit && !event.repeat) submit();
+        return;
+      }
+      if (event.code === "Tab") {
+        if (!pendingSubmit) completion.handleTab(event);
+        return;
+      }
+      if (event.target === input && !pendingSubmit &&
+          (event.code === "ArrowUp" || event.code === "ArrowDown") &&
+          !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+        const text = history.move(event.code === "ArrowUp" ? 1 : -1, input.value);
+        if (text === null) return;
+        completion.reset();
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        input.value = text;
+        input.setSelectionRange(text.length, text.length);
         return;
       }
       if (event.target !== input) {
@@ -208,9 +269,12 @@ function createChatUI({
     setOpen,
     isOpen: () => state.open,
     dispose: () => {
+      pendingSubmit = null;
       if (hideTimer) clearTimeout(hideTimer);
       window.removeEventListener("keydown", onKeyDown, { capture: true });
       input.removeEventListener("keydown", stopInputPropagation);
+      input.removeEventListener("input", completion.reset);
+      input.removeEventListener("blur", completion.reset);
       host.remove();
     },
   };

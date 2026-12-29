@@ -12,48 +12,6 @@ priv struct PlayerCollider {
 const GROUND_PROBE_TOLERANCE : Double = 0.05
 
 ///|
-/// Whether a solid face sits directly below the player's feet.
-fn PlayerCollider::is_on_ground(
-  self : PlayerCollider,
-  pos : Array[Double],
-) -> Bool {
-  let foot_y = pos[1]
-  let block_y = (foot_y - GROUND_PROBE_TOLERANCE).floor().to_int()
-  let min_x = (pos[0] - self.entity_radius).floor().to_int()
-  let max_x = (pos[0] + self.entity_radius).floor().to_int()
-  let min_z = (pos[2] - self.entity_radius).floor().to_int()
-  let max_z = (pos[2] + self.entity_radius).floor().to_int()
-  for bx in min_x..<=max_x {
-    for bz in min_z..<=max_z {
-      for box in self.block_boxes_at(bx, block_y, bz) {
-        let top = block_y.to_double() + box.max[1].to_double()
-        if top > foot_y - GROUND_PROBE_TOLERANCE &&
-          top <= foot_y + GROUND_PROBE_TOLERANCE {
-          return true
-        }
-      }
-    }
-  }
-  false
-}
-
-///|
-fn aabb_overlap(
-  a_min : Array[Double],
-  a_max : Array[Double],
-  b_min : Array[Double],
-  b_max : Array[Double],
-) -> Bool {
-  a_max[0] > b_min[0] &&
-  a_min[0] < b_max[0] &&
-  a_max[1] > b_min[1] &&
-  a_min[1] < b_max[1] &&
-  a_max[2] > b_min[2] &&
-  a_min[2] < b_max[2]
-}
-
-///|
-/// Collision boxes of the selectable block at (wx, wy, wz), if any.
 fn PlayerCollider::block_boxes_at(
   self : PlayerCollider,
   wx : Int32,
@@ -62,142 +20,195 @@ fn PlayerCollider::block_boxes_at(
 ) -> Array[@shape.Box] {
   @level.get_block_id(self.chunk_map, self.size, wx, wy, wz)
   .bind(id => @block.lookup_by_internal_id(id))
-  .map_or([], block => {
-    if block.is_selectable() {
-      block.collision_boxes()
-    } else {
-      []
-    }
-  })
+  .map_or([], block => block.collision_boxes())
 }
 
 ///|
-/// The world-space AABB of the player after moving to `next` along `axis`.
-/// Horizontal movement keeps the vertical extents fixed at `pos`; vertical
-/// movement places the feet at `next` with the head `entity_height` above.
-fn PlayerCollider::bounds_at(
+/// Recover exact grid contact when subtracting an extent would round back
+/// into the adjacent cell (e.g. 2.3 - 0.3). Do not erase small real overlaps.
+fn body_edge(origin : Double, offset : Double) -> Double {
+  let edge = origin + offset
+  let grid = edge.round()
+  if origin == grid - offset {
+    grid
+  } else {
+    edge
+  }
+}
+
+///|
+fn PlayerCollider::span(
   self : PlayerCollider,
   pos : Array[Double],
   axis : Int32,
-  next : Double,
-) -> (Array[Double], Array[Double]) {
-  let ent_min = [pos[0], pos[1], pos[2]]
-  let ent_max = [pos[0], pos[1], pos[2]]
+) -> (Double, Double) {
   if axis == 1 {
-    ent_min[1] = next
-    ent_max[1] = next + self.entity_height
-  } else {
-    ent_min[axis] = next - self.entity_radius
-    ent_max[axis] = next + self.entity_radius
-    ent_max[1] = pos[1] + self.entity_height
-  }
-  (ent_min, ent_max)
-}
-
-///|
-/// Block coordinate of the leading edge of the player AABB along `axis`.
-fn PlayerCollider::leading_block_coord(
-  self : PlayerCollider,
-  axis : Int32,
-  next : Double,
-  dir : Int32,
-) -> Int32 {
-  let target = if axis == 1 {
-    if dir > 0 {
-      next + self.entity_height
-    } else {
-      next
-    }
-  } else {
-    next + dir.to_double() * self.entity_radius
-  }
-  target.floor().to_int()
-}
-
-///|
-/// The block coordinate range swept on a perpendicular axis: vertical sweeps
-/// span the entity height, horizontal sweeps span the entity radius.
-fn PlayerCollider::sweep_bounds(
-  self : PlayerCollider,
-  pos : Array[Double],
-  axis : Int32,
-) -> (Int32, Int32) {
-  if axis == 1 {
-    (pos[1].floor().to_int(), (pos[1] + self.entity_height).floor().to_int())
+    (pos[1], body_edge(pos[1], self.entity_height))
   } else {
     (
-      (pos[axis] - self.entity_radius).floor().to_int(),
-      (pos[axis] + self.entity_radius).floor().to_int(),
+      body_edge(pos[axis], -self.entity_radius),
+      body_edge(pos[axis], self.entity_radius),
     )
   }
 }
 
 ///|
-/// Move along `axis` by `delta`, resolving collisions against solid block
-/// AABBs. Returns the clamped new coordinate on that axis.
+priv struct SweepHit {
+  face : Double
+  time : Double
+  corner : Bool
+}
+
+///|
+/// A face with positive overlap takes precedence over the corner of the
+/// adjacent block at the same time, so wall seams do not interrupt sliding.
+fn SweepHit::precedes(self : SweepHit, other : SweepHit) -> Bool {
+  self.time < other.time ||
+  (self.time == other.time && !self.corner && other.corner)
+}
+
+///|
+/// Sweep the leading face through successive block layers. The other horizontal
+/// coordinate must overlap at the instant of contact, not at either endpoint.
+fn PlayerCollider::first_face(
+  self : PlayerCollider,
+  pos : Array[Double],
+  axis : Int32,
+  start : Double,
+  delta : Double,
+  lateral : Double,
+) -> SweepHit? {
+  let (u, v) = if axis == 1 { (0, 2) } else { (1, 2 - axis) }
+  let (u_min, u_max) = self.span(pos, u)
+  let (v_min, v_max) = self.span(pos, v)
+  let min_v = (v_min + lateral.min(0.0)).floor().to_int()
+  let max_v = (v_max + lateral.max(0.0)).ceil().to_int()
+  let positive = delta > 0.0
+  let step = if positive { 1 } else { -1 }
+  fn layer_at(coord : Double) -> Int32 {
+    if positive {
+      coord.floor().to_int()
+    } else {
+      coord.ceil().to_int() - 1
+    }
+  }
+  let first = layer_at(start)
+  let end = start + delta
+  let last = layer_at(end)
+  for i in 0..<=(last - first).abs() {
+    let layer = first + i * step
+    // Partial blocks in the same layer can present different face depths.
+    let mut nearest : SweepHit? = None
+    for bu in u_min.floor().to_int()..<u_max.ceil().to_int() {
+      for bv in min_v..<max_v {
+        let boxes = match axis {
+          0 => self.block_boxes_at(layer, bu, bv)
+          1 => self.block_boxes_at(bu, layer, bv)
+          _ => self.block_boxes_at(bv, bu, layer)
+        }
+        for box in boxes {
+          if bu.to_double() + box.max[u].to_double() <= u_min ||
+            bu.to_double() + box.min[u].to_double() >= u_max {
+            continue
+          }
+          let face = layer.to_double() +
+            (if positive { box.min[axis] } else { box.max[axis] }).to_double()
+          let time = if face == end { 1.0 } else { (face - start) / delta }
+          guard time >= 0.0 && time <= 1.0 else { continue }
+          let lo = bv.to_double() + box.min[v].to_double()
+          let hi = bv.to_double() + box.max[v].to_double()
+          let corner = if lateral == 0.0 {
+            guard v_max > lo && v_min < hi else { continue }
+            false
+          } else {
+            let a = (lo - v_max) / lateral
+            let b = (hi - v_min) / lateral
+            guard time >= a.min(b) && time < a.max(b) else { continue }
+            time == a.min(b)
+          }
+          let hit = SweepHit::{ face, time, corner, }
+          if nearest is Some(best) && !hit.precedes(best) {
+            continue
+          }
+          nearest = Some(hit)
+        }
+      }
+    }
+    if nearest is Some(_) {
+      return nearest
+    }
+  }
+  None
+}
+
+///|
+fn PlayerCollider::is_on_ground(
+  self : PlayerCollider,
+  pos : Array[Double],
+) -> Bool {
+  self.first_face(
+    pos,
+    1,
+    pos[1] + GROUND_PROBE_TOLERANCE,
+    -2.0 * GROUND_PROBE_TOLERANCE,
+    0.0,
+  )
+  is Some(_)
+}
+
+///|
 fn PlayerCollider::move_axis(
   self : PlayerCollider,
   pos : Array[Double],
   axis : Int32,
   delta : Double,
-) -> Double {
-  guard delta != 0.0 else { pos[axis] }
-  let dir = if delta > 0.0 { 1 } else { -1 }
-  let mut next = pos[axis] + delta
+  lateral~ : Double = 0.0,
+) -> (Double, SweepHit?) {
+  guard delta != 0.0 else { (pos[axis], None) }
+  let (lo, hi) = self.span(pos, axis)
+  let start = if delta > 0.0 { hi } else { lo }
+  let hit = self.first_face(pos, axis, start, delta, lateral)
+  guard hit is Some(contact) else { (pos[axis] + delta, None) }
   let eps = 0.0001
-  let (ent_min, ent_max) = self.bounds_at(pos, axis, next)
-  let block_axis = self.leading_block_coord(axis, next, dir)
-  // Sweep order matches the axis-major iteration: vertical outer loop for
-  // horizontal movement, horizontal outer loop for vertical movement.
-  let outer = if axis == 1 { 0 } else { 1 }
-  let inner = 3 - axis - outer
-  let (min_outer, max_outer) = self.sweep_bounds(pos, outer)
-  let (min_inner, max_inner) = self.sweep_bounds(pos, inner)
-  for b_outer in min_outer..<=max_outer {
-    for b_inner in min_inner..<=max_inner {
-      let bx = if axis == 0 {
-        block_axis
-      } else if outer == 0 {
-        b_outer
-      } else {
-        b_inner
-      }
-      let by = if axis == 1 { block_axis } else { b_outer }
-      let bz = if axis == 2 {
-        block_axis
-      } else if inner == 2 {
-        b_inner
-      } else {
-        b_outer
-      }
-      for box in self.block_boxes_at(bx, by, bz) {
-        let b_min = [
-          bx.to_double() + box.min[0].to_double(),
-          by.to_double() + box.min[1].to_double(),
-          bz.to_double() + box.min[2].to_double(),
-        ]
-        let b_max = [
-          bx.to_double() + box.max[0].to_double(),
-          by.to_double() + box.max[1].to_double(),
-          bz.to_double() + box.max[2].to_double(),
-        ]
-        guard aabb_overlap(ent_min, ent_max, b_min, b_max) else { continue }
-        if axis == 1 {
-          next = if dir > 0 {
-            b_min[1] - self.entity_height - eps
-          } else {
-            b_max[1] + eps
-          }
-        } else {
-          next = if dir > 0 {
-            b_min[axis] - self.entity_radius - eps
-          } else {
-            b_max[axis] + self.entity_radius + eps
-          }
-        }
-        return next
-      }
-    }
+  let target = pos[axis] + (contact.face - start)
+  let next = if delta > 0.0 {
+    (target - eps).max(pos[axis])
+  } else if axis == 1 {
+    // Feet are the Y origin. A clearance offset here would shorten every fall.
+    contact.face
+  } else {
+    (target + eps).min(pos[axis])
   }
-  next
+  (next, hit)
+}
+
+///|
+fn PlayerCollider::move_horizontal(
+  self : PlayerCollider,
+  pos : Array[Double],
+  dx : Double,
+  dz : Double,
+) -> Array[Double] {
+  let (x, hit_x) = self.move_axis(pos, 0, dx, lateral=dz)
+  let (z, hit_z) = self.move_axis(pos, 2, dz, lateral=dx)
+  let y = pos[1]
+  guard dx != 0.0 && dz != 0.0 else { [x, y, z] }
+  let (slide_axis, t) = match (hit_x, hit_z) {
+    (None, None) => return [x, y, z]
+    (Some(a), Some(b)) if a.time == b.time && !a.corner && !b.corner =>
+      return [x, y, z]
+    (Some(a), Some(b)) if b.precedes(a) => (0, b.time)
+    (Some(a), _) => (2, a.time)
+    (None, Some(b)) => (0, b.time)
+  }
+  // After the first hit only the tangential part of the remaining step survives.
+  if slide_axis == 2 {
+    let at_hit = [x, y, pos[2] + dz * t]
+    let (slide, _) = self.move_axis(at_hit, 2, dz * (1.0 - t))
+    [x, y, slide]
+  } else {
+    let at_hit = [pos[0] + dx * t, y, z]
+    let (slide, _) = self.move_axis(at_hit, 0, dx * (1.0 - t))
+    [slide, y, z]
+  }
 }

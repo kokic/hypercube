@@ -30,7 +30,7 @@ pub struct PlayerMotion {
   position : Array[Double]
   velocity_y : Double
   on_ground : Bool
-  fall_distance : Double
+  fall_start_y : Double?
   jumped : Bool
 }
 
@@ -43,7 +43,7 @@ fn resting_motion(position : Array[Double]) -> PlayerMotion {
     position,
     velocity_y: 0.0,
     on_ground: false,
-    fall_distance: 0.0,
+    fall_start_y: None,
     jumped: false,
   }
 }
@@ -64,7 +64,7 @@ pub fn move_player(
   world_min_y : Int32,
   game_mode : String,
   velocity_y : Double,
-  fall_distance : Double,
+  fall_start_y : Double?,
   flying : Bool,
 ) -> PlayerMotion {
   guard position.length() >= 3 else { return resting_motion([0.0, 0.0, 0.0]) }
@@ -76,15 +76,7 @@ pub fn move_player(
   }
   let forward = [@math.cos(yaw), 0.0, @math.sin(yaw)]
   let right = [-forward[2], 0.0, forward[0]]
-  let in_water = is_player_in_water(
-    chunk_map,
-    size,
-    position[0],
-    position[1],
-    position[2],
-    entity_height,
-    entity_radius,
-  )
+  let in_water = collider.in_water(position)
   let mut velocity = speed * delta
   if in_water {
     velocity = velocity * 0.45
@@ -92,7 +84,7 @@ pub fn move_player(
   if input.fast {
     velocity = velocity * 2.0
   }
-  if input.sprint && input.forward {
+  if input.sprinting() {
     velocity = velocity * 2.0
   }
   let mut dx = 0.0
@@ -113,79 +105,67 @@ pub fn move_player(
     dx = dx + right[0] * velocity
     dz = dz + right[2] * velocity
   }
-  let mut x = position[0]
-  let mut y = position[1]
-  let mut z = position[2]
-  if game_mode == "spectator" {
-    x = x + dx
-    z = z + dz
-    y = y +
-      (if input.up { velocity } else if input.down { -velocity } else { 0.0 })
-    return resting_motion([x, y, z])
-  }
-  x = collider.move_axis([x, y, z], 0, dx)
-  z = collider.move_axis([x, y, z], 2, dz)
-  if flying {
-    let dy = if input.up {
-      velocity
-    } else if input.down {
-      -velocity
-    } else {
-      0.0
-    }
-    y = collider.move_axis([x, y, z], 1, dy)
-    let min_y = world_min_y.to_double() - 1.0
-    if y < min_y {
-      y = min_y
-    }
-    return resting_motion([x, y, z])
-  }
-  let grounded = collider.is_on_ground([x, y, z])
-  let mut vy = velocity_y
-  let mut jumped = false
-  let mut fall = fall_distance
-  if in_water {
-    vy = (vy - WATER_GRAVITY * delta).max(-WATER_TERMINAL_VELOCITY)
-    if input.up {
-      vy = WATER_JUMP_SPEED
-    }
-    fall = 0.0
-  } else if grounded {
-    if input.up {
-      vy = JUMP_SPEED
-      jumped = true
-    } else {
-      vy = 0.0
-    }
-    fall = 0.0
+  let y = position[1]
+  let dy = if input.up {
+    velocity
+  } else if input.down {
+    -velocity
   } else {
-    vy = (vy - GRAVITY * delta).max(-TERMINAL_VELOCITY)
+    0.0
   }
-  let requested_y = y + vy * delta
-  let resolved_y = collider.move_axis([x, y, z], 1, vy * delta)
-  let mut on_ground = false
-  if vy < 0.0 {
-    if resolved_y > requested_y {
-      on_ground = true
-      vy = 0.0
-    } else {
-      fall = fall + (y - resolved_y)
-    }
-  } else if vy == 0.0 {
-    on_ground = grounded
-  } else if resolved_y < requested_y {
-    vy = 0.0
+  if game_mode == "spectator" {
+    return resting_motion([position[0] + dx, y + dy, position[2] + dz])
   }
-  y = resolved_y
+  let horizontal = collider.move_horizontal(position, dx, dz)
+  let (x, z) = (horizontal[0], horizontal[2])
   let min_y = world_min_y.to_double() - 1.0
-  if y < min_y {
-    y = min_y
+  if flying {
+    let (flight_y, _) = collider.move_axis(horizontal, 1, dy)
+    return resting_motion([x, flight_y.max(min_y), z])
+  }
+  // A jump uses support at takeoff; walking off a ledge loses support immediately.
+  let jump_input = input.up && !in_water
+  let footing = if jump_input { position } else { horizontal }
+  let grounded = velocity_y == 0.0 && collider.is_on_ground(footing)
+  let jumped = jump_input && grounded
+  let vy = if in_water {
+    if input.up {
+      WATER_JUMP_SPEED
+    } else if input.down {
+      -WATER_TERMINAL_VELOCITY
+    } else {
+      (velocity_y - WATER_GRAVITY * delta).max(-WATER_TERMINAL_VELOCITY)
+    }
+  } else if jumped {
+    JUMP_SPEED
+  } else if grounded {
+    0.0
+  } else {
+    (velocity_y - GRAVITY * delta).max(-TERMINAL_VELOCITY)
+  }
+  let (resolved_y, contact) = collider.move_axis(horizontal, 1, vy * delta)
+  let blocked = contact is Some(_)
+  let on_ground = (vy < 0.0 && blocked) || (vy == 0.0 && grounded)
+  let next = [x, resolved_y.max(min_y), z]
+  // Preserve the original height through contact. Reconstructing it from a
+  // rounded distance each frame can lose a damage point when crossing Y=0.
+  let fall_start_y = if vy >= 0.0 ||
+    !in_survival_mode(game_mode) ||
+    in_water ||
+    collider.in_water(next) {
+    None
+  } else {
+    Some(fall_start_y.unwrap_or(y))
   }
   {
-    position: [x, y, z],
-    velocity_y: vy,
+    position: next,
+    velocity_y: if blocked {
+      0.0
+    } else {
+      vy
+    },
     on_ground,
-    fall_distance: fall,
+    fall_start_y,
     jumped,
   }
 }

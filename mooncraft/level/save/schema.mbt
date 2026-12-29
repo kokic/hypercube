@@ -1,9 +1,8 @@
 ///|
-pub const SAVE_SCHEMA_VERSION : Int32 = 6
+pub const SAVE_SCHEMA_VERSION : Int32 = 7
 
 ///|
-/// Browser-facing summary of a serialized save. The full payload remains owned
-/// by `SavePayload`; this exposes only what the save menu and launch path need.
+/// Browser-facing summary of a serialized save.
 pub struct SaveSummary {
   seed : UInt32
   world_type : String
@@ -16,8 +15,9 @@ pub struct SaveSummary {
 #derive(Debug, ToJson, FromJson)
 pub struct SaveWorld {
   seed : UInt32
-  world_type : String
+  world_type : @level.WorldType
   height : Int32
+  day_ticks : Double
 }
 
 ///|
@@ -73,8 +73,9 @@ pub extend SavePayload with FromJson::{from_json}
 pub fn SavePayload::new(
   saved_at : Double,
   seed : UInt32,
-  world_type : String,
+  world_type : @level.WorldType,
   height : Int32,
+  day_ticks : Double,
   position : Array[Double],
   yaw : Double,
   pitch : Double,
@@ -92,7 +93,7 @@ pub fn SavePayload::new(
   {
     version: SAVE_SCHEMA_VERSION,
     saved_at,
-    world: { seed, world_type, height, },
+    world: { seed, world_type, height, day_ticks, },
     player: { position, yaw, pitch, velocity_y, vitals, },
     inventory,
     block_deltas,
@@ -108,8 +109,13 @@ pub fn SavePayload::matches_world(
   height : Int32,
 ) -> Bool {
   self.world.seed == seed &&
-  self.world.world_type == world_type &&
+  @level.world_type_name(self.world.world_type) == world_type &&
   self.world.height == height
+}
+
+///|
+pub fn SavePayload::day_ticks(self : SavePayload) -> Double {
+  self.world.day_ticks
 }
 
 ///|

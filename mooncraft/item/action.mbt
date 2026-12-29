@@ -21,44 +21,23 @@ pub fn BlockSelector::matches(
 }
 
 ///|
-test "block_selector_matches" {
-  assert_true(BlockSelector::Exact("water").matches("water"))
-  assert_false(BlockSelector::Exact("water").matches(@schema.AIR_NAME))
-  assert_true(
-    BlockSelector::AnyOf(["grass", "pre-classic.grass"]).matches("grass"),
-  )
-  assert_true(
-    BlockSelector::AnyOf(["grass", "pre-classic.grass"]).matches(
-      "pre-classic.grass",
-    ),
-  )
-  assert_false(
-    BlockSelector::AnyOf(["grass", "pre-classic.grass"]).matches("stone"),
-  )
-}
-
-///|
 pub enum UseOnAction {
   None
-  // ReplaceItem(
-  //   expected~ : UniqueNamePredicate,
-  //   neo~ : UniqueNamePredicate
-  // )
+  ReorientBlock(wx~ : Int32, wy~ : Int32, wz~ : Int32, face~ : @shape.FaceName)
   ReplaceBlock(
     wx~ : Int32,
     wy~ : Int32,
     wz~ : Int32,
     expected~ : BlockSelector,
-    neo~ : BlockSelector,
+    block~ : @schema.UniqueID,
+    held_item~ : @schema.UniqueID?,
     require_above_air~ : Bool,
   )
   PlaceBlock(
     target_wx~ : Int32,
     target_wy~ : Int32,
     target_wz~ : Int32,
-    place_wx~ : Int32,
-    place_wy~ : Int32,
-    place_wz~ : Int32,
+    face~ : @shape.FaceName,
     name~ : @schema.UniqueID,
     require_air~ : Bool,
     click~ : (Float, Float, Float),

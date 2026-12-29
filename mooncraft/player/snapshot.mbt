@@ -1,7 +1,7 @@
 ///|
 #derive(Debug)
 pub struct PlayerSnapshot {
-  position : Array[Double]
+  position : FixedArray[Double]
   yaw : Double
   pitch : Double
   game_mode : String
@@ -22,7 +22,7 @@ pub extend PlayerSnapshot with Debug::{to_repr}
 ///|
 pub fn PlayerRuntime::snapshot(self : PlayerRuntime) -> PlayerSnapshot {
   {
-    position: self.position.copy(),
+    position: FixedArray::from_array(self.position),
     yaw: self.yaw,
     pitch: self.pitch,
     game_mode: self.inventory.snapshot().game_mode,

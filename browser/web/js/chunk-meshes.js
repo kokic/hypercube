@@ -1,3 +1,5 @@
+import { createBlockBuffers } from "./block-textures.js";
+
 const MESH_KINDS = ["normal", "leaf", "water", "translucent"];
 
 // Owns GPU buffers for each chunk section.
@@ -24,14 +26,6 @@ export function createChunkMeshes(gpu, textures) {
     deleteSectionBuffers(mesh);
   };
   const toBuffers = (mesh) => {
-    const positions = new Float32Array(mesh.positions);
-    const uvs = new Float32Array(mesh.uvs);
-    const layers = new Float32Array(mesh.layers);
-    let colors = new Float32Array(mesh.colors ?? []);
-    if (colors.length === 0 && mesh.count > 0) {
-      colors = new Float32Array(mesh.count * 4);
-      colors.fill(1);
-    }
     if (mesh.count === 0) {
       return {
         count: 0,
@@ -40,18 +34,7 @@ export function createChunkMeshes(gpu, textures) {
         uvBuffer: null,
       };
     }
-    // Convert tile-space UVs + tile index into absolute atlas UVs so the GPU
-    // can sample the packed 2D atlas directly with a plain texture().
-    const atlasUvs = new Float32Array(uvs.length);
-    const rectByIndex = textures.rectByIndex;
-    for (let i = 0; i < layers.length; i += 1) {
-      const rect = rectByIndex[layers[i]];
-      atlasUvs[i * 2] = rect.u0 + uvs[i * 2] * (rect.u1 - rect.u0);
-      atlasUvs[i * 2 + 1] = rect.v0 + uvs[i * 2 + 1] * (rect.v1 - rect.v0);
-    }
-    const positionBuffer = gpu.buffer(positions);
-    const colorBuffer = gpu.buffer(colors);
-    const uvBuffer = gpu.buffer(atlasUvs);
+    const [positionBuffer, colorBuffer, uvBuffer] = createBlockBuffers(gpu, textures, mesh);
     return {
       count: mesh.count,
       positionBuffer,
@@ -96,9 +79,8 @@ export function createChunkMeshes(gpu, textures) {
   };
   const uploadColors = (part, colors) => {
     if (part.count === 0) return true;
-    const expected = part.count * 4;
-    const arr = Float32Array.from(colors ?? []);
-    if (part.count > 0 && arr.length !== expected) {
+    const arr = window.mcMeshFloats(colors);
+    if (arr.byteLength !== part.colorBuffer.size) {
       return false;
     }
     gpu.device.queue.writeBuffer(part.colorBuffer, 0, arr);

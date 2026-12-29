@@ -83,52 +83,86 @@ fn EntityState::turn_toward(
 }
 
 ///|
+fn EntityPosition::lerp(
+  self : EntityPosition,
+  target : EntityPosition,
+  ratio : Double,
+) -> EntityPosition {
+  EntityPosition::new(
+    self.x + (target.x - self.x) * ratio,
+    self.y + (target.y - self.y) * ratio,
+    self.z + (target.z - self.z) * ratio,
+  )
+}
+
+///|
+fn EntityPosition::step_corner(
+  self : EntityPosition,
+  target : EntityPosition,
+) -> EntityPosition {
+  if self.y < target.y {
+    EntityPosition::new(self.x, target.y, self.z)
+  } else {
+    EntityPosition::new(target.x, self.y, target.z)
+  }
+}
+
+///|
 fn EntityState::advance(
   self : EntityState,
+  plan : MovementPlan,
   delta : Double,
 ) -> Array[EntityEvent] {
   let events = []
-  guard delta > 0.0 else { events }
-  let mut remaining = delta
-  while remaining > 0.0 {
-    guard self.movement is Some(plan) else { break }
-    guard plan.waypoints.get(plan.next_index) is Some(target) else {
-      self.movement = None
-      events.push(EntityEvent::MovementCompleted(self.id))
+  for remaining = delta; remaining > 0.0; {
+    let index = plan.next_index
+    guard plan.waypoints.get(index) is Some(target) else { break }
+    let start = if index == 0 {
+      self.position
+    } else {
+      plan.waypoints[index - 1]
+    }
+    // The search clears the column over the lower cell. Cross at the higher
+    // elevation, spending the original straight-line duration on both legs.
+    let (corner, speed) = if self.kind is Mob(_) && start.y != target.y {
+      let speed = if index == 0 {
+        self.move_speed
+      } else {
+        let bend = start.step_corner(target)
+        let length = distance_to(start, bend) + distance_to(bend, target)
+        self.move_speed * length / distance_to(start, target)
+      }
+      (self.position.step_corner(target), speed)
+    } else {
+      (self.position, self.move_speed)
+    }
+    let first = distance_to(self.position, corner)
+    let second = distance_to(corner, target)
+    let distance = first + second
+    let duration = distance / speed
+    if target_yaw(start, target) is Some(yaw) {
+      self.turn_toward(yaw, remaining.min(duration))
+    }
+    let travel = speed * remaining
+    if travel + POSITION_EPSILON < distance {
+      self.position = if travel < first {
+        self.position.lerp(corner, travel / first)
+      } else {
+        corner.lerp(target, (travel - first) / second)
+      }
       break
     }
-    let distance = distance_to(self.position, target)
-    if target_yaw(self.position, target) is Some(yaw) {
-      self.turn_toward(yaw, remaining)
+    self.position = target
+    if index > 0 {
+      events.push(EntityEvent::WaypointReached(self.id, index - 1))
     }
-    if distance <= POSITION_EPSILON {
-      self.position = target
-      let reached = plan.next_index
-      plan.next_index += 1
-      events.push(EntityEvent::WaypointReached(self.id, reached))
-      continue
-    }
-    let travel = self.move_speed * remaining
-    if travel >= distance {
-      self.position = target
-      remaining -= distance / self.move_speed
-      let reached = plan.next_index
-      plan.next_index += 1
-      events.push(EntityEvent::WaypointReached(self.id, reached))
-    } else {
-      let ratio = travel / distance
-      self.position = EntityPosition::new(
-        self.position.x + (target.x - self.position.x) * ratio,
-        self.position.y + (target.y - self.position.y) * ratio,
-        self.position.z + (target.z - self.position.z) * ratio,
-      )
-      remaining = 0.0
-    }
+    plan.next_index += 1
+    continue remaining - duration
   }
-  guard self.movement is Some(plan) else { events }
-  guard plan.next_index >= plan.waypoints.length() else { events }
-  self.movement = None
-  events.push(EntityEvent::MovementCompleted(self.id))
+  if plan.next_index >= plan.waypoints.length() {
+    self.movement = None
+    events.push(EntityEvent::MovementCompleted(self.id))
+  }
   events
 }
 
@@ -136,9 +170,18 @@ fn EntityState::advance(
 fn EntityState::set_path(
   self : EntityState,
   waypoints : Array[EntityPosition],
+  approach : EntityPosition?,
 ) -> Bool {
   guard self.move_speed > 0.0 && !waypoints.is_empty() else { false }
-  self.movement = Some({ waypoints, next_index: 0, started: false, })
+  let (origin, next_index) = match approach {
+    Some(origin) => (origin, 0)
+    None => (self.position, 1)
+  }
+  self.movement = Some({
+    waypoints: [origin, ..waypoints],
+    next_index,
+    started: false,
+  })
   true
 }
 
@@ -176,12 +219,17 @@ fn EntityState::save(self : EntityState) -> EntitySave {
 
 ///|
 fn EntityState::from_save(save : EntitySave) -> EntityState {
-  let movement : MovementPlan? = save.movement.map((
-    snapshot : EntityMovementSave,
-  ) => {
-    waypoints: snapshot.waypoints.copy(),
-    next_index: snapshot.next_index,
-    started: snapshot.started,
+  let movement : MovementPlan? = save.movement.bind(snapshot => {
+    guard snapshot.waypoints.length() >= 2 &&
+      snapshot.next_index >= 0 &&
+      snapshot.next_index < snapshot.waypoints.length() else {
+      return None
+    }
+    Some({
+      waypoints: snapshot.waypoints.copy(),
+      next_index: snapshot.next_index,
+      started: snapshot.started,
+    })
   })
   {
     id: save.id,
@@ -204,6 +252,6 @@ fn EntityState::tick(self : EntityState, delta : Double) -> Array[EntityEvent] {
     plan.started = true
     events.push(EntityEvent::MovementStarted(self.id))
   }
-  events.append(self.advance(delta))
+  events.append(self.advance(plan, delta))
   events
 }

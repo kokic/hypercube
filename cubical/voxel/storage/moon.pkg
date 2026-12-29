@@ -1,7 +1,3 @@
 import {
   "kokic/cubical/voxel/geometry",
 }
-
-import {
-  "moonbitlang/core/test",
-} for "test"

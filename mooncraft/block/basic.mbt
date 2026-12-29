@@ -125,7 +125,7 @@ pub let fallback_texture : String = "missing_tile"
 
 ///|
 #export_name("collectTextureNames")
-pub fn collect_texture_names() -> Array[String] {
+pub fn collect_texture_names() -> FixedArray[String] {
   let seen : @hashmap.HashMap[String, Bool] = @hashmap.HashMap([])
   let out : Array[String] = [fallback_texture]
   seen[fallback_texture] = true
@@ -144,7 +144,7 @@ pub fn collect_texture_names() -> Array[String] {
       out.push(tex)
     }
   }
-  out
+  FixedArray::from_array(out)
 }
 
 ///|

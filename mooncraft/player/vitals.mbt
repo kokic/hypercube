@@ -89,12 +89,19 @@ pub extend Vitals with ToJson::{to_json}
 pub extend Vitals with FromJson::{from_json}
 
 ///|
+#derive(Debug)
+priv enum MovementPace {
+  Idle
+  Walk
+  Sprint
+}
+
+///|
 /// The player's surroundings and motion for one survival tick.
 #derive(Debug)
 struct VitalsContext {
   game_mode : String
-  moved : Bool
-  sprinted : Bool
+  pace : MovementPace
   jumped : Bool
   on_ground : Bool
   fall_distance : Double
@@ -211,8 +218,12 @@ fn Vitals::tick(self : Vitals, ctx : VitalsContext, delta : Double) -> Vitals {
   guard in_survival_mode(ctx.game_mode) else {
     return { ..self, air: MAX_AIR, hurt_timer: 0.0, }
   }
-  let added_exhaustion = WALK_EXHAUSTION_PER_SECOND * delta +
-    (if ctx.sprinted { SPRINT_EXHAUSTION_PER_EXTRA * delta } else { 0.0 }) +
+  let movement_rate = match ctx.pace {
+    Idle => 0.0
+    Walk => WALK_EXHAUSTION_PER_SECOND
+    Sprint => WALK_EXHAUSTION_PER_SECOND + SPRINT_EXHAUSTION_PER_EXTRA
+  }
+  let added_exhaustion = movement_rate * delta +
     (if ctx.jumped { JUMP_EXHAUSTION } else { 0.0 })
   let (hunger, saturation, exhaustion) = drain_exhaustion(
     self.hunger,

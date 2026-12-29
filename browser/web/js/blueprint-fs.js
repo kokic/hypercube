@@ -1,35 +1,33 @@
-// Browser File System Access API integration for blueprint authoring in the
-// Design world. `/open` loads a local `.json` blueprint onto the design canvas;
-// `/save` writes the canvas back to that file (or a newly picked one).
+import { downloadBlueprint } from "./blueprint-download.js";
+import { pickBlueprintFile } from "./blueprint-input.js";
+
+const mimeType = "application/json";
+const extension = ".json";
+const types = [{ description: "Blueprint JSON", accept: { [mimeType]: [extension] } }];
 
 function createBlueprintFs() {
   let fileHandle = null;
-  let openPath = null;
+  let busy = false;
 
-  const isSupported = () =>
-    typeof globalThis.showOpenFilePicker === "function" &&
-    typeof globalThis.showSaveFilePicker === "function";
-
-  async function openBlueprint(name) {
-    if (!isSupported()) {
-      return { success: false, message: "File System Access API is unavailable" };
-    }
-    let handle;
-    try {
-      [handle] = await globalThis.showOpenFilePicker({
-        types: [{ description: "Blueprint JSON", accept: { "application/json": [".json"] } }],
-      });
-    } catch (error) {
-      if (error?.name === "AbortError") {
+  async function openBlueprint({ name, rotation, mirror }) {
+    let handle = null;
+    let file;
+    if (typeof globalThis.showOpenFilePicker === "function") {
+      try {
+        [handle] = await globalThis.showOpenFilePicker({ types });
+      } catch (error) {
+        if (error?.name !== "AbortError") throw error;
         return { success: false, message: "Open cancelled" };
       }
-      throw error;
+      file = await handle.getFile();
+    } else {
+      file = await pickBlueprintFile(`${extension},${mimeType}`);
+      if (!file) return { success: false, message: "Open cancelled" };
     }
-    const text = await (await handle.getFile()).text();
-    const result = globalThis.mcOpenBlueprint(text);
+    const result = globalThis.mcOpenBlueprint(await file.text(), rotation, mirror);
     if (!result.success) return result;
+    // An input File cannot be written back. Never reuse a previous canvas's handle.
     fileHandle = handle;
-    openPath = handle.name;
     return {
       success: true,
       message: name.length > 0 ? `Opened ${name}` : "Opened blueprint",
@@ -37,9 +35,6 @@ function createBlueprintFs() {
   }
 
   async function saveBlueprint(name) {
-    if (!isSupported()) {
-      return { success: false, message: "File System Access API is unavailable" };
-    }
     if (typeof globalThis.mcExportBlueprint !== "function") {
       return { success: false, message: "Blueprint export is unavailable" };
     }
@@ -49,17 +44,23 @@ function createBlueprintFs() {
     }
     let handle = fileHandle;
     if (!handle) {
-      handle = await globalThis.showSaveFilePicker({
-        suggestedName: `${name || "blueprint"}.json`,
-        types: [{ description: "Blueprint JSON", accept: { "application/json": [".json"] } }],
-      });
+      const suggestedName = `${name || "blueprint"}${extension}`;
+      if (typeof globalThis.showSaveFilePicker !== "function") {
+        downloadBlueprint(suggestedName, new Blob([text], { type: mimeType }));
+        return { success: true, message: `Download requested: ${suggestedName}` };
+      }
+      try {
+        handle = await globalThis.showSaveFilePicker({ suggestedName, types });
+      } catch (error) {
+        if (error?.name !== "AbortError") throw error;
+        return { success: false, message: "Save cancelled" };
+      }
     }
     const writable = await handle.createWritable();
     await writable.write(text);
     await writable.close();
     fileHandle = handle;
-    openPath = handle.name;
-    return { success: true, message: `Saved ${openPath}` };
+    return { success: true, message: `Saved ${handle.name}` };
   }
 
   function handleCommand(text) {
@@ -73,9 +74,16 @@ function createBlueprintFs() {
     if (!command) {
       return null;
     }
-    return command.kind === "open"
-      ? openBlueprint(command.name)
+    // Closing chat does not cancel file I/O. A late save must never rebind
+    // an old handle after another blueprint has replaced the canvas.
+    if (busy) {
+      return Promise.resolve({ success: false, message: "A blueprint file operation is in progress" });
+    }
+    busy = true;
+    const operation = command.kind === "open"
+      ? openBlueprint(command)
       : saveBlueprint(command.name);
+    return operation.finally(() => { busy = false; });
   }
 
   return { handleCommand };

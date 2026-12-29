@@ -149,17 +149,100 @@ fn GltfAssetBuild::parse_roots(self : GltfAssetBuild) -> Array[Int32] {
 }
 
 ///|
-fn GltfAssetBuild::complete(self : GltfAssetBuild) -> Unit {
-  guard !self.renderer.gpu.is_disposed() else { () }
+fn register_node_target(
+  targets : Map[String, Int32],
+  name : String,
+  index : Int32,
+) -> Unit {
+  guard !name.is_empty() else { return }
+  targets[name] = match targets.get(name) {
+    Some(previous) if previous != index => -1
+    _ => index
+  }
+}
+
+///|
+fn node_targets(nodes : Array[GltfNode]) -> Map[String, Int32] {
+  let targets : Map[String, Int32] = Map([])
+  for index, node in nodes {
+    register_node_target(targets, node.name, index)
+  }
+  targets
+}
+
+///|
+fn bind_motion_nodes(
+  motion : Json,
+  model_nodes : Array[GltfNode],
+  targets : Map[String, Int32],
+) -> Array[Int32] raise {
+  // A joint and its mesh can share a name. A unique explicit pin resolves
+  // that ambiguity for procedural offsets as well as for motion channels.
+  let pins : Map[String, Int32] = Map([])
+  let binding = json_array(json_field(json_object(motion), "nodes")).map(node => {
+    let fields = json_object(node)
+    let name = json_string(json_field(fields, "name"))
+    if json_object(json_field(fields, "extras")).get("modelNode") is Some(pin) {
+      let index : Int32 = @json.from_json(pin)
+      guard model_nodes.get(index) is Some(target) && target.name == name else {
+        fail("unresolved motion node: \{name} at model index \{index}")
+      }
+      register_node_target(pins, name, index)
+      return index
+    }
+    guard targets.get(name) is Some(index) && index >= 0 else {
+      fail("unresolved motion node: \{name}")
+    }
+    index
+  })
+  for name, index in pins {
+    targets[name] = index
+  }
+  binding
+}
+
+///|
+fn GltfAssetBuild::bind_animations(
+  self : GltfAssetBuild,
+  binding : Array[Int32],
+) -> Array[GltfAnimation] raise {
+  self
+  .parse_animations()
+  .map(animation => {
+    let channels = animation.channels.map(channel => {
+      guard binding.get(channel.node) is Some(node) else {
+        fail("invalid motion node: \{channel.node}")
+      }
+      { ..channel, node, }
+    })
+    { ..animation, channels, }
+  })
+}
+
+///|
+fn GltfAssetBuild::complete(
+  self : GltfAssetBuild,
+  motion : GltfAssetBuild?,
+) -> GltfAsset raise {
+  let nodes = self.parse_nodes()
+  let targets = node_targets(nodes)
+  let clips = match motion {
+    Some(source) => {
+      let binding = bind_motion_nodes(source.root, nodes, targets)
+      source.bind_animations(binding)
+    }
+    None => []
+  }
   let asset = GltfAsset::{
-    nodes: self.parse_nodes(),
+    nodes,
+    node_targets: targets,
     meshes: self.parse_meshes(),
     roots: self.parse_roots(),
     materials: self.parse_materials(),
-    animations: self.parse_animations(),
+    animations: [..clips, ..self.parse_animations()],
   }
   self.load_material_textures(asset)
-  self.renderer.finish_asset(self.url, asset)
+  asset
 }
 
 ///|

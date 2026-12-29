@@ -7,6 +7,7 @@ pub(all) struct SpawnResult {
 ///|
 pub struct RaycastResult {
   block : Array[Int32]
+  internal_id : @schema.InternalID
   /// Adjacent cell along the actual hit face, not the previous DDA cell.
   prev : @ffi.JsValue
   click : (Float, Float, Float)
@@ -66,8 +67,8 @@ pub fn find_surface_y(
 pub fn raycast_blocks(
   chunk_map : @hashmap.HashMap[String, Array[UInt32]],
   size : Int32,
-  origin : Array[Double],
-  dir : Array[Double],
+  origin : FixedArray[Double],
+  dir : FixedArray[Double],
   max_dist : Double,
   air_id : UInt32,
   include_liquid_hit : Bool,
@@ -119,7 +120,7 @@ pub fn raycast_blocks(
       id != air_id &&
       @block.raycast_hit(
         id,
-        origin,
+        Array::from_fixed_array(origin),
         direction,
         bx,
         by,
@@ -135,7 +136,7 @@ pub fn raycast_blocks(
         clamp_click_offset(origin[1] + dy * hit.distance - by.to_double()),
         clamp_click_offset(origin[2] + dz * hit.distance - bz.to_double()),
       )
-      return Some(RaycastResult::{ block: [bx, by, bz], prev, click, })
+      return Some({ block: [bx, by, bz], internal_id: id, prev, click, })
     }
     if t_max_x <= t_max_y && t_max_x <= t_max_z {
       bx = bx + sx

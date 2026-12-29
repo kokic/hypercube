@@ -20,8 +20,8 @@ priv enum PathSearchResult {
 priv struct PathSearch {
   chunk_map : @hashmap.HashMap[String, Array[UInt32]]
   size : Int32
-  goal_wx : Int32
-  goal_wz : Int32
+  goal : PathNode
+  height : Int32
   open : Array[SearchOpenEntry]
   costs : @hashmap.HashMap[String, Double]
   parents : @hashmap.HashMap[String, String]
@@ -33,21 +33,13 @@ priv struct PathSearch {
 fn PathSearch::new(
   chunk_map : @hashmap.HashMap[String, Array[UInt32]],
   size : Int32,
-  start_wx : Int32,
-  start_wy : Int32,
-  start_wz : Int32,
-  goal_wx : Int32,
-  goal_wz : Int32,
+  start : PathNode,
+  goal : PathNode,
+  height~ : Int32 = 2,
 ) -> PathSearch {
-  let start = PathNode::{ wx: start_wx, wy: start_wy, wz: start_wz, }
-  let key = pos_key(start_wx, start_wy, start_wz)
+  let key = pos_key(start.wx, start.wy, start.wz)
   let open = [
-    {
-      node: start,
-      key,
-      cost: 0.0,
-      priority: ((start_wx - goal_wx).abs() + (start_wz - goal_wz).abs()).to_double(),
-    },
+    { node: start, key, cost: 0.0, priority: start.heuristic_to(goal), },
   ]
   let costs : @hashmap.HashMap[String, Double] = @hashmap.HashMap([])
   costs[key] = 0.0
@@ -56,8 +48,8 @@ fn PathSearch::new(
   {
     chunk_map,
     size,
-    goal_wx,
-    goal_wz,
+    goal,
+    height,
     open,
     costs,
     parents: @hashmap.HashMap([]),
@@ -82,13 +74,10 @@ fn PathSearch::best_open_index(self : PathSearch) -> Int32? {
 }
 
 ///|
-fn PathSearch::is_goal(self : PathSearch, node : PathNode) -> Bool {
-  node.wx == self.goal_wx && node.wz == self.goal_wz
-}
-
-///|
-fn PathSearch::heuristic(self : PathSearch, node : PathNode) -> Double {
-  ((node.wx - self.goal_wx).abs() + (node.wz - self.goal_wz).abs()).to_double()
+fn PathNode::heuristic_to(self : PathNode, goal : PathNode) -> Double {
+  // A step can cover one horizontal block and one vertical block together.
+  let horizontal = (self.wx - goal.wx).abs() + (self.wz - goal.wz).abs()
+  horizontal.max((self.wy - goal.wy).abs()).to_double()
 }
 
 ///|
@@ -103,8 +92,26 @@ fn PathSearch::neighbors(
     let wz = node.wz + dz
     for step in [(node.wy, 1.0), (node.wy + 1, 1.5), (node.wy - 1, 1.2)] {
       let (wy, cost) = step
-      guard is_walkable(self.chunk_map, self.size, wx, wy, wz) else { continue }
-      neighbors.push((PathNode::{ wx, wy, wz, }, cost))
+      guard is_walkable(self.chunk_map, self.size, wx, wy, wz, self.height) else {
+        continue
+      }
+      let next = PathNode::{ wx, wy, wz, }
+      if node.wy != wy {
+        // The step sweeps one extra cell above the lower endpoint,
+        // even when the moving body is only one block tall.
+        let low = if node.wy < wy { node } else { next }
+        let overhead = @level.get_block_id(
+          self.chunk_map,
+          self.size,
+          low.wx,
+          low.wy + self.height,
+          low.wz,
+        )
+        guard overhead.map_or(false, is_passable) else {
+          continue
+        }
+      }
+      neighbors.push((next, cost))
     }
   }
   neighbors
@@ -134,7 +141,7 @@ fn PathSearch::advance(self : PathSearch, budget : Int32) -> PathSearchResult {
     guard self.costs.get(entry.key) is Some(best_cost) else { continue }
     guard entry.cost == best_cost else { continue }
     self.expanded += 1
-    guard !self.is_goal(entry.node) else {
+    guard entry.node != self.goal else {
       return Found(self.reconstruct(entry.key))
     }
     for neighbor in self.neighbors(entry.node) {
@@ -152,7 +159,7 @@ fn PathSearch::advance(self : PathSearch, budget : Int32) -> PathSearchResult {
         node: next,
         key,
         cost,
-        priority: cost + self.heuristic(next),
+        priority: cost + next.heuristic_to(self.goal),
       })
     }
   }

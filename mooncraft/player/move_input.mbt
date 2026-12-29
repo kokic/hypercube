@@ -26,6 +26,11 @@ pub fn MoveInput::new(
 }
 
 ///|
+fn MoveInput::sprinting(self : MoveInput) -> Bool {
+  self.sprint && self.forward
+}
+
+///|
 fn PlayerRuntime::clear_input(self : PlayerRuntime) -> Unit {
   self.move_intent = MoveInput::new()
   self.yaw_intent = 0.0

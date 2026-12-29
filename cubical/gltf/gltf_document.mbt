@@ -11,6 +11,7 @@ fn parse_nodes(root : Json) -> Array[GltfNode] {
       None
     }
     {
+      name: json_string(json_field(fields, "name")),
       mesh: json_int(json_field(fields, "mesh"), fallback=-1),
       children: json_int_array(json_field(fields, "children")),
       translation: json_double_array(json_field(fields, "translation"), 3, [

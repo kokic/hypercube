@@ -13,6 +13,22 @@ pub fn face_shade_scale(nx : Int32, ny : Int32, nz : Int32) -> Float {
 }
 
 ///|
+/// Keep both light sources in one voxel byte until daylight is applied.
+pub fn pack_light(sky : Int, torch : Int) -> Byte {
+  ((torch << 4) | sky).to_byte()
+}
+
+///|
+pub fn sky_light(light : Byte) -> Int {
+  light.to_int() & 15
+}
+
+///|
+pub fn block_light(light : Byte) -> Int {
+  light.to_int() >> 4
+}
+
+///|
 let light_level_scale_table : Array[Float] = {
   let out : Array[Float] = []
   for i in 0..<16 {

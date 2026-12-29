@@ -12,20 +12,24 @@ pub fn can_place_block(
 ) -> Bool {
   guard internal_id != @schema.AIR_ID && player_pos.length() >= 3 else { true }
   guard get_shape_desc(internal_id) is Some(desc) else { false }
-  let min_x = player_pos[0] - entity_radius
-  let max_x = player_pos[0] + entity_radius
-  let min_y = player_pos[1]
-  let max_y = player_pos[1] + entity_height
-  let min_z = player_pos[2] - entity_radius
-  let max_z = player_pos[2] + entity_radius
+  fn overlaps(box : @shape.Box, axis : Int32, cell : Int32) -> Bool {
+    let origin = player_pos[axis]
+    let lo = cell.to_double() + box.min[axis].to_double()
+    let hi = cell.to_double() + box.max[axis].to_double()
+    let (below, above) = if axis == 1 {
+      (0.0, entity_height)
+    } else {
+      (entity_radius, entity_radius)
+    }
+    // Either calculation can round a touching face into the other body
+    // (e.g. 2.3 - 0.3 < 2). Require penetration in both coordinate frames.
+    origin + above > lo && origin > lo - above &&
+    origin - below < hi && origin < hi + below
+  }
   for box in desc.boxes {
-    let overlaps = max_x > wx.to_double() + box.min[0].to_double() &&
-      min_x < wx.to_double() + box.max[0].to_double() &&
-      max_y > wy.to_double() + box.min[1].to_double() &&
-      min_y < wy.to_double() + box.max[1].to_double() &&
-      max_z > wz.to_double() + box.min[2].to_double() &&
-      min_z < wz.to_double() + box.max[2].to_double()
-    guard !overlaps else { return false }
+    if overlaps(box, 0, wx) && overlaps(box, 1, wy) && overlaps(box, 2, wz) {
+      return false
+    }
   }
   true
 }

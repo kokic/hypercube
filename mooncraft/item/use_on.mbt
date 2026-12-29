@@ -6,8 +6,6 @@ pub fn use_item_on(
   prev : Array[Int32],
   click : (Float, Float, Float),
 ) -> UseOnAction {
-  // STATUS: COMPLETE - dispatches current block placement and item-on-block
-  // actions. Inventory mutation/count handling is intentionally not modeled yet.
   match @shape.FaceName::from_adjacent_blocks(block, prev) {
     None => UseOnAction::None
     Some(face) =>
@@ -26,14 +24,13 @@ pub fn use_item_on(
             target_wx=block[0],
             target_wy=block[1],
             target_wz=block[2],
-            place_wx=prev[0],
-            place_wy=prev[1],
-            place_wz=prev[2],
+            face~,
             name=block_name,
             require_air=true,
             click~,
           )
-        Empty | Unknown => UseOnAction::None
+        Empty => ReorientBlock(wx=block[0], wy=block[1], wz=block[2], face~)
+        Unknown => UseOnAction::None
       }
   }
 }

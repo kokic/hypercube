@@ -48,6 +48,7 @@ fn World::search_spawn_chunk(
         }
         let top = highest_solid_y(self, sample_column_densities(self, column))
         guard top >= top_min && top < top_max else { continue }
+        guard desert_cactus_height(self, column, top) == 0 else { continue }
         return (cx, cz)
       }
     }

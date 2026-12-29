@@ -5,8 +5,3 @@ import {
   "moonbitlang/core/math",
   "moonbitlang/core/random",
 }
-
-import {
-  "moonbitlang/core/hashmap",
-  "moonbitlang/core/test",
-} for "wbtest"

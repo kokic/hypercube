@@ -1,38 +1,27 @@
 ///|
-pub struct BlockPlacement {
-  wx : Int32
-  wy : Int32
-  wz : Int32
+priv struct BlockPlacement {
+  index : Int32
   id : UInt32
 }
 
 ///|
+/// Terrain and cacti are filled before trees. Test the destination when
+/// writing, since a deferred placement can precede its terrain generation.
+fn BlockPlacement::apply(self : BlockPlacement, chunk : Chunk) -> Unit {
+  if chunk.tile_map[self.index] == @schema.AIR_ID {
+    chunk.tile_map[self.index] = self.id
+  }
+}
+
+///|
 pub struct ChunkRegion {
+  world : World
   chunk : Chunk
 }
 
 ///|
-let pending_block_placements : @hashmap.HashMap[String, Array[BlockPlacement]] = @hashmap.HashMap([],
-)
-
-///|
-pub fn ChunkRegion::new(chunk : Chunk) -> ChunkRegion {
-  ChunkRegion::{ chunk, }
-}
-
-///|
-fn enqueue_block(wx : Int32, wy : Int32, wz : Int32, id : UInt32) -> Unit {
-  let cx = @util.floor_div(wx, CHUNK_X_SIZE)
-  let cy = @util.floor_div(wy, CHUNK_Y_SIZE)
-  let cz = @util.floor_div(wz, CHUNK_Z_SIZE)
-  let key = chunk_key_by_chunk_xyz(cx, cy, cz)
-  let placement = BlockPlacement::{ wx, wy, wz, id, }
-  if pending_block_placements.contains(key) {
-    let arr = pending_block_placements[key]
-    arr.push(placement)
-  } else {
-    pending_block_placements[key] = [placement]
-  }
+pub fn ChunkRegion::new(world : World, chunk : Chunk) -> ChunkRegion {
+  ChunkRegion::{ world, chunk, }
 }
 
 ///|
@@ -43,29 +32,26 @@ pub fn ChunkRegion::set_block(
   wz : Int32,
   id : UInt32,
 ) -> Unit {
-  let rx = wx - self.chunk.x * CHUNK_X_SIZE
-  let ry = wy - self.chunk.y * CHUNK_Y_SIZE
-  let rz = wz - self.chunk.z * CHUNK_Z_SIZE
-  if Chunk::in_other_chunk(rx, ry, rz) {
-    enqueue_block(wx, wy, wz, id)
+  guard wy >= self.world.min_y() && wy <= self.world.max_y() else { return }
+  let address = BlockAddress::new(CHUNK_X_SIZE, wx, wy, wz)
+  let placement = BlockPlacement::{ index: address.index(CHUNK_X_SIZE), id, }
+  if address.cx == self.chunk.x &&
+    address.cy == self.chunk.y &&
+    address.cz == self.chunk.z {
+    placement.apply(self.chunk)
   } else {
-    self.chunk.update_tile_map(rx, ry, rz, id)
+    self.world.pending_tree_blocks
+    .get_or_init(address.chunk_key(), () => [])
+    .push(placement)
   }
 }
 
 ///|
-pub fn apply_pending_to_chunk(chunk : Chunk) -> Unit {
+pub fn World::apply_pending_to_chunk(self : World, chunk : Chunk) -> Unit {
   let key = chunk.chunk_key()
-  if pending_block_placements.contains(key) {
-    let placements = pending_block_placements[key]
-    for placement in placements {
-      let rx = placement.wx - chunk.x * CHUNK_X_SIZE
-      let ry = placement.wy - chunk.y * CHUNK_Y_SIZE
-      let rz = placement.wz - chunk.z * CHUNK_Z_SIZE
-      if !Chunk::in_other_chunk(rx, ry, rz) {
-        chunk.update_tile_map(rx, ry, rz, placement.id)
-      }
-    }
-    pending_block_placements.remove(key)
+  guard self.pending_tree_blocks.get(key) is Some(placements) else { return }
+  for placement in placements {
+    placement.apply(chunk)
   }
+  self.pending_tree_blocks.remove(key)
 }

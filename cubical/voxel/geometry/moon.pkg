@@ -1,7 +1,3 @@
 import {
   "kokic/cubical/util",
 }
-
-import {
-  "moonbitlang/core/test",
-} for "test"

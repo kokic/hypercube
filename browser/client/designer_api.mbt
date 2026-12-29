@@ -184,7 +184,7 @@ fn export_design_world(chunk : @chunk.ChunkRuntime, name : String) -> String {
   let half_z = @level.DESIGN_WORLD_Z_SIZE / 2
   let blueprint = capture_design_world(
     name,
-    chunk.chunk_map(),
+    chunk.design_canvas_chunks(),
     chunk.chunk_size,
     -half_x,
     @level.DESIGN_MIN_Y,

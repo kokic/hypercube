@@ -19,7 +19,7 @@ pub fn shader_source(name : String) -> String {
 
 ///|
 #export_name("cameraMatrix")
-pub fn camera_matrix(eye : Array[Double], aspect : Double) -> @ffi.Float32Array {
+pub fn camera_matrix(eye : FixedArray[Double], aspect : Double) -> @ffi.Float32Array {
   let projection = @camera.mat4_perspective(
     @camera.mat4_create(),
     0.85,

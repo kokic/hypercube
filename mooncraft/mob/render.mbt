@@ -1,4 +1,14 @@
 ///|
+fn model_yaw(kind : @entity.EntityKind, yaw : Double) -> Double {
+  // Local -Z becomes +Z after the renderer's half turn. Navigation
+  // measures yaw from +X towards +Z.
+  match kind {
+    Mob(Snowman) | Mob(Rabbit) | Mob(Moonbit) => @math.PI / 2.0 - yaw
+    _ => yaw
+  }
+}
+
+///|
 fn mob_rotation(yaw : Double, upside_down : Bool) -> Array[Double] {
   let rotation = [0.0, 0.0, 0.0, 1.0]
   let pitch = if upside_down { @math.PI } else { 0.0 }
@@ -10,6 +20,10 @@ fn mob_rotation(yaw : Double, upside_down : Bool) -> Array[Double] {
 fn MobFrame::apply(self : MobFrame, renderer : @gltf.GltfRenderer) -> Unit {
   for config in self.spawns {
     renderer.add_entity(config)
+  }
+  // A movement transition in this same frame takes precedence over a preview.
+  for (id, request) in self.requests {
+    ignore(renderer.request_animation(id, request))
   }
   for (id, animation) in self.animations {
     ignore(@gltf.gltf_set_animation(renderer, id, animation))
@@ -24,8 +38,9 @@ fn MobFrame::apply(self : MobFrame, renderer : @gltf.GltfRenderer) -> Unit {
         snapshot.position.z,
       ),
     )
+    let yaw = model_yaw(snapshot.kind, snapshot.yaw)
     if snapshot.upside_down {
-      let rotation = mob_rotation(snapshot.yaw, true)
+      let rotation = mob_rotation(yaw, true)
       ignore(
         @gltf.gltf_set_rotation(
           renderer,
@@ -37,7 +52,7 @@ fn MobFrame::apply(self : MobFrame, renderer : @gltf.GltfRenderer) -> Unit {
         ),
       )
     } else {
-      ignore(@gltf.gltf_set_yaw(renderer, snapshot.id, snapshot.yaw))
+      ignore(@gltf.gltf_set_yaw(renderer, snapshot.id, yaw))
     }
   }
 }

@@ -16,6 +16,7 @@ pub struct ChunkRuntime {
   generation_work_budget : Int32
   mesh_budget : Int32
   priv mut edits : BlockEdits
+  mut edit_revision : Int32
 }
 
 ///|
@@ -85,6 +86,7 @@ pub fn ChunkRuntime::new(
       light_cache, dirty_lights, normalized_section_size,
     ),
     edits: BlockEdits::new(),
+    edit_revision: 0,
   }
   runtime.mark_column_chunks_dirty(spawn_chunk_x, spawn_chunk_z)
   runtime

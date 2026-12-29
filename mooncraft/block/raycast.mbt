@@ -22,7 +22,7 @@ fn raycast_box(
     let max = position[axis].to_double() + box.max[axis].to_double()
     let ray_origin = origin[axis]
     let ray_direction = direction[axis]
-    guard ray_direction.abs() >= 0.00000001 else {
+    guard ray_direction != 0.0 else {
       guard ray_origin >= min && ray_origin <= max else { return None }
       continue axis + 1, near, far, near_face, far_face
     }
@@ -61,14 +61,34 @@ fn raycast_box(
   } nobreak {
     (near, far, near_face, far_face)
   }
-  // A ray starting inside a shape reaches its exit face first.
+  // At a grid corner the ray can touch a side cell without entering it.
+  // A planar primitive instead has both limits on the same axis.
+  guard near < far || near_face.axis_index() == far_face.axis_index() else {
+    None
+  }
+  // Only a ray starting inside the box should pick its exit, not one
+  // already on the surface and moving away from it.
   let (distance, face) = if near >= 0.0 {
     (near, near_face)
   } else {
+    guard far > 0.0 else { return None }
     (far, far_face)
   }
-  guard distance >= 0.0 && distance <= max_dist else { None }
+  guard distance.is_finite() && distance <= max_dist else { None }
   Some({ distance, face, })
+}
+
+///|
+pub fn Block::raycast_boxes(
+  self : Block,
+  include_liquid : Bool,
+) -> Array[@shape.Box] {
+  let profile = self.profile()
+  match profile.raycast_mode {
+    Skip => []
+    LiquidBounds if !include_liquid => []
+    _ => (profile.raycast_boxes)(self.state)
+  }
 }
 
 ///|
@@ -87,20 +107,11 @@ pub fn raycast_hit(
   guard origin.length() >= 3 && direction.length() >= 3 && max_dist >= 0.0 else {
     None
   }
-  guard direction[0].abs() >= 0.00000001 ||
-    direction[1].abs() >= 0.00000001 ||
-    direction[2].abs() >= 0.00000001 else {
+  guard direction[0] != 0.0 || direction[1] != 0.0 || direction[2] != 0.0 else {
     None
   }
   guard lookup_by_internal_id(internal_id) is Some(block) else { None }
-  let profile = block.profile()
-  let can_raycast = match profile.raycast_mode {
-    RaycastMode::Skip => false
-    RaycastMode::Bounds => true
-    RaycastMode::LiquidBounds => include_liquid
-  }
-  guard can_raycast else { None }
-  let boxes = (profile.raycast_boxes)(block.state)
+  let boxes = block.raycast_boxes(include_liquid)
   for index = 0, closest = (None : RayHit?); index < boxes.length(); {
     guard raycast_box(origin, direction, wx, wy, wz, boxes[index], max_dist)
       is Some(hit) else {

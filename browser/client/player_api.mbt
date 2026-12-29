@@ -28,13 +28,15 @@ fn register_player_api(game : GameRuntime) -> Unit {
     name : String,
     category : String,
   ) => {
-    let slot = {
-      guard !name.is_empty() else { None }
-      Some(@player.HotbarSlot::new(name, category))
+    guard game.player_runtime.inventory_snapshot().game_mode == "creative" else {
+      return game.inventory_view()
     }
-    ignore(
-      game.player_runtime.set_hotbar_slot(index, resolve_hotbar_slot(slot)),
-    )
+    if name.is_empty() {
+      ignore(game.player_runtime.set_hotbar_slot(index, None))
+    } else if ui_items_by_key.contains((name, category)) {
+      let slot = @player.HotbarSlot::new(name, category)
+      ignore(game.player_runtime.set_hotbar_slot(index, Some(slot)))
+    }
     game.inventory_view()
   })
   @ffi.cast_global_set("mcSetPlayerInventoryOpen", (open : Bool) => {

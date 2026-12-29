@@ -1,5 +1,6 @@
 ///|
 priv struct GltfNode {
+  name : String
   mesh : Int32
   children : Array[Int32]
   translation : Array[Double]
@@ -47,6 +48,7 @@ priv struct GltfAnimation {
 ///|
 priv struct GltfAsset {
   nodes : Array[GltfNode]
+  node_targets : Map[String, Int32]
   meshes : Array[GltfMesh]
   roots : Array[Int32]
   materials : Array[GltfMaterial]
@@ -54,8 +56,21 @@ priv struct GltfAsset {
 }
 
 ///|
+#derive(Eq, Debug)
+pub(all) enum AnimationRequest {
+  Named(String)
+  Once(String, String)
+}
+
+///|
+priv struct PendingGltfEntity {
+  config : GltfEntityConfig
+  requests : Array[AnimationRequest]
+}
+
+///|
 enum GltfAssetSlot {
-  Loading(Array[(GltfAsset) -> Unit])
+  Loading(Array[PendingGltfEntity])
   Ready(GltfAsset)
   Failed
 }
@@ -82,6 +97,9 @@ struct GltfInstance {
   mut animation_time : Float
   animation_speed : Float
   animation_looped : Bool
+  one_shot : (String, String)?
+  mut return_to : Int32?
+  blend : GltfAnimationBlend?
   mut default_texture : @webgpu.Texture?
   texture_by_index : @hashmap.HashMap[Int32, @webgpu.Texture]
   texture_by_name : @hashmap.HashMap[String, @webgpu.Texture]
@@ -92,7 +110,7 @@ pub struct GltfRenderer {
   sample_light : ((Double, Double, Double) -> Float)?
   gpu : @webgpu.RenderContext
   white_texture : @webgpu.Texture
-  assets : @hashmap.HashMap[String, GltfAssetSlot]
+  assets : @hashmap.HashMap[(String, String?), GltfAssetSlot]
   textures : @hashmap.HashMap[String, GltfTextureSlot]
   instances : Array[GltfInstance]
 }

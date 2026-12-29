@@ -4,29 +4,30 @@ fn resolve_block_internal_id(name : String) -> UInt32? {
 }
 
 ///|
-fn block_name_matches(
-  internal_id : UInt32,
-  selector : @item.BlockSelector,
-) -> Bool {
-  @block.lookup_by_internal_id(internal_id).map_or(false, block => {
-    selector.matches(block.name)
-  })
+pub enum UseOnResult {
+  /// The added shape may be just one half of a merged voxel.
+  Placed(added~ : @schema.InternalID, face~ : @geometry.FaceName)
+  Replaced(held_item~ : @item.Item?)
 }
 
 ///|
-fn resolve_block_internal_id_by_selector(
-  selector : @item.BlockSelector,
-) -> UInt32? {
-  let mut found : UInt32? = None
-  for block in @block.blocks {
-    guard selector.matches(block.name) else { continue }
-    guard found is None else {
-      // Ambiguous predicate: refuse replacement to keep behavior deterministic.
-      return None
-    }
-    found = Some(block.internal_id())
-  }
-  found
+pub struct UseOnChange {
+  position : @schema.BlockPos
+  id : @schema.InternalID
+  result : UseOnResult
+}
+
+///|
+fn BlockInteraction::commit_use_on(
+  self : BlockInteraction,
+  wx : Int32,
+  wy : Int32,
+  wz : Int32,
+  id : UInt32,
+  result : UseOnResult,
+) -> Array[UseOnChange] {
+  guard !self.set_block(wx, wy, wz, id).is_empty() else { [] }
+  [{ position: @schema.BlockPos(wx, wy, wz), id, result, }]
 }
 
 ///|
@@ -38,7 +39,7 @@ pub fn apply_use_on_action(
   player_pos~ : Array[Double] = [],
   entity_height~ : Double = 0,
   entity_radius~ : Double = 0,
-) -> Array[String] {
+) -> Array[UseOnChange] {
   BlockInteraction::new(
     chunk_map,
     size,
@@ -52,61 +53,76 @@ pub fn apply_use_on_action(
 fn BlockInteraction::apply_use_on_action(
   self : BlockInteraction,
   action : @item.UseOnAction,
-) -> Array[String] {
+) -> Array[UseOnChange] {
   match action {
     @item.UseOnAction::None => []
     @item.UseOnAction::Batch(actions) => {
-      let out : Array[String] = []
+      let changes : Array[UseOnChange] = []
       for sub in actions {
-        for key in self.apply_use_on_action(sub) {
-          out.push(key)
-        }
+        changes.append(self.apply_use_on_action(sub))
       }
-      out
+      changes
+    }
+    @item.UseOnAction::ReorientBlock(wx~, wy~, wz~, face~) => {
+      guard self.block_at(wx, wy, wz).bind(@block.lookup_by_internal_id)
+        is Some(block) &&
+        block.reoriented(face, wx, wz, self.player_pos) is Some(id) else {
+        []
+      }
+      self.commit_use_on(wx, wy, wz, id, Replaced(held_item=None))
     }
     @item.UseOnAction::ReplaceBlock(
       wx~,
       wy~,
       wz~,
-      expected=expected_predicate,
-      neo=new_predicate,
+      expected~,
+      block~,
+      held_item~,
       require_above_air~,
     ) => {
-      let current = self.block_at(wx, wy, wz)
-      guard current is Some(current_id) else { [] }
-      guard !require_above_air || self.is_air_at(wx, wy + 1, wz) else { [] }
-      guard block_name_matches(current_id, expected_predicate) else { [] }
-      guard resolve_block_internal_id_by_selector(new_predicate) is Some(new_id) else {
+      guard self.block_at(wx, wy, wz).bind(@block.lookup_by_internal_id)
+        is Some(current) else {
         []
       }
-      self.set_block(wx, wy, wz, new_id)
+      guard expected.matches(current.name) else { [] }
+      guard !require_above_air || self.is_air_at(wx, wy + 1, wz) else { [] }
+      guard resolve_block_internal_id(block) is Some(id) else { [] }
+      let item = match held_item {
+        None => None
+        Some(name) => {
+          guard @item.lookup_by_name(name) is Some(item) else { return [] }
+          Some(item)
+        }
+      }
+      self.commit_use_on(wx, wy, wz, id, Replaced(held_item=item))
     }
     @item.UseOnAction::PlaceBlock(
       target_wx~,
       target_wy~,
       target_wz~,
-      place_wx~,
-      place_wy~,
-      place_wz~,
+      face~,
       name~,
       require_air~,
       click~,
     ) => {
       guard resolve_block_internal_id(name) is Some(base_id) else { [] }
-      let block = [target_wx, target_wy, target_wz]
-      let prev = [place_wx, place_wy, place_wz]
-      let target_merge = self
-        .block_at(target_wx, target_wy, target_wz)
-        .bind(existing => {
-          @block.merge_slab_on_face(base_id, existing, block, prev)
-        })
-      let (wx, wy, wz, internal_id) = if target_merge is Some(merged) {
-        (target_wx, target_wy, target_wz, merged)
+      guard self.block_at(target_wx, target_wy, target_wz) is Some(target) &&
+        @block.supports_placement(base_id, target, face) else {
+        []
+      }
+      let target_merge = @block.merge_slab_on_face(base_id, target, face)
+      let (wx, wy, wz, internal_id, added) = if target_merge
+        is Some((merged, half)) {
+        (target_wx, target_wy, target_wz, merged, half)
       } else {
+        let (dx, dy, dz) = face.normal()
+        let place_wx = target_wx + dx
+        let place_wy = target_wy + dy
+        let place_wz = target_wz + dz
         let placement_state = @block.compute_placement_state(
           base_id,
-          block,
-          prev,
+          [target_wx, target_wy, target_wz],
+          [place_wx, place_wy, place_wz],
           player_pos=self.player_pos,
           click~,
         )
@@ -126,7 +142,7 @@ fn BlockInteraction::apply_use_on_action(
           }
           placed
         }
-        (place_wx, place_wy, place_wz, resolved)
+        (place_wx, place_wy, place_wz, resolved, placed)
       }
       guard @block.can_place_block(
         internal_id,
@@ -139,26 +155,7 @@ fn BlockInteraction::apply_use_on_action(
       ) else {
         []
       }
-      self.set_block(wx, wy, wz, internal_id)
+      self.commit_use_on(wx, wy, wz, internal_id, Placed(added~, face~))
     }
   }
-}
-
-///|
-pub fn apply_use_on_action_with_player(
-  chunk_map : @hashmap.HashMap[String, Array[UInt32]],
-  size : Int32,
-  action : @item.UseOnAction,
-  player_pos : Array[Double],
-  entity_height : Double,
-  entity_radius : Double,
-) -> Array[String] {
-  apply_use_on_action(
-    chunk_map,
-    size,
-    action,
-    player_pos~,
-    entity_height~,
-    entity_radius~,
-  )
 }

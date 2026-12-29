@@ -54,11 +54,12 @@ function parseSaveInfo(text) {
 }
 
 function formatDate(timestamp) {
-  if (!Number.isFinite(timestamp)) return "Never saved";
+  const date = new Date(timestamp);
+  if (!Number.isFinite(date.getTime())) return "Never saved";
   return new Intl.DateTimeFormat(undefined, {
     dateStyle: "medium",
     timeStyle: "short",
-  }).format(new Date(timestamp));
+  }).format(date);
 }
 
 function describeWorld(info, worldType, worldHeight) {
@@ -82,6 +83,10 @@ function createButton(label, className, onClick) {
   button.className = className;
   button.textContent = label;
   button.addEventListener("click", onClick);
+  // Restoring focus after a failed launch must not retrigger a held Enter key.
+  button.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && event.repeat && !event.isComposing) event.preventDefault();
+  });
   return button;
 }
 
@@ -97,23 +102,30 @@ function createSaveRow(slot, onOpen, onDelete) {
 
   const meta = document.createElement("p");
   meta.className = "mc-save-meta";
-  meta.textContent = describeWorld(slot.info, slot.newWorldType, slot.newWorldHeight);
+  const unreadable = slot.payload !== null && !slot.info.exists;
+  meta.textContent = unreadable
+    ? "Unsupported or invalid save"
+    : describeWorld(slot.info, slot.newWorldType, slot.newWorldHeight);
 
   const details = document.createElement("p");
   details.className = "mc-save-details";
-  details.textContent = `${slot.info.blockDeltaCount} edited blocks · ${formatDate(slot.info.savedAt ?? slot.createdAt)}`;
+  details.textContent = unreadable
+    ? formatDate(slot.createdAt)
+    : `${slot.info.blockDeltaCount} edited blocks · ${formatDate(slot.info.savedAt ?? slot.createdAt)}`;
 
   body.append(title, meta, details);
 
   const actions = document.createElement("div");
   actions.className = "mc-save-actions";
-  actions.append(
-    createButton("Open", "mc-save-open", () => onOpen(slot)),
-    createButton("Delete", "mc-save-delete", () => onDelete(slot)),
-  );
+  const open = createButton("Open", "mc-save-open", onOpen);
+  const remove = createButton("Delete", "mc-save-delete", onDelete);
+  for (const button of [open, remove]) {
+    button.setAttribute("aria-label", `${button.textContent} ${slot.name}`);
+    actions.append(button);
+  }
 
   row.append(body, actions);
-  return row;
+  return { row, open };
 }
 
 function installStyles() {
@@ -317,7 +329,7 @@ function installStyles() {
   document.head.appendChild(style);
 }
 
-function createWorldControls(saveCount, onOpen) {
+function createWorldControls(onCreate) {
   const toolbarRight = document.createElement("div");
   toolbarRight.style.display = "flex";
   toolbarRight.style.gap = "10px";
@@ -352,51 +364,52 @@ function createWorldControls(saveCount, onOpen) {
     const worldType = isWorldTypeName(worldTypeSelect.value)
       ? worldTypeSelect.value
       : defaultWorldTypeName();
-    if (worldType === "Design") {
-      // The Design world is a developer canvas: it never occupies a save
-      // slot or writes a payload. Blueprints are its only persistence.
-      onOpen({
-        id: null,
-        name: "Design",
-        createdAt: 0,
-        newWorldType: "Design",
-        newWorldHeight: null,
-        payload: null,
-      });
-      return;
-    }
-    void createSaveSlot(
-      `World ${saveCount + 1}`,
-      worldType,
-      worldType === "Infinite"
-        ? selectedInfiniteWorldHeight(worldHeightInput, heightConfig)
-        : null,
-    ).then(onOpen).catch((error) => {
-      console.error("[save-menu] failed to create IndexedDB save", error);
-    });
+    const height = worldType === "Infinite"
+      ? selectedInfiniteWorldHeight(worldHeightInput, heightConfig)
+      : null;
+    onCreate(worldType, height, create);
   });
   toolbarRight.append(worldTypeSelect, worldHeightInput, create);
   return toolbarRight;
 }
 
-function createSaveList(slots, onOpen, onDelete) {
-  const list = document.createElement("div");
-  list.className = "mc-save-list";
+function focusSave({ open, row }) {
+  open.focus({ preventScroll: true });
+  row.scrollIntoView({ block: "nearest" });
+}
+
+function navigateSaves(event, rows, index) {
+  if (event.defaultPrevented || event.isComposing) return;
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+
+  let target;
+  switch (event.key) {
+    case "ArrowUp": target = rows[index - 1]; break;
+    case "ArrowDown": target = rows[index + 1]; break;
+    case "Home": target = rows[0]; break;
+    case "End": target = rows.at(-1); break;
+    default: return;
+  }
+  event.preventDefault();
+  if (target) focusSave(target);
+}
+
+function renderSaveList(list, slots, onOpen, onDelete) {
+  list.replaceChildren();
   if (slots.length === 0) {
     const empty = document.createElement("p");
     empty.className = "mc-save-empty";
     empty.textContent = "No browser saves found.";
     list.append(empty);
-  } else {
-    for (const slot of slots) {
-      list.append(createSaveRow(
-        slot,
-        onOpen,
-        onDelete,
-      ));
-    }
   }
-  return list;
+  const rows = slots.map((slot, index) =>
+    createSaveRow(slot, () => onOpen(slot, rows[index]), () => onDelete(slot, index))
+  );
+  for (const [index, { row, open }] of rows.entries()) {
+    open.addEventListener("keydown", (event) => navigateSaves(event, rows, index));
+    list.append(row);
+  }
+  return rows;
 }
 
 async function createSaveMenu({ onOpen }) {
@@ -418,15 +431,56 @@ async function createSaveMenu({ onOpen }) {
   content.className = "mc-save-content";
   root.append(header, content);
 
-  const deleteSlot = (selected) => {
-    const ok = globalThis.confirm?.(`Delete "${selected.name}"?`) ?? true;
-    if (!ok) return;
-    void deleteSaveSlot(selected.id).then(render).catch((error) => {
-      console.error("[save-menu] failed to delete IndexedDB save", error);
+  // Wait for the caller to mount the menu and for the action lock to release.
+  let focusFrame = null;
+  const restoreFocus = (focus) => {
+    focusFrame = requestAnimationFrame(() => {
+      focusFrame = null;
+      if (root.isConnected && !root.inert && document.activeElement === document.body) {
+        focus();
+      }
     });
   };
 
-  const render = async () => {
+  const message = document.createElement("p");
+  message.setAttribute("role", "alert");
+  const launch = async (slot, onFailure) => {
+    message.remove();
+    root.remove();
+    try {
+      await onOpen(slot);
+    } catch (error) {
+      console.error(error);
+      message.textContent = error instanceof Error ? error.message : String(error);
+      root.appendChild(message);
+      document.body.appendChild(root);
+      onFailure();
+    }
+  };
+
+  const runAction = async (action) => {
+    if (!root.isConnected || root.inert) return;
+    if (focusFrame !== null) cancelAnimationFrame(focusFrame);
+    root.inert = true;
+    try {
+      await action();
+    } catch (error) {
+      console.error("[save-menu] save action failed", error);
+    } finally {
+      root.inert = false;
+    }
+  };
+
+  const deleteSlot = (selected, index) => {
+    const ok = globalThis.confirm?.(`Delete "${selected.name}"?`) ?? true;
+    if (!ok) return;
+    void runAction(async () => {
+      await deleteSaveSlot(selected.id);
+      await render(index);
+    });
+  };
+
+  const render = async (focusIndex = 0) => {
     content.replaceChildren();
     const slots = (await listSaveSlots()).map((slot) => ({
       ...slot,
@@ -437,14 +491,44 @@ async function createSaveMenu({ onOpen }) {
     toolbar.className = "mc-save-toolbar";
     const count = document.createElement("div");
     count.className = "mc-save-count";
-    count.textContent = `${slots.length} save${slots.length === 1 ? "" : "s"}`;
+    const list = document.createElement("div");
+    list.className = "mc-save-list";
+    const restoreRow = (row) => restoreFocus(() => focusSave(row));
+    const openSlot = (slot, row) => runAction(() => launch(slot, () => restoreRow(row)));
+    const renderList = (index) => {
+      count.textContent = `${slots.length} save${slots.length === 1 ? "" : "s"}`;
+      const rows = renderSaveList(list, slots, openSlot, deleteSlot);
+      if (rows.length) restoreRow(rows[Math.min(index, rows.length - 1)]);
+    };
 
-    const toolbarRight = createWorldControls(slots.length, onOpen);
+    const toolbarRight = createWorldControls((worldType, height, create) => {
+      void runAction(async () => {
+        // Design persists only blueprints, never a save slot.
+        const slot = worldType === "Design"
+          ? {
+            id: null,
+            name: "Design",
+            createdAt: 0,
+            newWorldType: worldType,
+            newWorldHeight: null,
+            payload: null,
+          }
+          : await createSaveSlot(`World ${slots.length + 1}`, worldType, height);
+        await launch(slot, () => {
+          if (slot.id === null) {
+            restoreFocus(() => create.focus());
+          } else {
+            // Creation already committed: retry Open, not New Save.
+            slots.unshift({ ...slot, info: parseSaveInfo(slot.payload) });
+            renderList(0);
+          }
+        });
+      });
+    });
     toolbar.append(count, toolbarRight);
-    content.append(toolbar);
 
-    const list = createSaveList(slots, onOpen, deleteSlot);
-    content.append(list);
+    renderList(focusIndex);
+    content.append(toolbar, list);
   };
 
   await render();

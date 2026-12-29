@@ -1,44 +1,69 @@
 ///|
-priv struct MobSpawn {
-  entity_spawn : @entity.EntitySpawn
-  render_config : @gltf.GltfEntityConfig
+fn MobSpec::render_config(
+  self : MobSpec,
+  id : String,
+  kind : @entity.MobKind,
+  position : @entity.EntityPosition,
+  render_y_offset : Double,
+  yaw : Double,
+  upside_down : Bool,
+  scale : Array[Double],
+  animation : String,
+) -> @gltf.GltfEntityConfig {
+  @gltf.entity_config(
+    id,
+    self.model_url,
+    motion_url=self.motion_url,
+    blend_seconds=if self.motion_url is Some(_) { 0.14 } else { 0.0 },
+    one_shot=self.arrival_animation.map(name => (name, self.idle_animation)),
+    texture=self.texture_url,
+    position=[position.x, position.y + render_y_offset, position.z],
+    rotation=mob_rotation(model_yaw(Mob(kind), yaw), upside_down),
+    scale~,
+    animation~,
+  )
 }
 
 ///|
-fn resolve_spawn(request : MobSpawnRequest) -> MobSpawn {
-  let spec = mob_spec(request.kind)
-  let scale = request.scale
-  {
-    entity_spawn: @entity.EntitySpawn::new(
-      request.id,
-      Mob(request.kind),
-      request.x,
-      request.y,
-      request.z,
-      spec.render_y_offset,
-      spec.move_speed,
-      spec.turn_speed,
-      upside_down=request.upside_down,
-      yaw=request.yaw,
-    ),
-    render_config: @gltf.entity_config(
-      request.id,
-      spec.model_url,
-      texture=spec.texture_url,
-      position=[request.x, request.y + spec.render_y_offset, request.z],
-      rotation=mob_rotation(request.yaw, request.upside_down),
-      scale~,
-      animation=request.animation,
-      looped=true,
-    ),
+fn navigation_height(kind : @entity.MobKind, scale_y : Double) -> Int32 {
+  // Include the ear tips at the apex, not just the standing pose.
+  match kind {
+    Moonbit => (2.08 * scale_y.abs()).ceil().to_int().max(1)
+    Rabbit => (1.21 * scale_y.abs()).ceil().to_int().max(1)
+    Snowman => 3
+    Zombie => 2
   }
 }
 
 ///|
 pub fn MobRuntime::spawn(self : MobRuntime, request : MobSpawnRequest) -> Bool {
-  let resolved = resolve_spawn(request)
-  guard self.entity_runtime.spawn(resolved.entity_spawn) else { false }
-  self.pending_render_configs.push(resolved.render_config)
+  let spec = mob_spec(request.kind)
+  let spawn = @entity.EntitySpawn::new(
+    request.id,
+    Mob(request.kind),
+    request.x,
+    request.y,
+    request.z,
+    spec.render_y_offset,
+    spec.move_speed,
+    spec.turn_speed,
+    upside_down=request.upside_down,
+    yaw=request.yaw,
+  )
+  guard self.entity_runtime.spawn(spawn) else { false }
+  self.commandable[spawn.id] = spec.orders(request.kind, request.scale[1])
+  self.pending_render_configs.push(
+    spec.render_config(
+      spawn.id,
+      request.kind,
+      spawn.position,
+      spawn.render_y_offset,
+      spawn.yaw,
+      spawn.upside_down,
+      request.scale,
+      request.animation,
+    ),
+  )
   true
 }
 
@@ -48,29 +73,39 @@ pub fn MobRuntime::restore_entities(
   saved_entities : Array[@entity.EntitySave],
 ) -> Unit {
   self.reset()
-  self.entity_runtime.restore_entities(saved_entities)
-  for entity in saved_entities {
-    match entity.kind {
-      Mob(kind) => {
-        let spec = mob_spec(kind)
-        self.pending_render_configs.push(
-          @gltf.entity_config(
-            entity.id,
-            spec.model_url,
-            texture=spec.texture_url,
-            position=[
-              entity.position.x,
-              entity.position.y + entity.render_y_offset,
-              entity.position.z,
-            ],
-            rotation=mob_rotation(entity.yaw, entity.upside_down),
-            scale=spec.scale,
-            animation=spec.idle_animation,
-            looped=true,
-          ),
-        )
+  self.entity_runtime.restore_entities(
+    saved_entities.map(entity => {
+      guard entity.kind is Mob(kind) && kind != Zombie else { return entity }
+      let spec = mob_spec(kind)
+      entity.with_movement_speeds(spec.move_speed, spec.turn_speed)
+    }),
+  )
+  let riding = self.bind_demo_ride()
+  for entity in self.entity_runtime.snapshots() {
+    guard entity.kind is Mob(kind) else { continue }
+    let spec = mob_spec(kind)
+    let scale = spec.default_scale(entity.id)
+    let animation = if riding && entity.id == DEMO_RIDER_ID {
+      RIDING_ANIMATION
+    } else {
+      self.commandable[entity.id] = spec.orders(kind, scale[1])
+      if self.entity_runtime.is_moving(entity.id) {
+        spec.walk_animation
+      } else {
+        spec.idle_animation
       }
-      _ => ()
     }
+    self.pending_render_configs.push(
+      spec.render_config(
+        entity.id,
+        kind,
+        entity.position,
+        entity.render_y_offset,
+        entity.yaw,
+        entity.upside_down,
+        scale,
+        animation,
+      ),
+    )
   }
 }

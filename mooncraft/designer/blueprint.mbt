@@ -154,9 +154,11 @@ pub fn Blueprint::decode(text : String) -> Blueprint? {
   try {
     let bp : Blueprint = @json.from_json(@json.parse(text))
     guard bp.size.length() == 3 && bp.anchor.length() == 3 else { None }
-    guard bp.cells.length() == bp.width() * bp.height() * bp.depth() else {
-      None
-    }
+    guard bp.width() > 0 && bp.height() > 0 && bp.depth() > 0 else { None }
+    // Bound the layer before multiplying by depth so malformed sizes cannot wrap.
+    let layer = bp.width().to_int64() * bp.height().to_int64()
+    let count = bp.cells.length().to_int64()
+    guard layer <= count && layer * bp.depth().to_int64() == count else { None }
     Some(bp)
   } catch {
     _ => None
