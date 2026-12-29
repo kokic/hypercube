@@ -14,6 +14,7 @@ import { createChatUI } from "./chat-ui.js";
 import { createBlueprintFs } from "./blueprint-fs.js";
 import { createPauseMenu } from "./pause-menu.js";
 import { createBlockAtlasTexture } from "./block-textures.js";
+import { createFirstPersonRenderer } from "./first-person.js";
 import {
   mcMat4Perspective as mat4Perspective,
   mcMat4LookAt as mat4LookAt,
@@ -125,6 +126,7 @@ async function renderTestChunk({
     Array.isArray(window.mcGltfEntities) ? window.mcGltfEntities : [],
     (x, y, z) => window.mcSampleWorldLight(x, y, z, currentGameFrame.sunlight.intensity),
   );
+  const firstPerson = createFirstPersonRenderer(gpu, scene, textures, blockAtlas);
   const gltfEntityRenderer = scene.entities;
   window.mcGltfEntityApi = {
     setAnimation(entityId, clip) {
@@ -477,7 +479,7 @@ async function renderTestChunk({
     mat4Perspective(projMatrix, fov, aspect, nearClip, farClip);
     mat4LookAt(viewMatrix, camera.position, camera.center, UP_VECTOR);
     mat4Mul(mvpMatrix, projMatrix, viewMatrix);
-    gpu.begin();
+    gpu.begin(undefined, firstPerson(paused ? 0 : delta, aspect));
     gpu.draw("sky", [], 3, {
       ...atmosphere, view: viewMatrix,
       params: [1 / projMatrix[0], 1 / projMatrix[5], sunlight.daylight],

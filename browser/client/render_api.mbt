@@ -27,6 +27,29 @@ fn register_render_api(game : GameRuntime) -> Unit {
     "mcGetRenderBlockByInternalId", @block.get_render_block_by_internal_id,
   )
   @ffi.cast_global_set("mcBuildUiItemMesh", @ui.build_ui_item_mesh)
+  let hand = FirstPersonRenderer::new()
+  @ffi.cast_global_set("mcSetHeldSprite", (
+    name : String,
+    rgba,
+    first,
+    stride,
+    width,
+    height,
+    layer,
+  ) => {
+    hand.sprites[name] = {
+      mesh: build_held_sprite(rgba, first, stride, width, height, layer),
+      shader: "world",
+      blend: false,
+    }
+  })
+  @ffi.cast_global_set("mcFirstPersonFrame", (
+    scene,
+    delta,
+    aspect,
+    draw_arm,
+    draw_item,
+  ) => hand.frame(game, scene, delta, aspect, draw_arm, draw_item))
   @ffi.cast_global_set("mcMeshFloats", (values : Array[Float]) => {
     let buffer = @ffi.Float32Array::new(values.length())
     let data = buffer.as_array()

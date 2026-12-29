@@ -40,8 +40,10 @@ async function loadBlockTextures() {
   for (let i = 0; i < images.length; i += 1) {
     const r = rects[i];
     const name = texture_names[i];
-    if (!name.startsWith("item/")) {
-      const first = (r.y + ATLAS_PAD) * atlasWidth + r.x + ATLAS_PAD;
+    const first = (r.y + ATLAS_PAD) * atlasWidth + r.x + ATLAS_PAD;
+    if (name.startsWith("item/")) {
+      window.mcSetHeldSprite(name, rgba, first, atlasWidth, images[i].width, images[i].height, i);
+    } else {
       window.mcSetDebrisPalette(name, rgba, first, atlasWidth, images[i].width, images[i].height);
     }
     rectByIndex.push({
@@ -69,9 +71,10 @@ function padTile(img) {
   canvas.height = h + ATLAS_PAD * 2;
   const ctx = canvas.getContext("2d");
   ctx.imageSmoothingEnabled = false;
-  // Nearest upscale fills the border with the image's edge texels; the exact
-  // draw on top restores the content area.
   ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  // Source-over cannot replace an opaque padding texel with a transparent one.
+  // Keep the original alpha silhouette inside the tile, including any holes.
+  ctx.clearRect(ATLAS_PAD, ATLAS_PAD, w, h);
   ctx.drawImage(img, ATLAS_PAD, ATLAS_PAD);
   return canvas;
 }

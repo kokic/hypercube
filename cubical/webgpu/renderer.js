@@ -234,7 +234,7 @@ class GpuRenderer {
       depthStencilAttachment: { view: shadow.view, depthClearValue: 1, depthLoadOp: "clear", depthStoreOp: "store" } });
   }
 
-  begin(clear = [0, 0, 0, 1]) {
+  begin(clear = [0, 0, 0, 1], foreground) {
     if (this.failure) throw this.failure;
     if (this.disposed) throw new Error("Renderer has been disposed.");
     const { width, height } = this.canvas;
@@ -247,8 +247,15 @@ class GpuRenderer {
     for (const page of this.pages) page.used = 0;
     this.drawCount = 0;
     this.encoder = this.device.createCommandEncoder();
+    this.foreground = foreground;
+    this.beginColorPass(clear);
+  }
+
+  beginColorPass(clear) {
+    const preserve = !!this.foreground;
     this.pass = this.encoder.beginRenderPass({ colorAttachments: [{ view: this.color.createView(),
-      resolveTarget: this.context.getCurrentTexture().createView(), clearValue: clear, loadOp: "clear", storeOp: "discard" }],
+      resolveTarget: preserve ? undefined : this.context.getCurrentTexture().createView(),
+      clearValue: clear, loadOp: clear ? "clear" : "load", storeOp: preserve ? "store" : "discard" }],
       depthStencilAttachment: { view: this.depth.createView(), depthClearValue: 1, depthLoadOp: "clear", depthStoreOp: "discard" } });
   }
 
@@ -322,6 +329,15 @@ class GpuRenderer {
 
   end() {
     this.pass.end();
+    if (this.foreground) {
+      // Preserve the multisampled scene but start with fresh depth. Both passes
+      // share the encoder and uniform pages; only the last resolves to canvas.
+      const draw = this.foreground;
+      this.foreground = null;
+      this.beginColorPass();
+      draw();
+      this.pass.end();
+    }
     for (const page of this.pages) if (page.used) this.device.queue.writeBuffer(page.buffer, 0, page.data.buffer, 0, page.used);
     this.device.queue.submit([this.encoder.finish()]);
     this.pass = null;

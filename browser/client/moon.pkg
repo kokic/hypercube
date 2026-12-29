@@ -4,6 +4,8 @@ import {
   "moonbitlang/core/random",
   "kokic/cubical/ffi",
   "kokic/cubical/ffi/webgpu",
+  "kokic/cubical/mesh",
+  "kokic/cubical/block" @engine,
   "kokic/mooncraft/block",
   "kokic/mooncraft/player",
   "kokic/mooncraft/command",
