@@ -55,26 +55,40 @@ pub fn launch_game(
   save_text : String,
 ) -> Bool {
   @client.clear_save_api()
-  let (world_type, save) = if save_text.is_empty() {
-    guard @level.world_type_from_name(world_type_name) is Some(kind) else {
-      return false
-    }
-    if kind is Design {
-      return false
-    }
-    if kind is Infinite && kind.resolve_height(height) != height {
-      return false
-    }
-    (kind, None)
+  if save_text.is_empty() {
+    launch_new_game(seed, world_type_name, height)
   } else {
-    guard @save.decode_save_payload(save_text) is Some(payload) &&
-      payload.matches_world(seed, world_type_name, height) else {
-      return false
-    }
-    (payload.world.world_type, Some(payload))
+    launch_saved_game(seed, world_type_name, height, save_text)
   }
+}
+
+///|
+fn launch_new_game(seed : UInt32, name : String, height : Int32) -> Bool {
+  match @level.world_type_from_name(name) {
+    None | Some(Design) => false
+    Some(Infinite as kind) if kind.resolve_height(height) != height => false
+    Some(world_type) => {
+      let world = @level.World::new(seed~, world_type~, height~)
+      launch_world(world, None, Play)
+      true
+    }
+  }
+}
+
+///|
+fn launch_saved_game(
+  expected_seed : UInt32,
+  expected_type : String,
+  expected_height : Int32,
+  text : String,
+) -> Bool {
+  guard @save.decode_save_payload(text) is Some(save) else { false }
+  guard save.matches_world(expected_seed, expected_type, expected_height) else {
+    false
+  }
+  let { seed, world_type, height, .. } = save.world
   let world = @level.World::new(seed~, world_type~, height~)
-  launch_world(world, save, @client.LaunchMode::Play)
+  launch_world(world, Some(save), Play)
   true
 }
 
@@ -85,7 +99,7 @@ pub fn launch_game(
 pub fn launch_designer() -> Unit {
   @client.clear_save_api()
   let world = @level.World::new(seed=0U, world_type=Design)
-  launch_world(world, None, @client.LaunchMode::Design)
+  launch_world(world, None, Design)
 }
 
 ///|

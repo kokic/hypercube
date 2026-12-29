@@ -87,9 +87,9 @@ pub fn mat4_ortho(
 #export_name("mcMat4LookAt")
 pub fn mat4_look_at(
   matrix : @ffi.Float32Array,
-  eye : Array[Double],
-  center : Array[Double],
-  up : Array[Double],
+  eye : FixedArray[Double],
+  center : FixedArray[Double],
+  up : FixedArray[Double],
 ) -> @ffi.Float32Array {
   let out = matrix.values()
   let zx = eye[0] - center[0]

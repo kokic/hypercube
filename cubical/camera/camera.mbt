@@ -1,12 +1,12 @@
 ///|
-pub let up_vector : Array[Double] = [0.0, 1.0, 0.0]
+pub let up_vector : FixedArray[Double] = [0.0, 1.0, 0.0]
 
 ///|
 #export_name("mcCameraFromYawPitchInto")
 pub fn camera_from_yaw_pitch_into(
-  position : Array[Double],
-  direction : Array[Double],
-  center : Array[Double],
+  position : FixedArray[Double],
+  direction : FixedArray[Double],
+  center : FixedArray[Double],
   px : Double,
   py : Double,
   pz : Double,
@@ -30,20 +30,20 @@ pub fn camera_from_yaw_pitch_into(
 
 ///|
 pub struct Camera {
-  position : Array[Double]
-  direction : Array[Double]
-  center : Array[Double]
+  position : FixedArray[Double]
+  direction : FixedArray[Double]
+  center : FixedArray[Double]
 }
 
 ///|
 /// Build camera basis from position and yaw/pitch.
 pub fn camera_from_yaw_pitch(
-  position : Array[Double],
+  position : FixedArray[Double],
   yaw : Double,
   pitch : Double,
 ) -> Camera {
-  let direction = [0.0, 0.0, 0.0]
-  let center = [0.0, 0.0, 0.0]
+  let direction : FixedArray[Double] = [0.0, 0.0, 0.0]
+  let center : FixedArray[Double] = [0.0, 0.0, 0.0]
   camera_from_yaw_pitch_into(
     position,
     direction,

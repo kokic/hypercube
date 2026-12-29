@@ -70,6 +70,40 @@ fn sample_animation_channel(
 }
 
 ///|
+fn GltfAnimationBlend::advance(
+  self : GltfAnimationBlend,
+  pose : GltfPose,
+  delta_seconds : Double,
+) -> (GltfPose, Double)? {
+  // Each sample owns fresh TRS arrays, so a switch can retain the displayed
+  // pose by reference, including the result of an interrupted transition.
+  self.current = Some(pose)
+  guard self.transition is Some((source, progress)) else { None }
+  let next = (progress + delta_seconds / self.duration).clamp(min=0.0, max=1.0)
+  self.transition = if next < 1.0 { Some((source, next)) } else { None }
+  self.transition
+}
+
+///|
+fn GltfPose::blend_node_into(
+  self : GltfPose,
+  index : Int32,
+  translation : Array[Double],
+  rotation : Array[Double],
+  scale : Array[Double],
+  t : Double,
+) -> Unit {
+  let from_translation = self.translations[index]
+  let from_scale = self.scales[index]
+  for i in 0..<3 {
+    translation[i] = from_translation[i] +
+      (translation[i] - from_translation[i]) * t
+    scale[i] = from_scale[i] + (scale[i] - from_scale[i]) * t
+  }
+  ignore(@camera.quat_slerp(rotation, self.rotations[index], rotation, t))
+}
+
+///|
 fn GltfInstance::update_node_world(
   self : GltfInstance,
   node_index : Int32,
@@ -88,15 +122,28 @@ fn GltfInstance::update_node_world(
 }
 
 ///|
-fn GltfInstance::update(self : GltfInstance, delta_seconds : Double) -> Unit {
+fn GltfInstance::update(
+  self : GltfInstance,
+  delta_seconds : Double,
+  adjust_pose~ : ((String, String?, @ffi.Float32Array, GltfPose) -> Unit)? = None,
+) -> Unit {
   let nodes = self.asset.nodes
   let translations = nodes.map(node => node.translation.copy())
   let rotations = nodes.map(node => node.rotation.copy())
   let scales = nodes.map(node => node.scale.copy())
-  if self.animation_index >= 0 &&
-    self.asset.animations.get(self.animation_index) is Some(animation) {
+  if self.animation_index >= 0 {
     self.animation_time += Float::from_double(delta_seconds) *
       self.animation_speed
+    if self.return_to is Some(next) &&
+      self.asset.animations.get(self.animation_index) is Some(clip) &&
+      self.animation_time >= clip.duration {
+      let elapsed = self.animation_time - clip.duration
+      self.play(next, None)
+      self.animation_time = elapsed
+    }
+  }
+  if self.animation_index >= 0 &&
+    self.asset.animations.get(self.animation_index) is Some(animation) {
     if animation.duration > 0.0F {
       if self.animation_looped {
         self.animation_time = self.animation_time % animation.duration
@@ -124,22 +171,54 @@ fn GltfInstance::update(self : GltfInstance, delta_seconds : Double) -> Unit {
       )
     }
   }
+  let pose : GltfPose = {
+    node_targets: self.asset.node_targets,
+    translations,
+    rotations,
+    scales,
+  }
+  // Blend from the displayed pose on interruption, but always start each
+  // adjustment with a fresh sample. A one-shot can preview the idle clip.
+  if adjust_pose is Some(adjust) {
+    let loop_clip = if self.return_to is None && self.animation_looped {
+      self.asset.animations.get(self.animation_index).map(clip => clip.name)
+    } else {
+      None
+    }
+    adjust(self.id, loop_clip, self.model, pose)
+  }
+  let transition = match self.blend {
+    Some(blend) => blend.advance(pose, delta_seconds)
+    None => None
+  }
   for index, node in nodes {
     match node.matrix {
       Some(matrix) => ignore(@camera.mat4_copy(self.node_local[index], matrix))
-      None =>
+      None => {
+        let translation = translations[index]
+        let rotation = rotations[index]
+        let scale = scales[index]
+        if transition is Some((source, t)) {
+          source.blend_node_into(index, translation, rotation, scale, t)
+        }
         ignore(
           @camera.mat4_from_trs(
             self.node_local[index],
-            translations[index],
-            rotations[index],
-            scales[index],
+            translation,
+            rotation,
+            scale,
           ),
         )
+      }
     }
   }
+  self.update_world()
+}
+
+///|
+fn GltfInstance::update_world(self : GltfInstance) -> Unit {
   for root in self.asset.roots {
-    guard root >= 0 && root < nodes.length() else { continue }
+    guard root >= 0 && root < self.asset.nodes.length() else { continue }
     self.update_node_world(root, None)
   }
 }

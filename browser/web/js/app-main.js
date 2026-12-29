@@ -1,13 +1,10 @@
 import { loadBlockTextures } from "./block-textures.js";
 import { renderTestChunk } from "./world-renderer.js";
 import { createSaveMenu } from "./save-manager.js";
-import { createSaveWriter, parseSavePayload } from "./save-store.js";
+import { createSaveWriter } from "./save-store.js";
 import { initializeGlobalConstants, launchGame, launchDesigner } from "virtual:mooncraft-runtime";
-import { getWorldTypeNames } from "virtual:mooncraft-level";
 
 initializeGlobalConstants();
-
-const DEFAULT_WORLD_TYPE = getWorldTypeNames()[0]
 
 function randomWorldSeed() {
   if (typeof globalThis.crypto?.getRandomValues === "function") {
@@ -26,27 +23,15 @@ function defaultInfiniteWorldHeight() {
   return height;
 }
 
-function launchRequest(slot) {
-  const saved = parseSavePayload(slot.payload);
-  if (slot.payload !== null && !saved) {
-    throw new Error(`Save "${slot.name}" has an invalid payload`);
+function launchPlaySession(slot) {
+  if (slot.payload !== null) {
+    const saved = slot.info;
+    return saved.exists && launchGame(saved.seed, saved.worldType, saved.height, slot.payload);
   }
-  if (saved) {
-    return {
-      seed: saved.seed,
-      worldType: saved.worldType,
-      height: saved.height,
-      saveText: slot.payload,
-    };
-  }
-  return {
-    seed: randomWorldSeed(),
-    worldType: slot.newWorldType ?? DEFAULT_WORLD_TYPE,
-    height: Number.isSafeInteger(slot.newWorldHeight)
-      ? slot.newWorldHeight
-      : defaultInfiniteWorldHeight(),
-    saveText: "",
-  };
+  const height = slot.newWorldType === "Infinite"
+    ? slot.newWorldHeight
+    : defaultInfiniteWorldHeight();
+  return Number.isSafeInteger(height) && launchGame(randomWorldSeed(), slot.newWorldType, height, "");
 }
 
 function loadBlockGltfModels() {
@@ -63,12 +48,11 @@ function loadBlockGltfModels() {
 }
 
 async function bootstrap(slot) {
-  const launch = launchRequest(slot);
-  const isDesigner = launch.worldType === "Design";
+  const isDesigner = slot.id === null && slot.payload === null && slot.newWorldType === "Design";
   if (isDesigner) {
     launchDesigner();
-  } else {
-    launchGame(launch.seed, launch.worldType, launch.height, launch.saveText);
+  } else if (!launchPlaySession(slot)) {
+    throw new Error(`Could not restore save "${slot.name}": invalid or unsupported world data`);
   }
   const textures = await loadBlockTextures();
   window.mcTextures = textures;
@@ -83,37 +67,26 @@ async function bootstrap(slot) {
     designer: isDesigner,
     onSaveAndQuit: async (payload) => {
       if (saveWriter) await saveWriter.enqueue(payload);
-      const menu = await createSaveMenuNode();
-      session.dispose();
-      document.body.appendChild(menu);
+      await showSaveMenu(session);
     },
   });
 }
 
-async function createSaveMenuNode() {
-  let menu = null;
-  menu = await createSaveMenu({
-    onOpen: (slot) => {
-      menu.remove();
-      bootstrap(slot).catch((err) => {
-        console.error(err);
-        document.body.appendChild(menu);
-        const message = document.createElement("p");
-        message.setAttribute("role", "alert");
-        message.textContent = err.message;
-        menu.appendChild(message);
-      });
+async function showSaveMenu(session) {
+  const menu = await createSaveMenu({
+    onOpen: async (slot) => {
+      try {
+        await bootstrap(slot);
+      } catch (error) {
+        // Startup can fail after MoonBit publishes the encoder but before a
+        // renderer exists to dispose it.
+        delete window.mcEncodeGameSave;
+        throw error;
+      }
     },
   });
-  return menu;
+  session?.dispose();
+  document.body.appendChild(menu);
 }
 
-async function showSaveMenu() {
-  document.body.appendChild(await createSaveMenuNode());
-}
-
-async function start() {
-  await showSaveMenu();
-}
-
-start();
+showSaveMenu();
