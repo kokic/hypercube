@@ -10,9 +10,9 @@ pub fn PlayerRuntime::restore_inventory(
   self : PlayerRuntime,
   snapshot : PlayerInventorySnapshot,
 ) -> PlayerInventorySnapshot {
-  let restored = self.inventory.restore(snapshot)
-  self.apply_mode(restored.game_mode)
-  restored
+  self.inventory.restore(snapshot)
+  self.apply_mode(snapshot.game_mode)
+  snapshot
 }
 
 ///|
@@ -50,18 +50,46 @@ pub fn PlayerRuntime::toggle_flight(self : PlayerRuntime) -> PlayerSnapshot {
 ///|
 pub fn PlayerRuntime::select_hotbar(
   self : PlayerRuntime,
-  index : Int32,
-) -> PlayerInventorySnapshot {
-  self.inventory.select_hotbar(index)
+  index : HotbarIndex,
+) -> Unit {
+  self.inventory.snapshot = {
+    ..self.inventory.snapshot,
+    selected_hotbar_index: index,
+  }
 }
 
 ///|
-pub fn PlayerRuntime::set_hotbar_slot(
+pub fn PlayerRuntime::set_creative_slot(
   self : PlayerRuntime,
-  index : Int32,
-  slot : HotbarSlot?,
-) -> PlayerInventorySnapshot {
-  self.inventory.set_hotbar_slot(index, slot)
+  index : HotbarIndex,
+  stack : InventoryStack,
+) -> Unit {
+  guard self.inventory.snapshot.game_mode == "creative" &&
+    !self.vitals.dead else { return }
+  self.inventory.set_hotbar_slot(index, Some(stack))
+}
+
+///|
+pub fn PlayerRuntime::replace_selected(
+  self : PlayerRuntime,
+  stack : InventoryStack,
+) -> Unit {
+  let selected = self.inventory.snapshot.selected_hotbar_index
+  self.inventory.set_hotbar_slot(selected, Some(stack))
+}
+
+///|
+pub fn PlayerRuntime::swap_inventory_slot(
+  self : PlayerRuntime,
+  index : StorageIndex,
+) -> Unit {
+  let snapshot = self.inventory.snapshot
+  guard in_survival_mode(snapshot.game_mode) && !self.vitals.dead else {
+    return
+  }
+  let slots = snapshot.slots.copy()
+  slots.swap(snapshot.selected_hotbar_index.value, index.value)
+  self.inventory.snapshot = { ..snapshot, slots, }
 }
 
 ///|

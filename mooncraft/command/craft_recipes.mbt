@@ -1,27 +1,25 @@
 ///|
 priv struct CraftRecipe {
-  material : @player.HotbarSlot
-  product : @player.HotbarSlot
+  material : @player.InventoryStack
+  product : @player.InventoryStack
 }
 
 ///|
 let craft_recipes : Map[String, CraftRecipe] = {
   let recipes : Map[String, CraftRecipe] = Map([])
-  fn slot(name : String, count : Int32) -> @player.HotbarSlot {
-    let block = @block.lookup_by_name(name).unwrap()
-    @player.HotbarSlot::new(block.name, block.category.tag(), count~)
+  fn block(name : String, count : Int32) -> @player.InventoryStack {
+    @player.InventoryStack::new(name, @item.Block, count~)
   }
-  fn add(source : String, cost : Int32, output : String, amount : Int32) {
-    let product = slot(output, amount)
-    recipes[product.name] = { material: slot(source, cost), product, }
+  fn add(material : @player.InventoryStack, product : @player.InventoryStack) {
+    recipes[product.target.name()] = { material, product, }
   }
-  add("classic.oak_log", 1, "oak_planks", 3)
-  add("stone", 1, "cobblestone", 1)
-  add("dirt", 3, "clay", 1)
-  add("clay", 1, "bricks", 1)
-  add("sand", 3, "sandstone", 2)
-  add("sandstone", 1, "sandstone_smooth", 1)
-  add("sandstone", 1, "sandstone_carved", 1)
+  add(block("classic.oak_log", 1), block("oak_planks", 3))
+  add(block("stone", 1), block("cobblestone", 1))
+  add(block("dirt", 3), block("clay", 1))
+  add(block("clay", 1), block("bricks", 1))
+  add(block("sand", 3), block("sandstone", 2))
+  add(block("sandstone", 1), block("sandstone_smooth", 1))
+  add(block("sandstone", 1), block("sandstone_carved", 1))
   for
     (source, stem) in [
       ("stone", "stone"),
@@ -33,8 +31,9 @@ let craft_recipes : Map[String, CraftRecipe] = {
       ("sandstone_smooth", "smooth_sandstone"),
       ("sandstone_carved", "cut_sandstone"),
     ] {
-    add(source, 1, "\{stem}_slab", 2)
-    add(source, 1, "\{stem}_vertical_slab", 2)
+    let material = block(source, 1)
+    add(material, block("\{stem}_slab", 2))
+    add(material, block("\{stem}_vertical_slab", 2))
   }
   recipes
 }

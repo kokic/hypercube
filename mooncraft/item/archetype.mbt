@@ -5,10 +5,10 @@ pub struct Food {
 }
 
 ///|
-pub fn item_food(name : String, category : String) -> Food? {
-  match UseTarget::from_wire(name, category) {
+pub fn UseTarget::food(self : UseTarget) -> Food? {
+  match self {
     KnownItem(item) => item.profile.food
-    _ => None
+    KnownBlock(_) => None
   }
 }
 

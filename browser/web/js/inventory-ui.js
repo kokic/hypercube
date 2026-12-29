@@ -1,252 +1,245 @@
-import { drawItemSlot, ICON_DEFAULT_CANVAS_SIZE, ICON_FLAT_SIZE } from "./item-icons.js";
+import { drawItemSlot, ICON_DEFAULT_CANVAS_SIZE, itemDisplayName, sameStack } from "./item-icons.js";
 
 function createInventoryUI({
   parent = document.body,
   textures,
+  creativeItems,
   columns,
   rows,
-  slotSize = 52,
-  gap = 6,
-  canvasSize = ICON_DEFAULT_CANVAS_SIZE,
-  onSelect = null,
-  onClose = null,
-  onEscape = null,
-  onToggle = null,
-  canToggle = null,
-} = {}) {
+  hotbarSize,
+  getInventorySnapshot,
+  onSelectHotbar,
+  onSwap,
+  onPickItem,
+  onToggle,
+  canToggle,
+}) {
   const host = document.createElement("div");
   host.className = "mc-inventory";
-  host.style.position = "fixed";
-  host.style.left = "0";
-  host.style.top = "0";
-  host.style.right = "0";
-  host.style.bottom = "0";
-  host.style.display = "none";
-  host.style.alignItems = "center";
-  host.style.justifyContent = "center";
-  host.style.background = "rgba(0, 0, 0, 0.6)";
-  host.style.zIndex = "8";
-  host.style.pointerEvents = "auto";
-
-  const panelWrapper = document.createElement("div");
-  panelWrapper.style.position = "relative";
-  panelWrapper.style.display = "inline-block";
-
-  const nameLabel = document.createElement("div");
-  nameLabel.style.position = "absolute";
-  nameLabel.style.left = "0";
-  nameLabel.style.top = "0";
-  nameLabel.style.transform = "translate(-50%, -170%)";
-  nameLabel.style.color = "#ffffff";
-  nameLabel.style.font = "12px monospace";
-  nameLabel.style.padding = "2px 6px";
-  nameLabel.style.background = "rgba(0, 0, 0, 0.45)";
-  nameLabel.style.borderRadius = "3px";
-  nameLabel.style.textShadow = "0 2px 4px rgba(0, 0, 0, 0.7)";
-  nameLabel.style.whiteSpace = "nowrap";
-  nameLabel.style.pointerEvents = "none";
-  nameLabel.style.opacity = "0";
-  panelWrapper.appendChild(nameLabel);
-
-  const panel = document.createElement("div");
-  panel.style.display = "grid";
-  panel.style.gridAutoRows = `${slotSize}px`;
-  panel.style.gap = `${gap}px`;
-  panel.style.padding = "18px";
-  panel.style.background = "rgba(0, 0, 0, 0.35)";
-  panel.style.border = "1px solid rgba(255, 255, 255, 0.08)";
-  panel.style.borderRadius = "4px";
-  panel.style.boxShadow = "0 12px 30px rgba(0, 0, 0, 0.45)";
-  panel.style.imageRendering = "pixelated";
-  panelWrapper.appendChild(panel);
-
-  const closeButton = document.createElement("button");
-  closeButton.type = "button";
-  closeButton.textContent = "X";
-  closeButton.style.position = "absolute";
-  closeButton.style.top = "18px";
-  closeButton.style.left = `calc(100% + ${gap * 2}px)`;
-  closeButton.style.width = `${slotSize}px`;
-  closeButton.style.height = `${slotSize}px`;
-  closeButton.style.padding = "0";
-  closeButton.style.border = "1px solid rgba(255, 255, 255, 0.08)";
-  closeButton.style.background = "rgba(20, 20, 20, 0.8)";
-  closeButton.style.color = "#fff";
-  closeButton.style.font = "16px monospace";
-  closeButton.style.cursor = "pointer";
-  closeButton.style.boxShadow = "inset 0 0 4px rgba(0, 0, 0, 0.7)";
-  closeButton.style.lineHeight = "1";
-  closeButton.style.userSelect = "none";
-  closeButton.style.display = "flex";
-  closeButton.style.alignItems = "center";
-  closeButton.style.justifyContent = "center";
-  closeButton.addEventListener("click", () => {
-    if (typeof onClose === "function") {
-      onClose();
-    }
-  });
-  panelWrapper.appendChild(closeButton);
-
-  host.appendChild(panelWrapper);
-
+  host.hidden = true;
+  host.innerHTML = `
+    <style>
+      .mc-inventory {
+        position: fixed;
+        inset: 0;
+        z-index: 8;
+        display: grid;
+        place-items: center;
+        background: rgba(0, 0, 0, 0.6);
+        color: #fff;
+        font: 12px monospace;
+        user-select: none;
+        --gap: 6px;
+        --size: min(52px,
+          (100vw - 50px) / (var(--columns) + 2) - var(--gap),
+          (100vh - 80px) / var(--rows) - var(--gap));
+      }
+      .mc-inventory[hidden] { display: none; }
+      .mc-inventory .panel {
+        position: relative;
+        width: min-content;
+        padding: 18px;
+        background: rgba(0, 0, 0, 0.35);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 4px;
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+      }
+      .mc-inventory .slots {
+        display: grid;
+        grid-template-columns: repeat(var(--columns), var(--size));
+        grid-auto-rows: var(--size);
+        gap: var(--gap);
+      }
+      .mc-inventory.survival .slots {
+        grid-template-rows: calc(var(--size) + 2 * var(--gap));
+      }
+      .mc-inventory .slot, .mc-inventory button {
+        position: relative;
+        box-sizing: border-box;
+        width: var(--size);
+        height: var(--size);
+        padding: 0;
+        background: rgba(20, 20, 20, 0.8);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        box-shadow: inset 0 0 4px rgba(0, 0, 0, 0.7);
+        cursor: pointer;
+      }
+      .mc-inventory button {
+        position: absolute;
+        top: 18px;
+        left: calc(100% + 2 * var(--gap));
+        color: inherit;
+        font: 16px monospace;
+      }
+      .mc-inventory canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        image-rendering: pixelated;
+      }
+      .mc-inventory.survival .slot[data-key]::after {
+        content: attr(data-key);
+        position: absolute;
+        top: 0;
+        left: 0;
+        padding: 0 3px;
+        background: rgba(0, 0, 0, 0.65);
+      }
+      .mc-inventory.survival .slot.selected::after {
+        color: #111;
+        background: #fff;
+      }
+      .mc-inventory .selected { outline: 2px solid #fff; }
+      .mc-inventory .cursor, .mc-inventory .slot:hover {
+        border-color: rgba(255, 255, 255, 0.7);
+        box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.25);
+      }
+      .mc-inventory .hint {
+        display: none;
+        margin-top: 12px;
+        text-align: center;
+      }
+      .mc-inventory.survival .hint { display: block; }
+      .mc-inventory .name {
+        position: absolute;
+        bottom: calc(100% + 6px);
+        transform: translateX(-50%);
+        padding: 2px 6px;
+        background: rgba(0, 0, 0, 0.45);
+        border-radius: 3px;
+        text-shadow: 0 2px 4px rgba(0, 0, 0, 0.7);
+        white-space: nowrap;
+        pointer-events: none;
+      }
+      .mc-inventory .name:empty { display: none; }
+    </style>
+    <div class="panel">
+      <div class="name"></div>
+      <div class="slots"></div>
+      <div class="hint">Select a hotbar slot, then a slot below to swap stacks.</div>
+      <button type="button" aria-label="Close inventory">X</button>
+    </div>
+  `;
+  const grid = host.querySelector(".slots");
+  const nameLabel = host.querySelector(".name");
+  const closeButton = host.querySelector("button");
+  closeButton.addEventListener("click", onToggle);
   parent.appendChild(host);
 
-  const capacity = columns * rows;
-  const slotCanvases = [];
-  for (let i = 0; i < capacity; i += 1) {
-    const canvas = document.createElement("canvas");
-    canvas.width = canvasSize;
-    canvas.height = canvasSize;
-    canvas.style.width = `${slotSize}px`;
-    canvas.style.height = `${slotSize}px`;
-    canvas.style.imageRendering = "pixelated";
-    canvas.style.imageRendering = "crisp-edges";
-    canvas.style.background = "rgba(20, 20, 20, 0.8)";
-    canvas.style.border = "1px solid rgba(255, 255, 255, 0.08)";
-    canvas.style.boxShadow = "inset 0 0 4px rgba(0, 0, 0, 0.7)";
-    panel.appendChild(canvas);
-    slotCanvases.push(canvas);
-  }
+  // The cursor can inspect storage without changing the active hotbar slot.
+  let cursor = 0;
+  const slots = [];
+  const itemsFor = (snapshot) => snapshot.game_mode === "creative"
+    ? creativeItems : snapshot.inventory_slots;
+  const columnsFor = (snapshot) => snapshot.game_mode === "creative" ? columns : hotbarSize;
 
-  const state = {
-    items: [],
-    columns,
-    visibleSlots: capacity,
-    open: false,
-    selectedIndex: -1,
+  const moveCursor = (index) => {
+    slots[cursor].cell.classList.remove("cursor");
+    cursor = index;
+    const { cell } = slots[cursor];
+    cell.classList.add("cursor");
+    nameLabel.textContent = itemDisplayName(itemsFor(getInventorySnapshot())[cursor]);
+    nameLabel.style.left = `${cell.offsetLeft + cell.offsetWidth / 2}px`;
   };
-  let nameFadeTimer = null;
 
-  const renderItems = () => {
-    panel.style.gridTemplateColumns = `repeat(${state.columns}, ${slotSize}px)`;
-    for (let i = 0; i < slotCanvases.length; i += 1) {
-      const canvas = slotCanvases[i];
-      canvas.hidden = i >= state.visibleSlots;
-      if (!canvas.hidden) drawItemSlot(canvas, textures, state.items[i], {
-        alpha: false,
-        flatSize: ICON_FLAT_SIZE,
-      });
+  const activate = (index) => {
+    const snapshot = getInventorySnapshot();
+    if (snapshot.game_mode === "creative") {
+      const item = creativeItems[index];
+      if (!item) return;
+      moveCursor(index);
+      onPickItem(item);
+    } else if (snapshot.game_mode === "survival") {
+      moveCursor(index);
+      if (index < hotbarSize) onSelectHotbar(index);
+      else onSwap(index);
     }
   };
 
-  const updateSelection = () => {
-    for (let i = 0; i < slotCanvases.length; i += 1) {
-      const canvas = slotCanvases[i];
-      if (i === state.selectedIndex) {
-        canvas.style.border = "1px solid rgba(255, 255, 255, 0.7)";
-        canvas.style.boxShadow = "0 0 0 2px rgba(255, 255, 255, 0.25)";
-      } else {
-        canvas.style.border = "1px solid rgba(255, 255, 255, 0.08)";
-        canvas.style.boxShadow = "inset 0 0 4px rgba(0, 0, 0, 0.7)";
-      }
+  const layout = (snapshot, count) => {
+    const width = columnsFor(snapshot);
+    host.classList.toggle("survival", snapshot.game_mode === "survival");
+    host.style.setProperty("--columns", width);
+    host.style.setProperty("--rows", count / width);
+    while (slots.length < count) {
+      const index = slots.length;
+      const cell = document.createElement("div");
+      cell.className = "slot";
+      if (index < hotbarSize) cell.dataset.key = String(index + 1);
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = ICON_DEFAULT_CANVAS_SIZE;
+      cell.appendChild(canvas);
+      cell.addEventListener("click", () => activate(index));
+      grid.appendChild(cell);
+      slots.push({ cell, canvas });
     }
-    updateLabel();
+    slots.forEach(({ cell }, index) => {
+      cell.hidden = index >= count;
+      cell.classList.remove("selected");
+    });
   };
 
-  const resolveDisplayName = (item) => {
-    const name = item?.name;
-    if (!name || name === window.mcAirName) return "";
-    const lookup = window.mcGetItemDisplayName;
-    if (typeof lookup === "function") {
-      const value = lookup(name);
-      if (typeof value === "string" && value.length > 0) return value;
-    }
-    return name;
-  };
-
-  const hideLabel = () => {
-    if (nameFadeTimer) clearTimeout(nameFadeTimer);
-    nameLabel.textContent = "";
-    nameLabel.style.opacity = "0";
-    nameLabel.style.transition = "none";
-  };
-
-  const updateLabel = () => {
-    if (!state.open || state.selectedIndex < 0 || state.selectedIndex >= slotCanvases.length) {
-      hideLabel();
+  const sync = (previous) => {
+    const snapshot = getInventorySnapshot();
+    if (!snapshot.inventory_open) {
+      if (previous?.inventory_open) host.hidden = true;
       return;
     }
-    const item = state.items[state.selectedIndex];
-    const text = resolveDisplayName(item);
-    if (!text) {
-      hideLabel();
-      return;
+    const opening = !previous?.inventory_open || previous.game_mode !== snapshot.game_mode;
+    const creative = snapshot.game_mode === "creative";
+    if (!opening && creative) return;
+    const items = itemsFor(snapshot);
+    const count = creative ? columns * rows : items.length;
+    if (opening) {
+      layout(snapshot, count);
+      host.hidden = false;
     }
-    const canvas = slotCanvases[state.selectedIndex];
-    const rect = canvas.getBoundingClientRect();
-    const wrapperRect = panelWrapper.getBoundingClientRect();
-    const centerX = rect.left - wrapperRect.left + rect.width / 2;
-    const top = rect.top - wrapperRect.top;
-    nameLabel.textContent = text;
-    nameLabel.style.left = `${centerX}px`;
-    nameLabel.style.top = `${top}px`;
-    nameLabel.style.transition = "none";
-    nameLabel.style.opacity = "1";
-    if (nameFadeTimer) clearTimeout(nameFadeTimer);
-    nameFadeTimer = setTimeout(() => {
-      nameLabel.style.transition = "opacity 0.5s 2s";
-      nameLabel.style.opacity = "0";
-    }, 10);
-  };
-
-  const selectItem = (index) => {
-    if (index < 0 || index >= state.items.length) return;
-    state.selectedIndex = index;
-    updateSelection();
-    if (typeof onSelect === "function") onSelect(state.items[index], index);
-  };
-
-  slotCanvases.forEach((canvas, index) => {
-    canvas.addEventListener("click", () => selectItem(index));
-  });
-
-  const moveSelection = (dx, dy) => {
-    const index = state.selectedIndex;
-    if (index < 0) return;
-    const column = index % state.columns + dx;
-    if (column < 0 || column >= state.columns) return;
-    const next = index + dx + dy * state.columns;
-    if (next < 0 || next >= state.items.length) return;
-    state.selectedIndex = next;
-    updateSelection();
-  };
-
-  const setOpen = (open) => {
-    state.open = open;
-    host.style.display = open ? "flex" : "none";
-    if (open) {
-      renderItems();
-      updateSelection();
-    } else {
-      hideLabel();
+    for (let i = 0; i < count; i += 1) {
+      if (!opening && sameStack(items[i], previous.inventory_slots[i])) continue;
+      drawItemSlot(slots[i].canvas, textures, items[i], { alpha: false });
     }
+    const selected = snapshot.selected_hotbar_index;
+    if (creative) {
+      moveCursor(cursor < items.length ? cursor : 0);
+    } else if (opening || previous.selected_hotbar_index !== selected) {
+      if (!opening) slots[previous.selected_hotbar_index].cell.classList.remove("selected");
+      slots[selected].cell.classList.add("selected");
+      moveCursor(selected);
+    } else if (!sameStack(items[cursor], previous.inventory_slots[cursor])) {
+      nameLabel.textContent = itemDisplayName(items[cursor]);
+    }
+  };
+
+  const step = (dx, dy) => {
+    const snapshot = getInventorySnapshot();
+    const width = columnsFor(snapshot);
+    const column = cursor % width + dx;
+    if (column < 0 || column >= width) return;
+    const next = cursor + dx + dy * width;
+    if (next >= 0 && next < itemsFor(snapshot).length) moveCursor(next);
   };
 
   const onKeyDown = (event) => {
-    if (event.code === "Escape") {
-      if (!state.open) return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      if (typeof onEscape === "function") onEscape();
-      return;
+    const open = getInventorySnapshot().inventory_open;
+    if (event.code !== "Escape") {
+      if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const target = event.target;
+      if (target?.isContentEditable || target?.matches?.("input, textarea, select, button")) return;
     }
-    if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    const target = event.target;
-    if (target?.isContentEditable || target?.matches?.("input, textarea, select, button")) return;
     if (event.code === "KeyE") {
-      if (event.repeat || typeof onToggle !== "function") return;
-      if (typeof canToggle === "function" && !canToggle()) return;
+      if (event.repeat || !canToggle()) return;
       onToggle();
     } else {
-      if (!state.open) return;
+      if (!open) return;
       switch (event.code) {
-        case "ArrowLeft": moveSelection(-1, 0); break;
-        case "ArrowRight": moveSelection(1, 0); break;
-        case "ArrowUp": moveSelection(0, -1); break;
-        case "ArrowDown": moveSelection(0, 1); break;
+        case "Escape": onToggle(); break;
+        case "ArrowLeft": step(-1, 0); break;
+        case "ArrowRight": step(1, 0); break;
+        case "ArrowUp": step(0, -1); break;
+        case "ArrowDown": step(0, 1); break;
         case "Enter":
         case "NumpadEnter":
-          if (!event.repeat) selectItem(state.selectedIndex);
+          if (!event.repeat) activate(cursor);
           break;
         default: return;
       }
@@ -254,45 +247,15 @@ function createInventoryUI({
     event.preventDefault();
     event.stopImmediatePropagation();
   };
-  const onKeyUp = (event) => {
-    if (!state.open) return;
-    if (event.code === "Escape") {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-    }
-  };
   window.addEventListener("keydown", onKeyDown, { capture: true });
-  window.addEventListener("keyup", onKeyUp, { capture: true });
-  document.addEventListener("keydown", onKeyDown, { capture: true });
-  document.addEventListener("keyup", onKeyUp, { capture: true });
-
-  const setItems = (items, selectedSlot) => {
-    state.items = items;
-    state.visibleSlots = selectedSlot === null ? capacity : items.length;
-    state.columns = Math.min(columns, state.visibleSlots);
-    state.selectedIndex = selectedSlot ?? (items[state.selectedIndex] ? state.selectedIndex : 0);
-    if (state.open) {
-      renderItems();
-      updateSelection();
-    }
-  };
 
   return {
-    host,
-    setOpen,
-    setItems,
-    isOpen: () => state.open,
+    sync,
     dispose: () => {
-      if (nameFadeTimer) clearTimeout(nameFadeTimer);
       window.removeEventListener("keydown", onKeyDown, { capture: true });
-      window.removeEventListener("keyup", onKeyUp, { capture: true });
-      document.removeEventListener("keydown", onKeyDown, { capture: true });
-      document.removeEventListener("keyup", onKeyUp, { capture: true });
       host.remove();
     },
   };
 }
 
-export {
-  createInventoryUI,
-};
+export { createInventoryUI };

@@ -27,8 +27,8 @@ pub fn PlayerRuntime::heal(
 /// Neither the stack nor the player's vitals may change on a failed meal.
 pub fn PlayerRuntime::try_eat_selected(self : PlayerRuntime) -> Bool {
   let inventory = self.inventory.snapshot()
-  guard inventory.hotbar_slots[inventory.selected_hotbar_index] is Some(slot) &&
-    @item.item_food(slot.name, slot.category) is Some(food) &&
+  guard inventory.selected_slot() is Some(slot) &&
+    slot.target.food() is Some(food) &&
     self.vitals.eat(food) is Some(fed) else {
     false
   }

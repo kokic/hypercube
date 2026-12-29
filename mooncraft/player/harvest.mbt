@@ -5,9 +5,10 @@ pub fn PlayerInventorySnapshot::with_harvest(
   self : PlayerInventorySnapshot,
   id : @schema.InternalID,
 ) -> PlayerInventorySnapshot? {
-  guard @block.harvest(id) is Some((item, count)) else { None }
-  let staged = PlayerInventoryRuntime::{ snapshot: self, }
-  let slot = HotbarSlot::new(item.name, item.category.tag())
-  guard staged.insert_stack(slot, count) == 0 else { None }
-  Some(staged.snapshot())
+  guard in_survival_mode(self.game_mode) &&
+    @block.harvest(id) is Some((item, count)) else { None }
+  let stack = InventoryStack::new(item.name, item.category)
+  let slots = self.slots.copy()
+  guard insert_into_slots(slots, stack, count) == 0 else { None }
+  Some({ ..self, slots, })
 }

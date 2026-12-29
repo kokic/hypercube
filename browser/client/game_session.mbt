@@ -28,11 +28,7 @@ fn GameRuntime::new(
     chunk_runtime.chunk_map(),
     @level.CHUNK_X_SIZE,
     world.min_y(),
-    @player.PlayerInventoryRuntime::new(
-      slots=@player.hotbar_blocks.map(block => {
-        Some(@player.HotbarSlot::new(block.name, block.category.tag()))
-      }),
-    ),
+    @player.PlayerInventoryRuntime::new(),
     spawn.position,
     @player.SPAWN_YAW,
     @player.SPAWN_PITCH,

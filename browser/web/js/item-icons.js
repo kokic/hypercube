@@ -9,7 +9,6 @@ import { createBlockAtlasTexture, createBlockBuffers } from "./block-textures.js
 
 const ICON_BASE_SIZE = 32;
 const ICON_DEFAULT_CANVAS_SIZE = 256;
-const ICON_FLAT_SIZE = 20;
 const ICON_RENDER_SIZE = 512;
 const ICON_VIEW_EYE = [1, 12 / 16, 1];
 const ICON_VIEW_CENTER = [0, 0, 0];
@@ -117,10 +116,17 @@ function drawItemIcon(ctx, textures, item, options = {}) {
 export {
   ICON_BASE_SIZE,
   ICON_DEFAULT_CANVAS_SIZE,
-  ICON_FLAT_SIZE,
   drawItemIcon,
   setImageSmoothingEnabled,
 };
+
+export function sameStack(a, b) {
+  return a?.name === b?.name && a?.category === b?.category && a?.count === b?.count;
+}
+
+export function itemDisplayName(item) {
+  return item ? window.mcGetItemDisplayName(item.name) : "";
+}
 
 // Both inventory and hotbar slots must clear old contents when emptied.
 export function drawItemSlot(canvas, textures, item, { alpha = true, ...options } = {}) {

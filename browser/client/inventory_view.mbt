@@ -16,7 +16,7 @@ fn collect_inventory_items() -> Array[@ui.UiItemView] {
 ///|
 /// Keep the icon payload flat for the shared item renderer. Counts belong to
 /// individual slots, never to the shared catalog entry.
-pub struct HotbarSlotView {
+pub struct InventorySlotView {
   name : @schema.UniqueID
   kind : String
   shape : String
@@ -33,7 +33,7 @@ pub struct HotbarSlotView {
 pub struct InventoryView {
   game_mode : String
   selected_hotbar_index : Int32
-  hotbar_slots : FixedArray[HotbarSlotView?]
+  inventory_slots : FixedArray[InventorySlotView?]
   inventory_open : Bool
 }
 
@@ -55,8 +55,9 @@ let ui_items_by_key : Map[(String, String), @ui.UiItemView] = {
 }
 
 ///|
-fn hotbar_slot_view(slot : @player.HotbarSlot) -> HotbarSlotView? {
-  ui_items_by_key.get((slot.name, slot.category)).map(item => HotbarSlotView::{
+fn inventory_slot_view(slot : @player.InventoryStack) -> InventorySlotView {
+  let item = ui_items_by_key[(slot.target.name(), slot.target.category().tag())]
+  {
     name: item.name,
     kind: item.kind,
     shape: item.shape,
@@ -67,17 +68,18 @@ fn hotbar_slot_view(slot : @player.HotbarSlot) -> HotbarSlotView? {
     bottom: item.bottom,
     texture: item.texture,
     count: slot.count,
-  })
+  }
 }
 
 ///|
 fn GameRuntime::inventory_view(self : GameRuntime) -> InventoryView {
   let snapshot = self.player_runtime.inventory_snapshot()
+  let slots = snapshot.slots()
   {
     game_mode: snapshot.game_mode,
-    selected_hotbar_index: snapshot.selected_hotbar_index,
-    hotbar_slots: FixedArray::makei(snapshot.hotbar_slots.length(), i => {
-      snapshot.hotbar_slots[i].bind(hotbar_slot_view)
+    selected_hotbar_index: snapshot.selected_hotbar_index.value,
+    inventory_slots: FixedArray::makei(slots.length(), i => {
+      slots[i].map(inventory_slot_view)
     }),
     inventory_open: snapshot.inventory_open,
   }

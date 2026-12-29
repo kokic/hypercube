@@ -29,7 +29,7 @@ fn GameRuntime::apply_use_action(
       let keys = @level.apply_use_action(map, size, action)
       guard !keys.is_empty() else { [] }
       if harvest is Some(next) {
-        ignore(inventory.restore(next))
+        inventory.restore(next)
       }
       self.emit_block_debris(id, wx, wy, wz)
       keys
@@ -42,7 +42,6 @@ fn GameRuntime::apply_use_on_action(
   self : GameRuntime,
   action : @item.UseOnAction,
   hit : @level.RaycastResult,
-  slot : Int32,
 ) -> Unit {
   let player = self.player_runtime.snapshot()
   let changes = @level.apply_use_on_action(
@@ -67,20 +66,13 @@ fn GameRuntime::apply_use_on_action(
         )
       }
       Replaced(held_item=Some(item)) => {
-        let held = @player.HotbarSlot::new(item.name, item.category.tag())
-        ignore(self.player_runtime.set_hotbar_slot(slot, Some(held)))
+        let held = @player.InventoryStack::new(item.name, item.category)
+        self.player_runtime.replace_selected(held)
         self.emit_bucket_particles(change, hit)
       }
       Replaced(held_item=None) => ()
     }
   }
-}
-
-///|
-fn selected_slot(
-  inventory : @player.PlayerInventorySnapshot,
-) -> @player.HotbarSlot? {
-  inventory.hotbar_slots[inventory.selected_hotbar_index]
 }
 
 ///|
@@ -90,13 +82,11 @@ fn GameRuntime::interact(self : GameRuntime, secondary : Bool) -> Unit {
   guard !self.player_runtime.vitals().dead && inventory.game_mode != "spectator" else {
     return
   }
-  let selected = selected_slot(inventory)
+  let selected = inventory.held_item()
   let camera = self.player_camera()
   if !secondary {
     guard self.raycast(camera) is Some(hit) else { return }
-    let name = selected.map(slot => slot.name).unwrap_or("")
-    let category = selected.map(slot => slot.category).unwrap_or("none")
-    let keys = self.apply_use_action(@item.use_item(name, category, hit.block))
+    let keys = self.apply_use_action(@item.use_item(selected, hit.block))
     if !keys.is_empty() {
       self.chunk_runtime.mark_block_changed(
         hit.block[0],
@@ -113,12 +103,6 @@ fn GameRuntime::interact(self : GameRuntime, secondary : Bool) -> Unit {
     return
   }
   let previous : Array[Int32] = hit.prev.cast_to()
-  let action = @item.use_item_on(
-    selected.map(slot => slot.name).unwrap_or(""),
-    selected.map(slot => slot.category).unwrap_or("none"),
-    hit.block,
-    previous,
-    hit.click,
-  )
-  self.apply_use_on_action(action, hit, inventory.selected_hotbar_index)
+  let action = @item.use_item_on(selected, hit.block, previous, hit.click)
+  self.apply_use_on_action(action, hit)
 }

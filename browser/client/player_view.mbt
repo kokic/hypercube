@@ -37,7 +37,7 @@ fn GameRuntime::raycast(
   self : GameRuntime,
   camera : @camera.Camera,
   distance~ : Double = INTERACTION_DISTANCE,
-  held~ : @player.HotbarSlot? = None,
+  held~ : @item.UseTarget? = None,
 ) -> @level.RaycastResult? {
   @level.raycast_blocks(
     self.chunk_runtime.chunk_map(),
@@ -46,16 +46,14 @@ fn GameRuntime::raycast(
     camera.direction,
     distance,
     @schema.AIR_ID,
-    held.map_or(false, item => {
-      @item.item_includes_liquid(item.name, item.category)
-    }),
+    held.map_or(false, @item.UseTarget::includes_liquid),
   )
 }
 
 ///|
 fn GameRuntime::player_view(self : GameRuntime) -> PlayerView {
   let camera = self.player_camera()
-  let held = selected_slot(self.player_runtime.inventory_snapshot())
+  let held = self.player_runtime.inventory_snapshot().held_item()
   let target = self.raycast(camera, held~)
   {
     camera,

@@ -1,11 +1,11 @@
 ///|
 /// Consumes from a draft inventory; discard the draft on any shortfall.
 fn take_craft_material(
-  slots : Array[HotbarSlot?],
-  material : HotbarSlot,
+  slots : FixedArray[InventoryStack?],
+  material : InventoryStack,
   required : Int32,
 ) -> Int32 {
-  let stacks : Array[(Int32, HotbarSlot)] = []
+  let stacks : Array[(Int32, InventoryStack)] = []
   for index, entry in slots {
     if entry is Some(slot) && slot.same_item(material) {
       stacks.push((index, slot))

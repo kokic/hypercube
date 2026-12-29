@@ -12,30 +12,6 @@ pub fn decode_save_payload(text : String) -> SavePayload? {
       None
     }
     guard payload.player.position.length() == 3 else { None }
-    let inventory = payload.inventory
-    guard @player.game_modes.contains(inventory.game_mode) &&
-      inventory.hotbar_slots.length() == @player.HOTBAR_SLOT_COUNT &&
-      @player.clamp_hotbar_index(inventory.selected_hotbar_index) ==
-      inventory.selected_hotbar_index else {
-      None
-    }
-    for slot in inventory.hotbar_slots {
-      if slot is Some(held) {
-        match @item.Category::from_tag(held.category) {
-          Some(Block) => {
-            guard @block.lookup_by_name(held.name) is Some({ category: Block, .. }) else {
-              return None
-            }
-          }
-          Some(Item) => {
-            guard @item.lookup_by_name(held.name) is Some({ category: Item, .. }) else {
-              return None
-            }
-          }
-          _ => return None
-        }
-      }
-    }
     // Restoring an unknown block state would silently replace it with air.
     for delta in payload.block_deltas {
       guard @block.lookup_by_name(delta.id) is Some(_) else { return None }

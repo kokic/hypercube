@@ -9,6 +9,7 @@ import {
   "kokic/mooncraft/mob",
   "kokic/mooncraft/chunk",
   "kokic/mooncraft/block",
+  "kokic/mooncraft/item",
   "kokic/mooncraft/level",
   "kokic/mooncraft/generation/feature",
   "kokic/mooncraft/generation/structure",

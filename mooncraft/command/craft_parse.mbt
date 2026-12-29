@@ -17,7 +17,7 @@ fn parse_craft_order(tokens : Array[StringView]) -> Result[CraftOrder, String] {
   let batches = @player.CraftBatches::parse(count) catch {
     _ =>
       return Err(
-        "Batches must be an integer from 1 to \{@player.HOTBAR_STACK_LIMIT}\n\{CRAFT_USAGE}",
+        "Batches must be an integer from 1 to \{@player.STACK_LIMIT}\n\{CRAFT_USAGE}",
       )
   }
   Ok({ recipe, batches, })

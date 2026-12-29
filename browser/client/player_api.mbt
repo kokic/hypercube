@@ -1,9 +1,16 @@
 ///|
+/// JavaScript numbers are not necessarily integer slot indices.
+fn slot_index(value : Double) -> Int32? {
+  let index = value.to_int()
+  guard index.to_double() == value else { None }
+  Some(index)
+}
+
+///|
 /// Player input, hotbar, and inventory state.
 fn register_player_api(game : GameRuntime) -> Unit {
   @ffi.cast_global_set("mcCollectInventoryItems", () => inventory_items)
   @ffi.cast_global_set("mcHotbarSlotCount", @player.HOTBAR_SLOT_COUNT)
-  @ffi.cast_global_set("mcClampHotbarIndex", @player.clamp_hotbar_index)
   @ffi.cast_global_set("mcPlayerSnapshot", () => game.player_runtime.snapshot())
   @ffi.cast_global_set("mcSetPlayerMoveIntent", (input : @player.MoveInput) => {
     game.player_runtime.set_move_intent(input)
@@ -19,23 +26,27 @@ fn register_player_api(game : GameRuntime) -> Unit {
   @ffi.cast_global_set("mcTogglePlayerFlight", () => {
     ignore(game.player_runtime.toggle_flight())
   })
-  @ffi.cast_global_set("mcSelectPlayerHotbar", (index : Int32) => {
-    ignore(game.player_runtime.select_hotbar(index))
+  @ffi.cast_global_set("mcSelectPlayerHotbar", (value : Double) => {
+    if slot_index(value).bind(@player.HotbarIndex::parse) is Some(index) {
+      game.player_runtime.select_hotbar(index)
+    }
+    game.inventory_view()
+  })
+  @ffi.cast_global_set("mcSwapPlayerInventorySlot", (value : Double) => {
+    if slot_index(value).bind(@player.StorageIndex::parse) is Some(index) {
+      game.player_runtime.swap_inventory_slot(index)
+    }
     game.inventory_view()
   })
   @ffi.cast_global_set("mcSetPlayerHotbarSlot", (
-    index : Int32,
+    value : Double,
     name : String,
     category : String,
   ) => {
-    guard game.player_runtime.inventory_snapshot().game_mode == "creative" else {
-      return game.inventory_view()
-    }
-    if name.is_empty() {
-      ignore(game.player_runtime.set_hotbar_slot(index, None))
-    } else if ui_items_by_key.contains((name, category)) {
-      let slot = @player.HotbarSlot::new(name, category)
-      ignore(game.player_runtime.set_hotbar_slot(index, Some(slot)))
+    if slot_index(value).bind(@player.HotbarIndex::parse) is Some(index) &&
+      @item.Category::from_tag(category) is Some(kind) &&
+      @player.InventoryStack::parse(name, kind) is Some(stack) {
+      game.player_runtime.set_creative_slot(index, stack)
     }
     game.inventory_view()
   })

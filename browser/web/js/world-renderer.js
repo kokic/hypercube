@@ -201,24 +201,14 @@ async function renderTestChunk({
   crosshair.style.backgroundRepeat = "no-repeat";
   document.body.appendChild(crosshair);
 
-  const hotbar = createHotbarUI({
-    parent: document.body,
-    canvas,
-    slotCount: window.mcHotbarSlotCount,
-    canSelect: () => !pauseMenu.isOpen() && !chat.isOpen(),
-  });
-  hotbar.loadImages().catch((err) => {
-    console.error("hotbar load failed", err);
-  });
-  window.mcHotbar = hotbar;
-
   const applyGameFrame = (frame) => {
     if (!frame?.chunk || !frame?.player || !frame?.inventory) {
       throw new Error("MoonBit game runtime emitted an invalid frame");
     }
+    const previous = getInventorySnapshot();
     currentGameFrame = frame;
     player.sync(frame.player);
-    syncInventorySnapshot(frame.inventory);
+    renderInventory(previous);
     const cx = Math.floor(player.state.position[0] / size);
     const cz = Math.floor(player.state.position[2] / size);
     const renderDistance = getRenderDistance();
@@ -296,65 +286,49 @@ async function renderTestChunk({
     }
   };
 
+  const hotbarSize = window.mcHotbarSlotCount;
+  const hotbar = createHotbarUI({
+    canvas,
+    textures,
+    slotCount: hotbarSize,
+    getInventorySnapshot,
+    onSelect: selectHotbarIndex,
+    canSelect: () => !pauseMenu.isOpen() && !chat.isOpen(),
+  });
+  hotbar.loadImages().catch((err) => {
+    console.error("hotbar load failed", err);
+  });
+
   const creativeItems = window.mcCollectInventoryItems();
   reportMissingTextures(creativeItems, "inventory");
   const inventory = createInventoryUI({
-    parent: document.body,
     textures,
+    creativeItems,
     columns: window.mcInventoryGridX,
     rows: window.mcInventoryGridY,
-    onSelect: (item, index) => {
-      const snapshot = getInventorySnapshot();
-      if (snapshot.game_mode === "creative") {
-        syncInventorySnapshot(window.mcSetPlayerHotbarSlot(
-          snapshot.selected_hotbar_index, item.name, item.category,
-        ));
-      } else if (snapshot.game_mode === "survival") {
-        selectHotbarIndex(index);
-      }
-    },
-    onClose: () => {
-      setInventoryOpen(false);
-    },
-    onEscape: () => setInventoryOpen(false),
-    onToggle: () => {
-      setInventoryOpen(!isInventoryOpen());
-    },
+    hotbarSize,
+    getInventorySnapshot,
+    onSelectHotbar: selectHotbarIndex,
+    onSwap: (index) => syncInventorySnapshot(window.mcSwapPlayerInventorySlot(index)),
+    onPickItem: (item) => syncInventorySnapshot(window.mcSetPlayerHotbarSlot(
+      getInventorySnapshot().selected_hotbar_index, item.name, item.category,
+    )),
+    onToggle: () => syncInventorySnapshot(window.mcSetPlayerInventoryOpen(!isInventoryOpen())),
     canToggle: () => !pauseMenu.isOpen() && !chat.isOpen() &&
       (isInventoryOpen() || getInventorySnapshot().game_mode !== "spectator"),
   });
-  const setInventoryOpen = (open) => {
-    syncInventorySnapshot(window.mcSetPlayerInventoryOpen(open));
-  };
 
-  let renderedInventory = null;
   function syncInventorySnapshot(snapshot) {
+    const previous = getInventorySnapshot();
     currentGameFrame.inventory = snapshot;
-    const previous = renderedInventory;
-    renderedInventory = snapshot;
-    const items = snapshot.hotbar_slots;
-    const changed = !previous || items.some((item, index) => {
-      const current = previous.hotbar_slots[index];
-      return item?.name !== current?.name || item?.category !== current?.category ||
-        item?.count !== current?.count;
-    });
-    if (changed) {
-      reportMissingTextures(items, "hotbar");
-      hotbar.setItems(items, textures);
-    }
-    const creative = snapshot.game_mode === "creative";
-    const selectionChanged = previous?.selected_hotbar_index !== snapshot.selected_hotbar_index;
-    if (snapshot.inventory_open && (!previous?.inventory_open ||
-      previous.game_mode !== snapshot.game_mode || (!creative && (changed || selectionChanged)))) {
-      if (creative) inventory.setItems(creativeItems, null);
-      else inventory.setItems(items, snapshot.selected_hotbar_index);
-    }
-    if (selectionChanged) {
-      hotbar.select(snapshot.selected_hotbar_index);
-    }
+    renderInventory(previous);
+  }
+
+  function renderInventory(previous) {
+    const snapshot = getInventorySnapshot();
+    hotbar.sync(previous);
+    inventory.sync(previous);
     if (previous?.inventory_open !== snapshot.inventory_open) {
-      window.mcInventoryOpen = snapshot.inventory_open;
-      inventory.setOpen(snapshot.inventory_open);
       crosshair.style.display = snapshot.inventory_open || chat.isOpen() ? "none" : "block";
       if (snapshot.inventory_open) {
         if (document.pointerLockElement) document.exitPointerLock();
@@ -364,7 +338,7 @@ async function renderTestChunk({
       }
     }
   }
-  syncInventorySnapshot(getInventorySnapshot());
+  renderInventory();
   const pauseMenu = createPauseMenu({
     parent: document.body,
     designer,
@@ -406,14 +380,8 @@ async function renderTestChunk({
   };
 
   const onContextMenu = (event) => event.preventDefault();
-  const onHotbarSelect = (event) => {
-    selectHotbarIndex(event.detail?.index ?? 0);
-  };
   canvas.addEventListener("contextmenu", onContextMenu);
   canvas.addEventListener("mousedown", onMouseDown);
-  if (hotbar?.host) {
-    hotbar.host.addEventListener("hotbarselect", onHotbarSelect);
-  }
 
   const visibility = createVisibleMeshes();
   const { visibleMeshes, normalMeshes, leafMeshes, transparentDraws } = visibility;
@@ -556,7 +524,6 @@ async function renderTestChunk({
       if (document.pointerLockElement === canvas) document.exitPointerLock();
       canvas.removeEventListener("contextmenu", onContextMenu);
       canvas.removeEventListener("mousedown", onMouseDown);
-      if (hotbar?.host) hotbar.host.removeEventListener("hotbarselect", onHotbarSelect);
       player.dispose();
       hotbar.dispose();
       inventory.dispose();
@@ -573,7 +540,6 @@ async function renderTestChunk({
       gpu.dispose();
       delete window.mcGltfEntityApi;
       delete window.mcEncodeGameSave;
-      window.mcInventoryOpen = false;
       debugHud.remove();
       crosshair.remove();
       canvas.remove();

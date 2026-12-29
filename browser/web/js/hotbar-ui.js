@@ -1,4 +1,4 @@
-import { drawItemSlot, ICON_DEFAULT_CANVAS_SIZE } from "./item-icons.js";
+import { drawItemSlot, ICON_DEFAULT_CANVAS_SIZE, itemDisplayName, sameStack } from "./item-icons.js";
 
 // Widgets atlas metadata (pixel coords in the 256x256 source image).
 const HOTBAR_BG = { x: 0, y: 0, width: 182, height: 22 };
@@ -8,8 +8,6 @@ const WIDGETS_BASE_SIZE = 256;
 const ICON_CANVAS_SIZE = ICON_DEFAULT_CANVAS_SIZE;
 // Visual size in the UI (CSS pixels).
 const ICON_DISPLAY_SIZE = 20;
-// Flat item draw size within the canvas (before CSS scaling).
-const ICON_FLAT_SIZE = 20;
 
 // Crop the widgets atlas into a data URL for CSS backgrounds.
 function createCroppedDataUrl(img, crop) {
@@ -59,6 +57,9 @@ function createHotbarUI({
   parent = document.body,
   canvas = null,
   canSelect,
+  onSelect,
+  getInventorySnapshot,
+  textures,
   slotCount,
   widgetsUrl = new URL("../assets/images/gui/widgets.png", import.meta.url).toString(),
 } = {}) {
@@ -177,12 +178,6 @@ function createHotbarUI({
 
   parent.appendChild(host);
 
-  const state = {
-    index: 0,
-    items: new Array(slotCount).fill(null),
-    textures: null,
-  };
-
   const itemsRoot = root.querySelector(".hotbar-items");
   const nameLabel = root.querySelector(".hotbar-label");
   let nameFadeTimer = null;
@@ -197,42 +192,8 @@ function createHotbarUI({
     itemCanvases.push(canvas);
   }
 
-  // Draw all item slots into their canvases.
-  const renderItemAt = (index, textures) => {
-    drawItemSlot(itemCanvases[index], textures, state.items[index], {
-      flatSize: ICON_FLAT_SIZE,
-      offsetY: -3 / ICON_DISPLAY_SIZE,
-    });
-  };
-
-  const renderItems = (textures) => {
-    if (!textures) {
-      logOnce("warn", "hotbar:render-textures-missing", "[hotbar] render skipped: textures missing");
-      return;
-    }
-    for (let i = 0; i < itemCanvases.length; i += 1) {
-      renderItemAt(i, textures);
-    }
-  };
-
-  // Move the selector background to the active slot.
-  const updateOffset = () => {
-    host.style.setProperty("--offset", `${state.index}`);
-    window.mcHotbarSelectedIndex = state.index;
-    requestAnimationFrame(updateLabel);
-  };
-
-  const resolveDisplayName = (item) => {
-    const name = item?.name;
-    if (!name || name === window.mcAirName) return "";
-    const lookup = window.mcGetItemDisplayName;
-    return typeof lookup === "function" ? lookup(name) : name;
-  };
-
-  const updateLabel = () => {
-    if (!nameLabel) return;
-    const item = state.items[state.index];
-    const text = resolveDisplayName(item);
+  const updateLabel = (index, item) => {
+    const text = itemDisplayName(item);
     if (!text) {
       if (nameFadeTimer) clearTimeout(nameFadeTimer);
       nameLabel.textContent = "";
@@ -241,8 +202,7 @@ function createHotbarUI({
       return;
     }
     nameLabel.textContent = text;
-    const canvas = itemCanvases[state.index];
-    if (!canvas) return;
+    const canvas = itemCanvases[index];
     const rect = canvas.getBoundingClientRect();
     const hostRect = host.getBoundingClientRect();
     const centerX = rect.left - hostRect.left + rect.width / 2;
@@ -257,45 +217,43 @@ function createHotbarUI({
     }, 10);
   };
 
-  // Select a slot index with wrap-around.
-  const select = (index) => {
-    const next = mod(index, slotCount);
-    if (state.index === next) return;
-    state.index = next;
-    updateOffset();
-    host.dispatchEvent(new CustomEvent("hotbarselect", { detail: { index: state.index } }));
+  const sync = (previous) => {
+    const { inventory_slots: slots, selected_hotbar_index: selected } = getInventorySnapshot();
+    for (let i = 0; i < slotCount; i += 1) {
+      if (previous && sameStack(previous.inventory_slots[i], slots[i])) continue;
+      drawItemSlot(itemCanvases[i], textures, slots[i], { offsetY: -3 / ICON_DISPLAY_SIZE });
+    }
+    const moved = previous?.selected_hotbar_index !== selected;
+    if (moved) host.style.setProperty("--offset", `${selected}`);
+    if (moved || previous.inventory_slots[selected]?.name !== slots[selected]?.name) {
+      updateLabel(selected, slots[selected]);
+    }
   };
-
-  const selectNext = () => select(state.index + 1);
-  const selectPrev = () => select(state.index - 1);
 
   const onWheel = (event) => {
     if (!canSelect()) return;
-    const inventoryOpen = window.mcInventoryOpen === true;
-    if (!inventoryOpen) {
+    const snapshot = getInventorySnapshot();
+    if (!snapshot.inventory_open) {
       if (canvas && document.pointerLockElement && document.pointerLockElement !== canvas) return;
       if (canvas && !document.pointerLockElement && event.target !== canvas && event.target !== document.body) {
         return;
       }
     }
     event.preventDefault();
-    if (event.deltaY > 0) {
-      selectNext();
-    } else if (event.deltaY < 0) {
-      selectPrev();
-    }
+    const step = Math.sign(event.deltaY);
+    if (step) onSelect(mod(snapshot.selected_hotbar_index + step, slotCount));
   };
 
   const onInventoryClick = (event) => {
     // The inventory backdrop covers the hotbar. Never pick through the item grid.
-    if (!canSelect() || !window.mcInventoryOpen || !event.target.matches(".mc-inventory")) return;
+    if (!canSelect() || !getInventorySnapshot().inventory_open || !event.target.matches(".mc-inventory")) return;
     const { top, bottom } = host.getBoundingClientRect();
     if (event.clientY < top || event.clientY >= bottom) return;
     const index = itemCanvases.findIndex((slot) => {
       const { left, right } = slot.getBoundingClientRect();
       return event.clientX >= left && event.clientX < right;
     });
-    if (index !== -1) select(index);
+    if (index !== -1) onSelect(index);
   };
 
   const onKeyDown = (event) => {
@@ -303,10 +261,7 @@ function createHotbarUI({
     const code = event.code;
     if (!code.startsWith("Digit")) return;
     const digit = Number(code.slice(5));
-    if (!Number.isFinite(digit)) return;
-    const index = digit - 1;
-    if (index < 0 || index >= slotCount) return;
-    select(index);
+    if (Number.isInteger(digit) && digit >= 1 && digit <= slotCount) onSelect(digit - 1);
   };
 
   window.addEventListener("wheel", onWheel, { passive: false });
@@ -317,48 +272,20 @@ function createHotbarUI({
     window.removeEventListener("wheel", onWheel);
     window.removeEventListener("keydown", onKeyDown);
     parent.removeEventListener("click", onInventoryClick);
+    clearTimeout(nameFadeTimer);
     host.remove();
   };
 
-  // Load and apply hotbar background sprites, then render items.
+  // Load and apply hotbar background sprites.
   const loadImages = async () => {
     const img = await loadWidgetsImage(widgetsUrl);
     const bgUrl = createCroppedDataUrl(img, HOTBAR_BG);
     const selectorUrl = createCroppedDataUrl(img, SELECTOR_BG);
     host.style.setProperty("--mc-hotbar-bg-image", `url(${bgUrl})`);
     host.style.setProperty("--mc-hotbar-selector-image", `url(${selectorUrl})`);
-    renderItems(state.textures);
   };
 
-  updateOffset();
-
-  return {
-    host,
-    select,
-    selectNext,
-    selectPrev,
-    getSelectedIndex: () => state.index,
-    getItems: () => state.items.slice(),
-    setItems: (items, textures) => {
-      const previousName = state.items[state.index]?.name;
-      state.items = Array.isArray(items) ? items.slice(0, slotCount) : [];
-      while (state.items.length < slotCount) state.items.push(null);
-      if (textures) state.textures = textures;
-      renderItems(state.textures);
-      requestAnimationFrame(() => renderItems(state.textures));
-      if (previousName !== state.items[state.index]?.name) requestAnimationFrame(updateLabel);
-    },
-    setItem: (index, item, textures) => {
-      if (index < 0 || index >= slotCount) return;
-      if (textures) state.textures = textures;
-      state.items[index] = item ?? null;
-      renderItemAt(index, state.textures);
-      requestAnimationFrame(() => renderItemAt(index, state.textures));
-      if (index === state.index) requestAnimationFrame(updateLabel);
-    },
-    dispose,
-    loadImages,
-  };
+  return { sync, dispose, loadImages };
 }
 
 export {

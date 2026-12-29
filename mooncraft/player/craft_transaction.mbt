@@ -7,7 +7,7 @@ pub struct CraftBatches {
 pub fn CraftBatches::parse(token : StringView?) -> CraftBatches raise {
   let count = match token {
     None => 1
-    Some(value) => @schema.clamp_int(value, 1, HOTBAR_STACK_LIMIT)
+    Some(value) => @schema.clamp_int(value, 1, STACK_LIMIT)
   }
   { count, }
 }
@@ -25,15 +25,15 @@ pub enum CraftResult {
 /// The material and product stacks describe one batch.
 pub fn PlayerRuntime::craft(
   self : PlayerRuntime,
-  material : HotbarSlot,
-  product : HotbarSlot,
+  material : InventoryStack,
+  product : InventoryStack,
   batches : CraftBatches,
 ) -> CraftResult {
   let inventory = self.inventory
   let snapshot = inventory.snapshot
   guard in_survival_mode(snapshot.game_mode) else { return SurvivalOnly }
   guard !self.vitals.dead else { return MustRespawn }
-  let slots = snapshot.hotbar_slots.copy()
+  let slots = snapshot.slots.copy()
   let required = material.count * batches.count
   let missing = take_craft_material(slots, material, required)
   guard missing == 0 else { return MissingMaterial(missing) }
@@ -41,6 +41,6 @@ pub fn PlayerRuntime::craft(
   guard insert_into_slots(slots, product, amount) == 0 else {
     return NotEnoughSpace(amount)
   }
-  inventory.snapshot = { ..snapshot, hotbar_slots: slots, }
+  inventory.snapshot = { ..snapshot, slots, }
   Crafted(amount)
 }

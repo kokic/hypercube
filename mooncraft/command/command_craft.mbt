@@ -14,7 +14,9 @@ fn craft_command(
       .rev_iter()
       .map(recipe => {
         let { material, product, } = recipe
-        "\{material.count} \{material.name} -> \{product.count} \{product.name}"
+        let source = material.target.name()
+        let output = product.target.name()
+        "\{material.count} \{source} -> \{product.count} \{output}"
       })
     let list = recipes.join("\n")
     return Ok("\{list}\n\{CRAFT_USAGE}")
@@ -24,12 +26,14 @@ fn craft_command(
     Err(message) => return Err(message)
   }
   let { material, product, } = order.recipe
+  let output = product.target.name()
   match player.craft(material, product, order.batches) {
     SurvivalOnly => Err("Crafting requires survival mode")
     MustRespawn => Err("Respawn before crafting")
-    MissingMaterial(missing) => Err("Missing \{missing} x \{material.name}")
+    MissingMaterial(missing) =>
+      Err("Missing \{missing} x \{material.target.name()}")
     NotEnoughSpace(amount) =>
-      Err("Not enough hotbar space for \{amount} x \{product.name}")
-    Crafted(amount) => Ok("Crafted \{amount} x \{product.name}")
+      Err("Not enough inventory space for \{amount} x \{output}")
+    Crafted(amount) => Ok("Crafted \{amount} x \{output}")
   }
 }

@@ -15,12 +15,10 @@ pub(all) struct ItemProfile {
 }
 
 ///|
-/// Whether the named held item's raycast includes liquid blocks. Owned by the
-/// item layer so the browser never special-cases item names.
-pub fn item_includes_liquid(name : String, category : String) -> Bool {
-  match UseTarget::from_wire(name, category) {
+pub fn UseTarget::includes_liquid(self : UseTarget) -> Bool {
+  match self {
     KnownItem(item) => item.profile.include_liquid
-    _ => false
+    KnownBlock(_) => false
   }
 }
 
