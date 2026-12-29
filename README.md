@@ -35,9 +35,12 @@ on your PATH, then run from the repository root and open `http://localhost:8089/
 npm --prefix browser run serve
 ```
 
-This command allows uploads under `assets/`. Rebuilding preserves extra files,
-but project files replace uploads with the same path. For public deployment,
-build from a clean checkout so that local uploads are not included.
+This command allows uploads under `assets/`. Stop the server and finish any
+uploads before rebuilding. The build carries forward extra assets, not old
+modules. If a project asset replaces different content or other files would
+be dropped, the script prints the path of a backup outside the site. Review
+that backup before removing it. For public deployment, build from a clean
+checkout so that local uploads are not included.
 
 ### World Type
 
