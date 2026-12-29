@@ -307,7 +307,7 @@ fn fill_terrain_block(
   palette : TerrainBlockPalette,
 ) -> Unit {
   let (wx, wy, wz) = chunk.block_rxyz_to_block_xyz(rx, ry, rz)
-  if wy < world.min_y() || wy > world.max_y() {
+  if !world.contains_y(wy) {
     chunk.update_tile_map(rx, ry, rz, @schema.AIR_ID)
     return
   }

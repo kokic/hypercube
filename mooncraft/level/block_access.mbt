@@ -63,20 +63,23 @@ pub fn is_cactus_at(
 
 ///|
 /// Update the block internal_id at world coordinates (wx, wy, wz).
-/// Returns the list of chunk keys that need mesh rebuilds (self + neighbors).
+/// None rejects an uneditable or unloaded cell. A successful no-op leaves
+/// the list of chunks needing a rebuild empty.
 pub fn set_block_id(
+  world : World,
   chunk_map : @hashmap.HashMap[String, Array[UInt32]],
   size : Int32,
   wx : Int32,
   wy : Int32,
   wz : Int32,
   id : UInt32,
-) -> Array[String] {
+) -> Array[String]? {
+  guard world.can_edit_block(wx, wy, wz) else { None }
   let address = BlockAddress::new(size, wx, wy, wz)
   let key = address.chunk_key()
-  guard chunk_map.get(key) is Some(data) else { [] }
+  guard chunk_map.get(key) is Some(data) else { None }
   let index = address.index(size)
-  guard data[index] != id else { [] }
+  guard data[index] != id else { Some([]) }
   data[index] = id
   @ffi.notify_block_changed(wx, wy, wz, id)
   let keys : Array[String] = []
@@ -86,7 +89,7 @@ pub fn set_block_id(
       keys.push(affected)
     }
   }
-  keys
+  Some(keys)
 }
 
 ///|

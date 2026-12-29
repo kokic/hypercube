@@ -34,8 +34,10 @@ impl Show for CommandError with fn to_string(self) {
     RegionTooLarge => "Region exceeds the limit of \{REGION_MAX_VOLUME} blocks"
     UnloadedRegion => "Region extends into an unloaded chunk"
     NoBlockInSight => "No block in sight"
-    UnloadedStructure => "Structure extends into an unloaded chunk"
-    UnloadedTerrain => "extends into an unloaded chunk"
+    UnloadedStructure =>
+      "Structure extends outside the editable area or into an unloaded chunk"
+    UnloadedTerrain =>
+      "Terrain extends outside the editable area or into an unloaded chunk"
     InvalidGameMode => {
       let modes = gamemode_arguments
       let last = modes.length() - 1

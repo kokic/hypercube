@@ -26,7 +26,9 @@ fn GameRuntime::apply_use_action(
       } else {
         None
       }
-      let keys = @level.apply_use_action(map, size, action)
+      let keys = @level.apply_use_action(
+        self.chunk_runtime.world, map, size, action,
+      )
       guard !keys.is_empty() else { [] }
       if harvest is Some(next) {
         inventory.restore(next)
@@ -45,6 +47,7 @@ fn GameRuntime::apply_use_on_action(
 ) -> Unit {
   let player = self.player_runtime.snapshot()
   let changes = @level.apply_use_on_action(
+    self.chunk_runtime.world,
     self.chunk_runtime.chunk_map(),
     self.chunk_runtime.chunk_size,
     action,

@@ -48,7 +48,7 @@ fn ChunkRuntime::publish_generated_column(
   for chunk in chunks {
     let chunk_key = chunk.chunk_key()
     let data = chunk.tile_map
-    self.edits.apply(self.chunk_size, chunk_key, data)
+    self.edits.apply(self.world, self.chunk_size, chunk_key, data)
     self.chunk_map[chunk_key] = data
     self.mark_chunk_sections_dirty(chunk_key)
     self.lighting.dirty_lights[chunk_key] = true
@@ -71,7 +71,7 @@ pub fn ChunkRuntime::design_canvas_chunks(
     guard !canvas.contains(key) else { continue }
     let (cx, cy, cz) = @level.chunk_xyz_by_chunk_key(key)
     let data = self.world.generate_chunk(cx, cy, cz).tile_map
-    self.edits.apply(self.chunk_size, key, data)
+    self.edits.apply(self.world, self.chunk_size, key, data)
     canvas[key] = data
   }
   canvas

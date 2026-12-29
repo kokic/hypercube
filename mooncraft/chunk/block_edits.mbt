@@ -29,15 +29,28 @@ fn BlockEdits::record(
 }
 
 ///|
+/// A saved override outside the world stays in the snapshot, but must never
+/// turn chunk padding into geometry, a collision or a raycast target.
+fn override_address(
+  world : @level.World,
+  size : Int32,
+  delta : @level.BlockDelta,
+) -> @level.BlockAddress? {
+  guard world.can_edit_block(delta.x, delta.y, delta.z) else { None }
+  Some(@level.BlockAddress::new(size, delta.x, delta.y, delta.z))
+}
+
+///|
 fn BlockEdits::apply(
   self : BlockEdits,
+  world : @level.World,
   size : Int32,
   chunk_key : String,
   data : Array[UInt32],
 ) -> Unit {
   guard self.chunks.get(chunk_key) is Some(changes) else { () }
   for delta in changes.values() {
-    let address = @level.BlockAddress::new(size, delta.x, delta.y, delta.z)
+    guard override_address(world, size, delta) is Some(address) else { continue }
     data[address.index(size)] = @block.name_to_internal_id(delta.id)
   }
 }

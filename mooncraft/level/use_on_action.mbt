@@ -33,6 +33,7 @@ fn BlockInteraction::commit_use_on(
 ///|
 /// Apply placement/replacement actions, retaining actor context within batches.
 pub fn apply_use_on_action(
+  world : World,
   chunk_map : @hashmap.HashMap[String, Array[UInt32]],
   size : Int32,
   action : @item.UseOnAction,
@@ -41,6 +42,7 @@ pub fn apply_use_on_action(
   entity_radius~ : Double = 0,
 ) -> Array[UseOnChange] {
   BlockInteraction::new(
+    world,
     chunk_map,
     size,
     player_pos~,
@@ -119,6 +121,9 @@ fn BlockInteraction::apply_use_on_action(
         let place_wx = target_wx + dx
         let place_wy = target_wy + dy
         let place_wz = target_wz + dz
+        guard self.block_at(place_wx, place_wy, place_wz) is Some(existing) else {
+          return []
+        }
         let placement_state = @block.compute_placement_state(
           base_id,
           [target_wx, target_wy, target_wz],
@@ -130,17 +135,10 @@ fn BlockInteraction::apply_use_on_action(
           @schema.decode_block_id(base_id),
           placement_state,
         )
-        let adjacent_merge = self
-          .block_at(place_wx, place_wy, place_wz)
-          .bind(existing => @block.merge_slab_halves(placed, existing))
-        let resolved = if adjacent_merge is Some(merged) {
-          merged
-        } else {
-          guard !require_air ||
-            self.can_replace_at(place_wx, place_wy, place_wz) else {
-            return []
-          }
-          placed
+        let resolved = match @block.merge_slab_halves(placed, existing) {
+          Some(merged) => merged
+          None if !require_air || is_replaceable(existing) => placed
+          None => return []
         }
         (place_wx, place_wy, place_wz, resolved, placed)
       }

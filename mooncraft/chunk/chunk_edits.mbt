@@ -1,6 +1,6 @@
 ///|
 /// Set one loaded world block and synchronize every runtime concern that
-/// depends on its contents. Returns `false` when the target chunk is absent.
+/// depends on its contents. An uneditable or unloaded target returns `false`.
 pub fn ChunkRuntime::set_block(
   self : ChunkRuntime,
   wx : Int32,
@@ -8,33 +8,30 @@ pub fn ChunkRuntime::set_block(
   wz : Int32,
   id : UInt32,
 ) -> Bool {
-  guard @level.get_block_id(self.chunk_map, self.chunk_size, wx, wy, wz)
-    is Some(current_id) else {
+  guard @level.set_block_id(
+      self.world, self.chunk_map, self.chunk_size, wx, wy, wz, id,
+    )
+    is Some(keys) else {
     false
   }
-  guard current_id != id else { true }
-  ignore(@level.set_block_id(self.chunk_map, self.chunk_size, wx, wy, wz, id))
-  self.mark_block_changed(wx, wy, wz)
+  if !keys.is_empty() {
+    self.mark_block_changed(wx, wy, wz)
+  }
   true
 }
 
 ///|
-/// Apply a structure's block changes only when every target chunk is loaded.
-/// This keeps multi-block placement from producing a partial structure at a
+/// Reject the whole structure before writing if it crosses a world or
 /// streaming boundary.
 pub fn ChunkRuntime::apply_block_deltas(
   self : ChunkRuntime,
   deltas : Array[@level.BlockDelta],
 ) -> Bool {
   for delta in deltas {
-    guard @level.get_block_id(
-        self.chunk_map,
-        self.chunk_size,
-        delta.x,
-        delta.y,
-        delta.z,
-      )
-      is Some(_) else {
+    guard self.world.can_edit_block(delta.x, delta.y, delta.z) &&
+      self.chunk_map.contains(
+        chunk_key_by_world(self.chunk_size, delta.x, delta.y, delta.z),
+      ) else {
       return false
     }
   }
@@ -75,9 +72,12 @@ pub fn ChunkRuntime::load_block_delta(
   z : Int32,
   id : String,
 ) -> Unit {
-  self.edits.record(self.chunk_size, @level.BlockDelta::new(x, y, z, id))
-  let address = @level.BlockAddress::new(self.chunk_size, x, y, z)
-  guard self.chunk_map.get(address.chunk_key()) is Some(data) else { () }
+  let delta = @level.BlockDelta::new(x, y, z, id)
+  self.edits.record(self.chunk_size, delta)
+  guard override_address(self.world, self.chunk_size, delta) is Some(address) &&
+    self.chunk_map.get(address.chunk_key()) is Some(data) else {
+    ()
+  }
   data[address.index(self.chunk_size)] = @block.name_to_internal_id(id)
   self.mark_block_changed(x, y, z)
 }

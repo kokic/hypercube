@@ -32,7 +32,7 @@ pub fn ChunkRegion::set_block(
   wz : Int32,
   id : UInt32,
 ) -> Unit {
-  guard wy >= self.world.min_y() && wy <= self.world.max_y() else { return }
+  guard self.world.contains_y(wy) else { return }
   let address = BlockAddress::new(CHUNK_X_SIZE, wx, wy, wz)
   let placement = BlockPlacement::{ index: address.index(CHUNK_X_SIZE), id, }
   if address.cx == self.chunk.x &&

@@ -129,6 +129,21 @@ fn rd_command(
 }
 
 ///|
+/// Fallen logs and the noise plane start on the hit layer. On the protected
+/// floor, anchor them to the first editable row without clipping any deltas.
+fn surface_edit_origin(
+  world : @level.World,
+  hit : @schema.BlockPos,
+) -> @schema.BlockPos {
+  if world.world_type() is @level.WorldType::Design &&
+    hit.y == @level.design_surface_height() {
+    @schema.BlockPos(hit.x, @level.design_canvas_min.y, hit.z)
+  } else {
+    hit
+  }
+}
+
+///|
 fn build_command(
   player : @player.PlayerRuntime,
   chunk : @chunk.ChunkRuntime,
@@ -142,7 +157,11 @@ fn build_command(
     chunk_size=chunk.chunk_size,
     chunk_map=chunk.chunk_map(),
   )
-  guard position is Some(position) else { raise CommandError::NoBlockInSight }
+  guard position is Some(hit) else { raise CommandError::NoBlockInSight }
+  let position = match build_type {
+    FallenOak => surface_edit_origin(world, hit)
+    Oak | Cactus | NetherSpire => hit
+  }
   let deltas = build_deltas(
     world.seed,
     build_type,
@@ -191,8 +210,8 @@ fn noise_command(
   )
   let target = player
     .crosshair_block(chunk_size=chunk.chunk_size, chunk_map=chunk.chunk_map())
-    .map(position => NoiseTarget::{
-      position,
+    .map(hit => NoiseTarget::{
+      position: surface_edit_origin(chunk.world, hit),
       seed,
       size,
       frequency,

@@ -12,11 +12,12 @@ fn can_break_block(internal_id : UInt32) -> Bool {
 ///|
 /// Apply world effects in order and return the chunk keys needing remeshing.
 pub fn apply_use_action(
+  world : World,
   chunk_map : @hashmap.HashMap[String, Array[UInt32]],
   size : Int32,
   action : @item.UseAction,
 ) -> Array[String] {
-  BlockInteraction::new(chunk_map, size).apply_use_action(action)
+  BlockInteraction::new(world, chunk_map, size).apply_use_action(action)
 }
 
 ///|

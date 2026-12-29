@@ -17,6 +17,32 @@ pub const DESIGN_MIN_Y : Int32 = -DESIGN_WORLD_Y_SIZE / 2
 pub const DESIGN_MAX_Y : Int32 = -DESIGN_MIN_Y - 1
 
 ///|
+/// Inclusive corners shared by editing and blueprint capture. The generated
+/// grass floor supports placement but is not part of the player's work.
+pub let design_canvas_min : @schema.BlockPos = @schema.BlockPos(
+  -DESIGN_WORLD_X_SIZE / 2,
+  DESIGN_MIN_Y + 1,
+  -DESIGN_WORLD_Z_SIZE / 2,
+)
+
+///|
+pub let design_canvas_max : @schema.BlockPos = @schema.BlockPos(
+  DESIGN_WORLD_X_SIZE / 2 - 1,
+  DESIGN_MAX_Y,
+  DESIGN_WORLD_Z_SIZE / 2 - 1,
+)
+
+///|
+fn design_canvas_contains(x : Int32, y : Int32, z : Int32) -> Bool {
+  x >= design_canvas_min.x &&
+  x <= design_canvas_max.x &&
+  y >= design_canvas_min.y &&
+  y <= design_canvas_max.y &&
+  z >= design_canvas_min.z &&
+  z <= design_canvas_max.z
+}
+
+///|
 const DESIGN_CHUNK_X_HALF : Int32 = DESIGN_WORLD_X_SIZE / (2 * CHUNK_X_SIZE)
 
 ///|

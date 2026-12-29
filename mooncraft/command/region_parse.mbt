@@ -5,14 +5,11 @@ const REGION_MAX_VOLUME : Int32 = 32768
 fn ParseScope::take_region_corner(
   self : ParseScope,
 ) -> (Int32, Int32, Int32) raise CommandError {
-  let half_x = @level.DESIGN_WORLD_X_SIZE / 2
-  let half_z = @level.DESIGN_WORLD_Z_SIZE / 2
-  let x = self.take_int(min=Some(-half_x), max=Some(half_x - 1))
-  let y = self.take_int(
-    min=Some(@level.DESIGN_MIN_Y + 1),
-    max=Some(@level.DESIGN_MAX_Y),
-  )
-  let z = self.take_int(min=Some(-half_z), max=Some(half_z - 1))
+  let min = @level.design_canvas_min
+  let max = @level.design_canvas_max
+  let x = self.take_int(min=Some(min.x), max=Some(max.x))
+  let y = self.take_int(min=Some(min.y), max=Some(max.y))
+  let z = self.take_int(min=Some(min.z), max=Some(max.z))
   (x, y, z)
 }
 

@@ -89,3 +89,22 @@ pub fn World::min_y(self : World) -> Int32 {
 pub fn World::max_y(self : World) -> Int32 {
   self.min_y() + self.height - 1
 }
+
+///|
+/// A resident chunk can extend beyond the last playable row.
+pub fn World::contains_y(self : World, y : Int32) -> Bool {
+  y >= self.min_y() && y <= self.max_y()
+}
+
+///|
+pub fn World::can_edit_block(
+  self : World,
+  x : Int32,
+  y : Int32,
+  z : Int32,
+) -> Bool {
+  match self.kind {
+    Design => design_canvas_contains(x, y, z)
+    _ => self.contains_y(y)
+  }
+}
