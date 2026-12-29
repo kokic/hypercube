@@ -10,9 +10,9 @@ priv struct Chunk {
 ///|
 /// Sparse, editable voxel storage. Missing cells are air. Each world owns its
 /// data and pending mesh updates; it has no game registry or browser callbacks.
-pub struct World {
-  priv chunks : Map[(Int32, Int32, Int32), Chunk]
-  priv dirty : Map[(Int32, Int32, Int32), Bool]
+struct World {
+  chunks : Map[(Int32, Int32, Int32), Chunk]
+  dirty : Map[(Int32, Int32, Int32), Bool]
 }
 
 ///|

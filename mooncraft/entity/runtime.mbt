@@ -1,7 +1,7 @@
 ///|
-pub struct EntityRuntime {
-  priv entities : Map[String, EntityState]
-  priv followers : Map[String, Follower]
+struct EntityRuntime {
+  entities : Map[String, EntityState]
+  followers : Map[String, Follower]
 }
 
 ///|

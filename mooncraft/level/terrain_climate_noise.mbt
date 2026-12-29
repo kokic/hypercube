@@ -12,9 +12,9 @@ priv struct ClimateOctave {
 ///|
 /// Two independently seeded octave stacks, using the 1.18.2 normal-noise
 /// amplitude normalization. World seeds retain Mooncraft's UInt convention.
-pub struct ClimateNoise {
-  priv octaves : Array[ClimateOctave]
-  priv normalization : Double
+struct ClimateNoise {
+  octaves : Array[ClimateOctave]
+  normalization : Double
 }
 
 ///|

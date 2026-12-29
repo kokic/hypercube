@@ -10,10 +10,10 @@ priv struct TerrainNoiseOctave {
 /// Legacy blended terrain noise: two 16-octave limits selected by an 8-octave
 /// field. Scales and weights follow Java 1.18.2's default 4x8 noise cells.
 /// Permutations use Mooncraft seeds; vertical smear is not emulated.
-pub struct TerrainBlendedNoise {
-  priv lower : Array[TerrainNoiseOctave]
-  priv upper : Array[TerrainNoiseOctave]
-  priv selector : Array[TerrainNoiseOctave]
+struct TerrainBlendedNoise {
+  lower : Array[TerrainNoiseOctave]
+  upper : Array[TerrainNoiseOctave]
+  selector : Array[TerrainNoiseOctave]
 }
 
 ///|

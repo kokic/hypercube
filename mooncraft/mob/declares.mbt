@@ -43,14 +43,14 @@ pub struct MobSpec {
 ///|
 /// Owns all per-world mob runtime state: entities, navigation, pathfinding,
 /// and pending render configs. Construct one instance per world.
-pub struct MobRuntime {
-  priv entity_runtime : @entity.EntityRuntime
-  priv commandable : Map[String, MobOrders]
-  priv navigation_requests : @hashmap.HashMap[String, NavigationRequest]
-  priv path_searches : @hashmap.HashMap[String, PathSearch]
-  priv pending_render_configs : Array[@gltf.GltfEntityConfig]
-  priv animation_requests : Map[String, @gltf.AnimationRequest]
-  priv mut zombie_attack_remaining : Double
+struct MobRuntime {
+  entity_runtime : @entity.EntityRuntime
+  commandable : Map[String, MobOrders]
+  navigation_requests : @hashmap.HashMap[String, NavigationRequest]
+  path_searches : @hashmap.HashMap[String, PathSearch]
+  pending_render_configs : Array[@gltf.GltfEntityConfig]
+  animation_requests : Map[String, @gltf.AnimationRequest]
+  mut zombie_attack_remaining : Double
 }
 
 ///|

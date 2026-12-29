@@ -1,7 +1,7 @@
 ///|
 /// Linear Congruential Generator
-pub struct LCG {
-  priv mut seed : UInt32
+struct LCG {
+  mut seed : UInt32
 }
 
 ///|
