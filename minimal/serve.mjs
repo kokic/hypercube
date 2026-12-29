@@ -23,7 +23,7 @@ createServer(async (request, response) => {
     response.writeHead(200, { "Content-Type": file[1], "Cache-Control": "no-store" });
     response.end(request.method === "HEAD" ? undefined : body);
   } catch {
-    response.writeHead(404).end("Run npm run build first.");
+    response.writeHead(404).end("Run moonx build.mbtx from minimal/ first.");
   }
 }).listen(port, "127.0.0.1", () => {
   console.log(`Minimal: http://127.0.0.1:${port}`);

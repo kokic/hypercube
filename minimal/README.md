@@ -3,15 +3,17 @@
 An independent browser app using only `kokic/cubical`. No textures, inventory,
 hotbar, mobs, save menu, or dependency on `mooncraft/` or `browser/`.
 
-From this directory:
+Build with a MoonBit toolchain that includes `moonx` and `moonbitlang/core/async`.
+From the repository root, run `moonx minimal/build.mbtx`. From `minimal/`, run:
 
 ```sh
-npm run build
-npm run serve
+moonx build.mbtx
 ```
 
-Open http://127.0.0.1:8090. Requires MoonBit, Node.js and WebGPU; no npm install
-is needed. Drag to orbit and scroll to zoom. Rebuild and refresh after edits.
+Serve `.dist/` over HTTP. To use the included Node.js server, run `npm run serve`
+from `minimal/` and open http://127.0.0.1:8090 in a WebGPU browser. Neither
+Node.js nor npm is required for the build. Drag to orbit and scroll to zoom.
+Rebuild and refresh after edits.
 
 ## Authoring
 
@@ -59,5 +61,6 @@ Mooncraft's streaming, lighting, special block shapes or procedural generation.
 Those systems stay in `mooncraft/` until another instance actually needs them.
 No block IDs, persistence format, transparency or physics are introduced here.
 
-The build selects only the `minimal` MoonBit entry and copies its generated ES
-module plus the three local web files into `.dist/`. It does not copy any assets.
+The build selects only the `minimal` MoonBit entry. It copies the generated ES
+module as `runtime.js`, `cubical/webgpu/renderer.js` as `gpu.js`, and the three
+local web files into `minimal/.dist/`. It does not copy any texture assets.

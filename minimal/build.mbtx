@@ -1,0 +1,36 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/env",
+}
+----
+
+async fn main {
+  let root = if @fs.exists("moon.work") && @fs.exists("minimal/web") {
+    "."
+  } else if @fs.exists("../moon.work") && @fs.exists("web/main.js") {
+    ".."
+  } else {
+    fail("Run moonx minimal/build.mbtx from the repository root or moonx build.mbtx from minimal/")
+  }
+  let build = @process.run(
+    "moon",
+    ["build", "--release", "--target", "js", "minimal"],
+    cwd=root,
+  )
+  if build.exit_code != 0 {
+    @env.exit(build.exit_code)
+  }
+  let web = "\{root}/minimal/web"
+  let runtime = "\{root}/_build/js/release/build/kokic/minimal/minimal.js"
+  let gpu = "\{root}/cubical/webgpu/renderer.js"
+  let dist = "\{root}/minimal/.dist"
+  @fs.mkdir(dist, allow_existing=true)
+  for name in ["index.html", "main.js", "renderer.js"] {
+    @fs.write_binary("\{dist}/\{name}", @fs.read_binary("\{web}/\{name}"))
+  }
+  @fs.write_binary("\{dist}/runtime.js", @fs.read_binary(runtime))
+  @fs.write_binary("\{dist}/gpu.js", @fs.read_binary(gpu))
+  println("Built minimal/.dist")
+}

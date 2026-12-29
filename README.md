@@ -72,7 +72,8 @@ The repository is a MoonBit workspace (`moon.work`) with four modules:
 - `browser/` (browser launcher): `client/` assembles the runtime and registers
   the browser APIs, `bridge/` calls back into JS, and `web/` holds the browser
   integration and assets.
-- `minimal/`: a small standalone example.
+- [`minimal/`](minimal/README.md): a standalone example. Build it separately
+  from the repository root with `moonx minimal/build.mbtx`.
 
 ## Asset Copyright Notice (Minecraft EULA)
 
