@@ -9,10 +9,19 @@ pub(all) enum MiningTool {
 pub(all) struct ItemProfile {
   food : Food?
   mining_tool : MiningTool?
+  melee_damage : Int32
   use_action : (ItemStack, @schema.BlockPos) -> UseAction
   use_on_action : (@schema.BlockPos, @shape.FaceName) -> UseOnAction
   /// Whether targeting this item should let a raycast stop on liquid blocks.
   include_liquid : Bool
+}
+
+///|
+pub fn melee_damage(held : UseTarget?) -> Int32 {
+  match held {
+    Some(KnownItem(item)) => item.profile.melee_damage
+    Some(KnownBlock(_)) | None => generic_profile.melee_damage
+  }
 }
 
 ///|
@@ -35,6 +44,7 @@ fn generic_use_action(
 let generic_profile : ItemProfile = {
   food: None,
   mining_tool: None,
+  melee_damage: 1,
   use_action: generic_use_action,
   use_on_action: (_, _) => None,
   include_liquid: false,

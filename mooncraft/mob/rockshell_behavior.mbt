@@ -12,16 +12,20 @@ priv struct RockshellBrain {
   home : PathNode
   mut perch : PathNode
   mut action : RockshellAction
-  mut hits_left : Int32
+  mut health : Int32
 }
 
 ///|
 fn RockshellBrain::new(home : PathNode) -> RockshellBrain {
-  { home, perch: home, action: Watching(0.0), hits_left: 3, }
+  { home, perch: home, action: Watching(0.0), health: 3, }
 }
 
 ///|
-pub fn MobRuntime::strike(self : MobRuntime, target : MeleeTarget) -> Unit {
+pub fn MobRuntime::strike(
+  self : MobRuntime,
+  target : MeleeTarget,
+  damage~ : Int32,
+) -> Unit {
   let id = target.id
   guard self.rockshells.residents.get(id) is Some(brain) else { return }
   let step = match brain.action {
@@ -33,13 +37,13 @@ pub fn MobRuntime::strike(self : MobRuntime, target : MeleeTarget) -> Unit {
     }
     _ => None
   }
-  if brain.hits_left == 1 {
+  if damage >= brain.health {
     self.rockshells.residents.remove(id)
     self.retire_wild(id)
     self.rockshells.survey_delay = 20.0
     return
   }
-  brain.hits_left -= 1
+  brain.health -= damage
   brain.action = Staggered(0.32, step)
   self.animation_requests[id] = Once(
     ROCKSHELL_HURT, rockshell_spec().idle_animation,

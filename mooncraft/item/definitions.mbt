@@ -9,6 +9,9 @@ fn Item::food(name : @schema.UniqueID, food : Food) -> Item {
 }
 
 ///|
+pub const IRON_SWORD : @schema.UniqueID = "iron_sword"
+
+///|
 pub let items : Array[Item] = [
   Item::create("iron_shovel", "item/iron_shovel", profile=shovel_profile),
   ..bucket_items(),
@@ -39,6 +42,10 @@ pub let items : Array[Item] = [
   ),
   Item::create(WHEAT, "item/" + WHEAT, stackable=true),
   Item::food(BREAD, { nutrition: 5.0, saturation: 4.0, }),
+  Item::create(IRON_SWORD, "item/" + IRON_SWORD, profile={
+    ..generic_profile,
+    melee_damage: 2,
+  }),
 ]
 
 ///|

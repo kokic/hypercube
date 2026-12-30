@@ -208,6 +208,8 @@ fn FirstPersonRenderer::frame(
         compass_display
       } else if target.is_fishing_rod() {
         rod_display
+      } else if target is KnownItem({ name: @item.IRON_SWORD, .. }) {
+        sword_display
       } else {
         held.model.first_person_transform()
       }

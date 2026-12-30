@@ -52,8 +52,13 @@ let generated_display : @ffi.Float32Array = right_hand_display(
 )
 
 ///|
-/// The rod tip is at the sprite's upper right. Its positive X must point
-/// down the view axis, away from the hand.
+/// The sword and rod tips are at the sprites' upper right. Positive X
+/// must point down the view axis, away from the hand.
+let sword_display : @ffi.Float32Array = right_hand_display(
+  90.0, 25.0, (1.13, 3.2, 1.13), 0.68,
+)
+
+///|
 let rod_display : @ffi.Float32Array = right_hand_display(
   90.0, 12.0, (1.13, 3.2, 1.13), 0.82,
 )

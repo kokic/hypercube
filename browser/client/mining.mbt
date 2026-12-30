@@ -40,8 +40,9 @@ fn GameRuntime::survival_primary(
     // A resident crossing an ongoing dig interrupts it, but only a new
     // press strikes. Holding after a kill must not mine the wall behind it.
     if input is Press {
+      let damage = @item.melee_damage(inventory.held_item())
       self.start_hand_action(Strike, inventory)
-      self.mob_runtime.strike(target)
+      self.mob_runtime.strike(target, damage~)
     }
     return Released
   }
