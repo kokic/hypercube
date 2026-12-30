@@ -75,15 +75,14 @@ fn export_design_world(chunk : @chunk.ChunkRuntime, name : String) -> String {
 
 ///|
 /// Resolve the entire placement before changing any block or discarding edits.
-pub fn load_blueprint_into_world(
-  chunk : @chunk.ChunkRuntime,
+fn GameRuntime::load_blueprint_into_world(
+  self : GameRuntime,
   text : String,
   wx : Int32,
   wy : Int32,
   wz : Int32,
   rotation~ : Int32 = 0,
   mirror~ : Bool = false,
-  replace_canvas~ : Bool = false,
 ) -> Result[Unit, String] {
   let writes : Array[@chunk.BlockWrite] = []
   let placement = @designer.place_blueprint_text(
@@ -99,16 +98,25 @@ pub fn load_blueprint_into_world(
     return placement
   }
   guard !writes.is_empty() else { Err("Blueprint is empty") }
+  let chunk = self.chunk_runtime
   let design = chunk.world.world_type() is @level.WorldType::Design
-  if design && writes.any(write => write.id == @schema.AIR_ID) {
-    return Err("Invalid blueprint air block")
+  let actor = self.player_interaction()
+  for write in writes {
+    let { x, y, z, id, } = write
+    if design && id == @schema.AIR_ID {
+      return Err("Invalid blueprint air block")
+    }
+    if @block.door_pair(id) is Some(_) && !actor.fits(id, x, y, z) {
+      return Err("Move out of the doorway first")
+    }
   }
-  match chunk.apply_block_writes(writes, replace_canvas~) {
+  match chunk.apply_block_writes(writes, replace_canvas=design) {
     Ok(_) => Ok(())
     Err(OutsideWorld) if design => Err("Blueprint extends outside the design canvas")
     Err(OutsideWorld) => Err("Blueprint extends outside the world height")
     Err(Unloaded) => Err("Blueprint extends into unloaded chunks")
     Err(OccupiedBarrel) => Err("Empty the barrel first")
+    Err(Door(error)) => Err(error.to_string())
   }
 }
 
@@ -157,14 +165,12 @@ fn GameRuntime::open_blueprint(
     Err("No block in sight for placement")
   }
   let target : Array[Int32] = hit.prev.cast_to()
-  load_blueprint_into_world(
-    self.chunk_runtime,
+  self.load_blueprint_into_world(
     text,
     target[0],
     target[1],
     target[2],
     rotation~,
     mirror~,
-    replace_canvas=true,
   ).map(_ => "Opened blueprint")
 }

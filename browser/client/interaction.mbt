@@ -94,35 +94,46 @@ fn GameRuntime::player_interaction(self : GameRuntime) -> @level.BlockInteractio
 fn GameRuntime::apply_use_action(
   self : GameRuntime,
   action : @item.UseAction,
-) -> Array[String] {
+) -> Bool {
   match action {
-    None => []
-    Batch(actions) => {
-      let dirty_chunks : Array[String] = []
-      for action in actions {
-        for key in self.apply_use_action(action) {
-          dirty_chunks.push(key)
-        }
-      }
-      dirty_chunks
-    }
+    None => false
+    Batch(actions) =>
+      actions.fold(init=false, (changed, sub) => self.apply_use_action(sub) || changed)
     BreakBlock(wx~, wy~, wz~) => {
       let map = self.chunk_runtime.chunk_map()
       let size = self.chunk_runtime.chunk_size
-      guard @level.get_block_id(map, size, wx, wy, wz) is Some(id) else { [] }
+      guard @level.get_block_id(map, size, wx, wy, wz) is Some(id) else { false }
       let drop = if self.player_runtime.inventory_snapshot().game_mode == "survival" {
-        guard @block.harvest(id) is Some((item, count)) else { return [] }
+        guard @block.harvest(id) is Some((item, count)) else { return false }
         Some(@player.InventoryStack::new(item.name, item.category, count~))
       } else {
         None
       }
-      let keys = self.player_interaction().apply_use_action(action)
-      guard !keys.is_empty() else { [] }
+      let above = @level.get_block_id(map, size, wx, wy + 1, wz)
+      if @block.door_pair(id) is Some(door) {
+        let pos = @schema.BlockPos(wx, wy, wz)
+        guard self.chunk_runtime.edit_door(pos, door, Remove) else { return false }
+      } else if above.bind(@block.door_pair) is Some(door) && !door.is_upper {
+        let pos = @schema.BlockPos(wx, wy + 1, wz)
+        guard !self.refuse_barrel_edit(wx, wy, wz) &&
+          self.chunk_runtime.edit_door(pos, door, RemoveWithSupport) else {
+          return false
+        }
+        if drop is Some(_) && @block.harvest(door.lower) is Some((item, count)) {
+          let stack = @player.InventoryStack::new(item.name, item.category, count~)
+          self.spawn_drop(stack, wx, wy + 1, wz)
+        }
+      } else {
+        guard !self.player_interaction().apply_use_action(action).is_empty() else {
+          return false
+        }
+        self.chunk_runtime.mark_block_changed(wx, wy, wz)
+      }
       if drop is Some(stack) {
         self.spawn_drop(stack, wx, wy, wz)
       }
       self.emit_block_debris(id, wx, wy, wz)
-      if @level.get_block_id(map, size, wx, wy + 1, wz) is Some(above) &&
+      if above is Some(above) &&
         @block.lookup_by_internal_id(above) is Some(plant) &&
         plant.shape is Plant(_) && plant.can_place_on(id, PosY) {
         let detached = self.chunk_runtime.set_block(wx, wy + 1, wz, @schema.AIR_ID)
@@ -133,7 +144,7 @@ fn GameRuntime::apply_use_action(
           self.spawn_drop(stack, wx, wy + 1, wz)
         }
       }
-      keys
+      true
     }
   }
 }
@@ -145,10 +156,18 @@ fn GameRuntime::apply_use_on_action(
   hit : @level.RaycastResult,
   inventory : @player.PlayerInventorySnapshot,
 ) -> Unit {
-  let changes = self.player_interaction().apply_use_on_action(action)
+  let interaction = self.player_interaction()
+  let changes = interaction.apply_use_on_action(action, (pos, id) => {
+    if @block.door_pair(id) is Some(door) {
+      return self.chunk_runtime.edit_door(pos, door, Install(interaction))
+    }
+    guard interaction.set_block_id(pos.x, pos.y, pos.z, id) is Some(keys) &&
+      !keys.is_empty() else { false }
+    self.chunk_runtime.mark_block_changed(pos.x, pos.y, pos.z)
+    true
+  })
   for i, change in changes {
     let pos = change.position
-    self.chunk_runtime.mark_block_changed(pos.x, pos.y, pos.z)
     let kind : HandActionKind = match change.result {
       Placed(added~, face~) => {
         ignore(self.player_runtime.take_selected())
@@ -188,15 +207,10 @@ fn GameRuntime::break_target(
   inventory : @player.PlayerInventorySnapshot,
 ) -> Unit {
   let action = @item.use_item(inventory.held_item(), hit.block)
-  guard !self.apply_use_action(action).is_empty() else { return }
+  guard self.apply_use_action(action) else { return }
   if inventory.game_mode == "creative" {
     self.start_hand_action(Strike, inventory)
   }
-  self.chunk_runtime.mark_block_changed(
-    hit.block[0],
-    hit.block[1],
-    hit.block[2],
-  )
 }
 
 ///|
@@ -232,17 +246,14 @@ fn GameRuntime::interact(self : GameRuntime, secondary : Bool) -> Unit {
       }
       Unavailable => ()
     }
+    if @block.door_pair(hit.internal_id) is Some(door) {
+      if self.chunk_runtime.edit_door(pos, door, Toggle(self.player_interaction())) {
+        self.start_hand_action(Tool, inventory)
+      }
+      return
+    }
     if @block.toggled_fence_gate(hit.internal_id) is Some(id) {
-      let player = self.player_runtime
-      guard @block.can_place_block(
-        id,
-        player.position(),
-        player.entity_height,
-        player.entity_radius,
-        pos.x,
-        pos.y,
-        pos.z,
-      ) else {
+      guard self.player_interaction().fits(id, pos.x, pos.y, pos.z) else {
         return
       }
       if self.chunk_runtime.set_block(pos.x, pos.y, pos.z, id) {

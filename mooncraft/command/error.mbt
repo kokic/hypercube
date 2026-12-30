@@ -12,6 +12,7 @@ priv suberror CommandError {
   RegionTooLarge
   UnloadedRegion
   OccupiedBarrel
+  Door(@chunk.DoorEditError)
   NoBlockInSight
   UnloadedStructure
   UnloadedTerrain
@@ -35,6 +36,7 @@ impl Show for CommandError with fn to_string(self) {
     RegionTooLarge => "Region exceeds the limit of \{REGION_MAX_VOLUME} blocks"
     UnloadedRegion => "Region extends into an unloaded chunk"
     OccupiedBarrel => "Empty the barrel first"
+    Door(error) => error.to_string()
     NoBlockInSight => "No block in sight"
     UnloadedStructure =>
       "Structure extends outside the editable area or into an unloaded chunk"

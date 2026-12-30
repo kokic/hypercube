@@ -21,6 +21,7 @@ let craft_recipes : Map[String, CraftRecipe] = {
   add(ingredient("oak_planks", 1), block("torch", 2))
   add(ingredient("oak_planks", 6), block("barrel", 1))
   add(ingredient("oak_planks", 3), block("oak_fence_gate", 1))
+  add(ingredient("oak_planks", 4), block("oak_door", 1))
   add(
     ingredient("classic.iron_ore", 1),
     @player.InventoryStack::new("iron_shovel", @item.Item),

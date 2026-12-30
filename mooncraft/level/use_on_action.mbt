@@ -19,30 +19,31 @@ pub struct UseOnChange {
 }
 
 ///|
-fn BlockInteraction::commit_use_on(
-  self : BlockInteraction,
-  wx : Int32,
-  wy : Int32,
-  wz : Int32,
-  id : UInt32,
-  result : UseOnResult,
-) -> Array[UseOnChange] {
-  guard !self.set_block(wx, wy, wz, id).is_empty() else { [] }
-  [{ position: @schema.BlockPos(wx, wy, wz), id, result, }]
-}
-
-///|
-/// Apply placement/replacement actions, retaining actor context within batches.
+/// A placement consumes one item on success, even when the chunk writer
+/// must reserve multiple cells. Commit before resolving the next action.
 pub fn BlockInteraction::apply_use_on_action(
   self : BlockInteraction,
   action : @item.UseOnAction,
+  write : (@schema.BlockPos, @schema.InternalID) -> Bool,
 ) -> Array[UseOnChange] {
+  fn commit(
+    x : Int32,
+    y : Int32,
+    z : Int32,
+    id : @schema.InternalID,
+    result : UseOnResult,
+  ) -> Array[UseOnChange] {
+    let position = @schema.BlockPos(x, y, z)
+    guard write(position, id) else { [] }
+    [{ position, id, result, }]
+  }
+
   match action {
     @item.UseOnAction::None => []
     @item.UseOnAction::Batch(actions) => {
       let changes : Array[UseOnChange] = []
       for sub in actions {
-        changes.append(self.apply_use_on_action(sub))
+        changes.append(self.apply_use_on_action(sub, write))
       }
       changes
     }
@@ -53,7 +54,7 @@ pub fn BlockInteraction::apply_use_on_action(
       }
       if block.shape is Plant(RipeBerryBush) {
         let berries = @item.lookup_by_name("sweet_berries").unwrap()
-        return self.commit_use_on(
+        return commit(
           wx,
           wy,
           wz,
@@ -64,7 +65,7 @@ pub fn BlockInteraction::apply_use_on_action(
       guard block.reoriented(face, wx, wz, self.player_pos) is Some(id) else {
         []
       }
-      self.commit_use_on(wx, wy, wz, id, Replaced(held_item=None))
+      commit(wx, wy, wz, id, Replaced(held_item=None))
     }
     @item.UseOnAction::ReplaceBlock(
       wx~,
@@ -89,7 +90,7 @@ pub fn BlockInteraction::apply_use_on_action(
           Some(item)
         }
       }
-      self.commit_use_on(wx, wy, wz, id, Replaced(held_item=item))
+      commit(wx, wy, wz, id, Replaced(held_item=item))
     }
     @item.UseOnAction::PlaceBlock(
       target_wx~,
@@ -139,18 +140,11 @@ pub fn BlockInteraction::apply_use_on_action(
         }
         (place_wx, place_wy, place_wz, resolved, placed)
       }
-      guard @block.can_place_block(
-        internal_id,
-        self.player_pos,
-        self.entity_height,
-        self.entity_radius,
-        wx,
-        wy,
-        wz,
-      ) else {
+      // The door writer checks both cells against the same actor together.
+      guard base.shape is Door(_) || self.fits(internal_id, wx, wy, wz) else {
         []
       }
-      self.commit_use_on(wx, wy, wz, internal_id, Placed(added~, face~))
+      commit(wx, wy, wz, internal_id, Placed(added~, face~))
     }
   }
 }

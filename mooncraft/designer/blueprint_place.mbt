@@ -32,18 +32,13 @@ fn transform_offset(
 /// Slabs encode the occupied half and torches the supporting side, not a facing.
 /// Only the four horizontal states participate in the signed direction mapping.
 fn remap_state(block : @block.Block, quarters : Int32, mirror : Bool) -> UInt32 {
-  let state = block.state
+  let state = match block.shape {
+    Door(door) => door.direction.state()
+    FenceGate(gate) => gate.direction.state()
+    _ => block.state
+  }
   let (pos_x, neg_x, pos_z, neg_z) = match block.facing {
-    @block.Facing::Horizontal => {
-      fn state_for(direction : @genus.HorizontalFacing) -> UInt32 {
-        match block.shape {
-          FenceGate(gate) => gate.state(direction~)
-          _ => direction.state()
-        }
-      }
-
-      (state_for(PosX), state_for(NegX), state_for(PosZ), state_for(NegZ))
-    }
+    @block.Facing::Horizontal => (0U, 1U, 2U, 3U)
     @block.Facing::Six => (0U, 1U, 4U, 5U)
     @block.Facing::Axis =>
       return match (quarters, state) {
@@ -71,11 +66,31 @@ fn remap_state(block : @block.Block, quarters : Int32, mirror : Bool) -> UInt32 
   } else {
     return state
   }
-  match transform_offset(x, z, quarters, mirror) {
-    (1, 0) => pos_x
-    (-1, 0) => neg_x
-    (0, 1) => pos_z
-    _ => neg_z
+  let direction : @genus.HorizontalFacing = match
+    transform_offset(x, z, quarters, mirror) {
+    (1, 0) => PosX
+    (-1, 0) => NegX
+    (0, 1) => PosZ
+    _ => NegZ
+  }
+  match block.shape {
+    Door(door) => {
+      let door = if mirror {
+        { ..door, right_hinge: !door.right_hinge, }
+      } else {
+        door
+      }
+      let turned = { ..door, direction, }
+      turned.state()
+    }
+    FenceGate(gate) => gate.state(direction~)
+    _ =>
+      match direction {
+        PosX => pos_x
+        NegX => neg_x
+        PosZ => pos_z
+        NegZ => neg_z
+      }
   }
 }
 

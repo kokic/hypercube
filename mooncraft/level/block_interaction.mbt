@@ -54,6 +54,17 @@ fn BlockInteraction::set_block(
 }
 
 ///|
+pub fn BlockInteraction::fits(
+  self : BlockInteraction,
+  id : @schema.InternalID,
+  x : Int32,
+  y : Int32,
+  z : Int32,
+) -> Bool {
+  @block.can_place_block(id, self.player_pos, self.entity_height, self.entity_radius, x, y, z)
+}
+
+///|
 fn BlockInteraction::is_air_at(
   self : BlockInteraction,
   wx : Int32,

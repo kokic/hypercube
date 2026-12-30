@@ -39,18 +39,31 @@ pub(all) enum BlockEditError {
   OutsideWorld
   Unloaded
   OccupiedBarrel
+  Door(DoorEditError)
 }
 
 ///|
-/// Residency and inventory cannot change during this synchronous batch.
-/// A canvas replacement also removes edits in evicted columns, so every
-/// occupied barrel must be explicitly preserved at its original position.
 pub fn ChunkRuntime::apply_block_writes(
   self : ChunkRuntime,
   writes : Array[BlockWrite],
   replace_canvas~ : Bool = false,
 ) -> Result[Unit, BlockEditError] {
   let reset = replace_canvas && (self.world.kind is Design)
+  let doors = DoorWrites::{ halves: Map([]), supports: Map([]), }
+  self.commit_block_writes(writes, Some(doors), reset~)
+}
+
+///|
+/// A paired door action has already resolved its two cells. Blueprints and
+/// commands must instead resolve them from the entire incoming batch.
+/// A canvas replacement also removes edits in evicted columns, so every
+/// occupied barrel must be explicitly preserved at its original position.
+fn ChunkRuntime::commit_block_writes(
+  self : ChunkRuntime,
+  writes : Array[BlockWrite],
+  doors : DoorWrites?,
+  reset~ : Bool = false,
+) -> Result[Unit, BlockEditError] {
   let removed = if reset { self.edits.barrels.copy() } else { Map([]) }
   for write in writes {
     let { x, y, z, id, } = write
@@ -65,15 +78,21 @@ pub fn ChunkRuntime::apply_block_writes(
         removed.remove(block_edit_key(x, y, z))
       }
     }
+    if doors is Some(plan) && plan.record(self, write, current, reset) is Err(error) {
+      return Err(error)
+    }
   }
   guard removed.is_empty() else { return Err(OccupiedBarrel) }
+  if doors is Some(plan) && plan.resolve(self, writes, reset) is Err(error) {
+    return Err(error)
+  }
   let interaction = self.block_interaction()
   if reset {
     self.reset_design_canvas(interaction)
   }
   for write in writes {
     let { x, y, z, id, } = write
-    if !interaction.set_block_id(x, y, z, id).unwrap().is_empty() {
+    if !interaction.commit_block_id(x, y, z, id).unwrap().is_empty() {
       self.mark_block_changed(x, y, z)
     }
   }
@@ -134,7 +153,7 @@ fn ChunkRuntime::reset_design_canvas(
       let { x, y, z, .. } = delta
       if self.has_barrel_items(x, y, z) {
         canvas.record(self.chunk_size, delta)
-      } else if interaction.set_block_id(x, y, z, @schema.AIR_ID) is Some(keys) &&
+      } else if interaction.commit_block_id(x, y, z, @schema.AIR_ID) is Some(keys) &&
         !keys.is_empty() {
         ignore(self.lighting.light_cache.update_block(x, y, z, @schema.AIR_ID))
       }

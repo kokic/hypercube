@@ -152,6 +152,7 @@ fn apply_writes(
   match chunk.apply_block_writes(writes) {
     Ok(_) => ()
     Err(@chunk.BlockEditError::OccupiedBarrel) => raise CommandError::OccupiedBarrel
+    Err(Door(error)) => raise CommandError::Door(error)
     Err(OutsideWorld | Unloaded) => raise area_error
   }
 }

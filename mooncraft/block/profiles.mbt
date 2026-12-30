@@ -236,6 +236,17 @@ let fence_gate_profile : BlockProfile = {
 }
 
 ///|
+let door_profile : BlockProfile = {
+  model: @genus.door_model,
+  collision_boxes: @genus.door_boxes,
+  raycast_boxes: @genus.door_boxes,
+  outline_boxes: @genus.door_boxes,
+  selectable: true,
+  raycast_mode: RaycastMode::Bounds,
+  placement_state: horizontal_placement_state,
+}
+
+///|
 fn torch_profile(model : @shape.Model) -> BlockProfile {
   {
     model,
@@ -313,6 +324,7 @@ fn profile_by_block(block : Block) -> BlockProfile {
     Shape::Slab => slab_profile
     Shape::VerticalSlab => vertical_slab_profile
     Shape::FenceGate(_) => fence_gate_profile
+    Shape::Door(_) => door_profile
     Shape::Liquid => liquid_profile
     Shape::Cactus => cactus_profile
     Shape::Plant(BerryShoot) =>

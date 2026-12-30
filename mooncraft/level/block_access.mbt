@@ -62,10 +62,34 @@ pub fn is_cactus_at(
 }
 
 ///|
-/// Update the block internal_id at world coordinates (wx, wy, wz).
-/// A repeated write is a successful no-op even for an occupied barrel.
-/// Persisted overrides are restored separately, not through this edit path.
+/// Single-cell edits must not split a door or remove its support.
 pub fn BlockInteraction::set_block_id(
+  self : BlockInteraction,
+  wx : Int32,
+  wy : Int32,
+  wz : Int32,
+  id : UInt32,
+) -> Array[String]? {
+  guard self.block_at(wx, wy, wz) is Some(current) else { None }
+  if current != id {
+    guard @block.door_pair(current) is None && @block.door_pair(id) is None else {
+      return None
+    }
+    if current != @schema.AIR_ID && !@block.supports_door(id) &&
+      self.world.contains_y(wy + 1) {
+      guard self.block_at(wx, wy + 1, wz) is Some(above) &&
+        !(@block.door_pair(above) is Some({ is_upper: false, .. })) else {
+        return None
+      }
+    }
+  }
+  self.commit_block_id(wx, wy, wz, id)
+}
+
+///|
+/// Apply one cell after its containing edit has resolved paired structures.
+/// A repeated write is a successful no-op even for an occupied barrel.
+pub fn BlockInteraction::commit_block_id(
   self : BlockInteraction,
   wx : Int32,
   wy : Int32,

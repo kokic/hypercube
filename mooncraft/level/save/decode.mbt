@@ -23,25 +23,48 @@ pub fn decode_save_payload(text : String) -> SavePayload? {
       "\{x},\{y},\{z}"
     }
     let barrel_blocks : @hashset.HashSet[String] = @hashset.HashSet([])
+    let doors : Map[String, @block.DoorPair] = Map([])
     for delta in payload.block_deltas {
       // Restoring an unknown block state would silently replace it with air.
-      guard @block.lookup_by_name(delta.id) is Some(_) else { return None }
+      guard @block.lookup_by_name(delta.id) is Some(block) else { return None }
+      if block.door_pair() is Some(door) {
+        let key = block_key(delta.x, delta.y, delta.z)
+        guard !doors.contains(key) else { return None }
+        doors[key] = door
+      }
       if delta.id == "barrel" {
         let key = block_key(delta.x, delta.y, delta.z)
         guard barrel_blocks.insert_and_check(key) else { return None }
       }
     }
-    // Only placed barrels exist. A conflicting override or one in chunk
-    // padding would make its contents unreachable after terrain generation.
-    if !barrel_blocks.is_empty() {
+    // Doors and barrels only occur as edits. A conflicting override or one
+    // in chunk padding would make part of the structure unreachable.
+    if !barrel_blocks.is_empty() || !doors.is_empty() {
       let { world_type, height, .. } = world
       for delta in payload.block_deltas {
-        if delta.id == "barrel" {
-          guard world_type.can_edit_block(delta.x, delta.y, delta.z, height~) else {
+        let { x, y, z, .. } = delta
+        let key = block_key(x, y, z)
+        if barrel_blocks.contains(key) {
+          guard delta.id == "barrel" && world_type.can_edit_block(x, y, z, height~) else {
             return None
           }
-        } else if barrel_blocks.contains(block_key(delta.x, delta.y, delta.z)) {
-          return None
+        }
+        guard !doors.is_empty() else { continue }
+        if doors.get(key) is Some(door) {
+          guard world_type.can_edit_block(x, y, z, height~) &&
+            @block.lookup_by_name(delta.id) is Some({ shape: Door(_), .. }) &&
+            doors.get(block_key(x, door.other_y(y), z)) is Some(other) &&
+            door.matches(other) else {
+            return None
+          }
+          if !door.is_upper && !world_type.can_edit_block(x, y - 1, z, height~) {
+            return None
+          }
+        }
+        if doors.get(block_key(x, y + 1, z)) is Some({ is_upper: false, .. }) {
+          guard @block.supports_door(@block.name_to_internal_id(delta.id)) else {
+            return None
+          }
         }
       }
     }

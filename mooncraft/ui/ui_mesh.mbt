@@ -1,27 +1,42 @@
 ///|
-/// Build a single-block mesh for UI rendering.
+fn center_item_mesh(
+  mesh : @mesh.MeshData,
+  cx : Float,
+  cy : Float,
+  cz : Float,
+  scale : Float,
+) -> @mesh.MeshData {
+  let positions : Array[Float] = []
+  for i in 0..<mesh.count {
+    positions.push((mesh.positions[i * 3] - cx) * scale)
+    positions.push((mesh.positions[i * 3 + 1] - cy) * scale)
+    positions.push((mesh.positions[i * 3 + 2] - cz) * scale)
+  }
+  { ..mesh, positions, }
+}
+
+///|
 pub fn build_ui_item_mesh(
   registry : @block.RenderRegistry,
   internal_id : UInt32,
 ) -> @mesh.MeshData {
-  let data : Array[UInt32] = [internal_id]
-  let light : Bytes = b""
-  let mesh = @mesh.build_chunk_mesh(registry, data, light, 1)
-  let positions : Array[Float] = []
-  for i in 0..<(mesh.positions.length() / 3) {
-    let x = mesh.positions[i * 3] - 0.5F
-    let y = mesh.positions[i * 3 + 1] - 0.5F
-    let z = mesh.positions[i * 3 + 2] - 0.5F
-    positions.push(x)
-    positions.push(y)
-    positions.push(z)
+  guard @block.door_pair(internal_id) is Some(door) else {
+    let mesh = @mesh.build_chunk_mesh(registry, [internal_id], b"", 1)
+    return center_item_mesh(mesh, 0.5F, 0.5F, 0.5F, 1)
   }
-  @mesh.MeshData::{
-    positions,
-    uvs: mesh.uvs,
-    layers: mesh.layers,
-    colors: mesh.colors,
-    normals: mesh.normals,
-    count: mesh.count,
+  // One column in a 2³ chunk. The grip follows the leaf, not the cell
+  // centre, for both the +X inventory view and the -Z held view.
+  let data = Array::make(8, @schema.AIR_ID)
+  data[0] = door.lower
+  data[4] = door.upper
+  let mesh = @mesh.build_chunk_mesh(registry, data, b"", 2)
+  fn middle(axis : Int32) -> Float {
+    for i = 0, lo = 1.0F, hi = 0.0F; i < mesh.count; {
+      let v = mesh.positions[i * 3 + axis]
+      continue i + 1, lo.min(v), hi.max(v)
+    } nobreak {
+      (lo + hi) / 2
+    }
   }
+  center_item_mesh(mesh, middle(0), 1, middle(2), 0.625F)
 }

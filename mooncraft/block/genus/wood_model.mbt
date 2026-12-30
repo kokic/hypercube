@@ -1,0 +1,68 @@
+///|
+priv struct WoodPart {
+  box : @shape.Box
+  shade : Float
+}
+
+///|
+/// Project in cell coordinates in the same winding as FaceGeom::corners_at.
+fn wood_uv(box : @shape.Box, face : @shape.FaceName) -> @shape.UvRect {
+  let lo = box.min
+  let hi = box.max
+  match face {
+    PosX => (lo[2], 1.0F - lo[1], hi[2], 1.0F - hi[1])
+    NegX => (1.0F - hi[2], 1.0F - lo[1], 1.0F - lo[2], 1.0F - hi[1])
+    PosY => (1.0F - hi[2], lo[0], 1.0F - lo[2], hi[0])
+    NegY => (lo[2], lo[0], hi[2], hi[0])
+    PosZ => (1.0F - hi[0], 1.0F - lo[1], 1.0F - lo[0], 1.0F - hi[1])
+    NegZ => (lo[0], 1.0F - lo[1], hi[0], 1.0F - hi[1])
+  }
+}
+
+///|
+fn wood_model(variants : Array[Array[WoodPart]]) -> @shape.Model {
+  fn each_face(
+    state : UInt32,
+    visit : (@shape.Box, @shape.FaceGeom, Float) -> Unit,
+  ) -> Unit {
+    for part in variants[state.reinterpret_as_int()] {
+      for face in @shape.faces {
+        let (nx, ny, nz) = face.normal
+        visit(part.box, face, part.shade * @util.face_shade_scale(nx, ny, nz))
+      }
+    }
+  }
+
+  {
+    ..default_model,
+    emit_mesh: fn(info, bx, by, bz, push_face, _push_face_rev) {
+      let layer = Float::from_int(info.faces.pos_x)
+      each_face(info.state, (box, face, shade) => {
+        let lo = box.min
+        let hi = box.max
+        let (a, b, c, d) = face.corners_at(
+          bx.to_int(),
+          by.to_int(),
+          bz.to_int(),
+          custom_box=Some(((lo[0], lo[1], lo[2]), (hi[0], hi[1], hi[2]))),
+        )
+        push_face(
+          a,
+          b,
+          c,
+          d,
+          face.normal,
+          layer,
+          wood_uv(box, face.name),
+          false,
+          shade,
+        )
+      })
+      true
+    },
+    emit_colors: fn(info, push_color) {
+      each_face(info.state, (_, _, shade) => push_color(6, shade))
+      true
+    },
+  }
+}
