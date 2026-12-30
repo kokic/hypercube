@@ -175,6 +175,7 @@ fn FirstPersonRenderer::frame(
   let player = game.player_runtime
   let inventory = player.inventory_snapshot()
   guard game.perspective is FirstPerson &&
+    !player.is_boating() &&
     inventory.game_mode != "spectator" &&
     !player.vitals().dead else {
     return None

@@ -10,7 +10,11 @@ pub fn PlayerRuntime::set_game_mode(
   self : PlayerRuntime,
   mode : String,
 ) -> PlayerInventorySnapshot {
+  let previous = self.inventory.snapshot.game_mode
   let snapshot = self.inventory.set_game_mode(mode)
+  if snapshot.game_mode != previous {
+    self.pack_skiff()
+  }
   self.apply_mode(snapshot.game_mode)
   snapshot
 }
@@ -31,6 +35,7 @@ pub fn PlayerRuntime::toggle_flight(self : PlayerRuntime) -> PlayerSnapshot {
   guard self.inventory.snapshot().game_mode == "creative" else {
     return self.snapshot()
   }
+  self.pack_skiff()
   self.flying = !self.flying
   self.velocity_y = 0.0
   self.fall_start_y = None
@@ -41,11 +46,27 @@ pub fn PlayerRuntime::toggle_flight(self : PlayerRuntime) -> PlayerSnapshot {
 pub fn PlayerRuntime::select_hotbar(
   self : PlayerRuntime,
   index : HotbarIndex,
+) -> Bool {
+  let snapshot = self.inventory.snapshot
+  guard index.value != snapshot.selected_hotbar_index.value else { false }
+  self.pack_skiff()
+  self.inventory.snapshot = { ..snapshot, selected_hotbar_index: index, }
+  true
+}
+
+///|
+fn PlayerRuntime::set_hotbar_slot(
+  self : PlayerRuntime,
+  index : HotbarIndex,
+  slot : InventoryStack?,
 ) -> Unit {
-  self.inventory.snapshot = {
-    ..self.inventory.snapshot,
-    selected_hotbar_index: index,
+  let snapshot = self.inventory.snapshot
+  if index.value == snapshot.selected_hotbar_index.value {
+    self.pack_skiff()
   }
+  let slots = snapshot.slots.copy()
+  slots[index.value] = slot
+  self.inventory.snapshot = { ..snapshot, slots, }
 }
 
 ///|
@@ -56,7 +77,7 @@ pub fn PlayerRuntime::set_creative_slot(
 ) -> Unit {
   guard self.inventory.snapshot.game_mode == "creative" &&
     !self.vitals.dead else { return }
-  self.inventory.set_hotbar_slot(index, Some(stack))
+  self.set_hotbar_slot(index, Some(stack))
 }
 
 ///|
@@ -65,7 +86,7 @@ pub fn PlayerRuntime::replace_selected(
   stack : InventoryStack,
 ) -> Unit {
   let selected = self.inventory.snapshot.selected_hotbar_index
-  self.inventory.set_hotbar_slot(selected, Some(stack))
+  self.set_hotbar_slot(selected, Some(stack))
 }
 
 ///|
@@ -152,5 +173,7 @@ pub fn PlayerRuntime::set_inventory_open(
   self : PlayerRuntime,
   open : Bool,
 ) -> PlayerInventorySnapshot {
+  // Opening the panel takes away swimming input. Never pack the skiff under it.
+  guard !open || !self.is_boating() else { return self.inventory.snapshot }
   self.inventory.set_inventory_open(open)
 }

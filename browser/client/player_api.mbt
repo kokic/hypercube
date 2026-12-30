@@ -43,10 +43,9 @@ fn register_player_api(game : GameRuntime) -> Unit {
   })
   @ffi.cast_global_set("mcSelectPlayerHotbar", (value : Double) => {
     if slot_index(value).bind(@player.HotbarIndex::parse) is Some(index) &&
-      index.value != game.player_runtime.inventory_snapshot().selected_hotbar_index.value {
+      game.player_runtime.select_hotbar(index) {
       game.mining = Released
       game.fishing = None
-      game.player_runtime.select_hotbar(index)
     }
     game.inventory_view()
   })
@@ -83,8 +82,11 @@ fn register_player_api(game : GameRuntime) -> Unit {
       game.close_inventory()
     } else if !game.player_runtime.vitals().dead &&
       game.player_runtime.inventory_snapshot().game_mode != "spectator" {
-      game.fishing = None
-      ignore(game.player_runtime.set_inventory_open(true))
+      if game.player_runtime.set_inventory_open(true).inventory_open {
+        game.fishing = None
+      } else {
+        game.interaction_hint = Some("Right-click to pack the skiff first")
+      }
     }
     game.inventory_view()
   })

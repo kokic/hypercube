@@ -27,6 +27,10 @@ pub let items : Array[Item] = [
   }),
   Item::food(SALMON, { nutrition: 3.0, saturation: 2.0, }),
   Item::food(COOKED_SALMON, { nutrition: 6.0, saturation: 4.0, }),
+  Item::create(SKIFF, "item/" + SKIFF, profile={
+    ..generic_profile,
+    include_liquid: true,
+  }),
 ]
 
 ///|

@@ -198,6 +198,13 @@ fn GameRuntime::interact(self : GameRuntime, secondary : Bool) -> Unit {
     inventory.game_mode != "spectator" else {
     return
   }
+  if self.player_runtime.is_boating() {
+    if secondary {
+      self.player_runtime.pack_skiff()
+      self.interaction_hint = Some("Skiff packed. Hold Space to swim")
+    }
+    return
+  }
   if !secondary {
     if inventory.game_mode == "survival" {
       self.mining = self.mine_target(inventory, None, 0.0)
@@ -274,6 +281,17 @@ fn GameRuntime::interact(self : GameRuntime, secondary : Bool) -> Unit {
       self.start_hand_action(Tool, inventory)
       return
     }
+  }
+  if self.player_runtime.launch_skiff(target) is Some(result) {
+    self.interaction_hint = Some(match result {
+      Boarded => {
+        self.hand_action = None
+        "WASD to paddle. Right-click to pack"
+      }
+      InFlight => "Double-tap Space to stop flying first"
+      NoLaunchSite => "Aim at a nearby open water surface"
+    })
+    return
   }
   if rod {
     self.cast_line(inventory, target)

@@ -14,7 +14,11 @@ fn GameRuntime::tick(
     self.chunk_runtime.prepare_collision_columns(before[0], before[2], radius)
   }
   let fall_speed = -self.player_runtime.velocity_y()
+  let was_boating = self.player_runtime.is_boating()
   let player = self.player_runtime.tick(delta)
+  if was_boating && !self.player_runtime.is_boating() && !player.dead {
+    self.interaction_hint = Some("Skiff packed: no open water here")
+  }
   if delta > 0.0 && !self.dropped_items.is_empty() {
     self.dropped_items = self.dropped_items.filter_map(drop => {
       drop.tick(self.player_runtime, delta)

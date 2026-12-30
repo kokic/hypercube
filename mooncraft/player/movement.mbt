@@ -79,7 +79,14 @@ pub fn PlayerRuntime::collision_radius(
   } else {
     0.0
   }
-  Some(self.entity_radius + reach)
+  // Coasting still sweeps the hull. Keep the ordinary bound as well: a
+  // changed waterway can end the ride before this frame's movement.
+  let radius = self.entity_radius + reach
+  if self.is_boating() {
+    Some(radius.max(SKIFF_RADIUS + SKIFF_SPEED * delta))
+  } else {
+    Some(radius)
+  }
 }
 
 ///|

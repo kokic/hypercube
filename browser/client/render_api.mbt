@@ -65,6 +65,7 @@ fn register_render_api(game : GameRuntime) -> Unit {
     draw,
   ) => {
     game.render_dropped_items(hand, camera, fog_far, sample_light, draw)
+    game.render_skiff(camera, sample_light, draw)
     if game.bobber() is Some(bobber) {
       bobber.render(camera, sample_light, draw)
     }

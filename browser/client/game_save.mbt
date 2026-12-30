@@ -46,6 +46,19 @@ fn GameRuntime::load_save(
   self.chunk_runtime.prepare_collision_columns(
     player.position[0], player.position[2], player.entity_radius,
   )
+  // Equipment is saved, not the ride. A swimmer may need input immediately.
+  if !player.dead && player.game_mode != "spectator" &&
+    self.player_runtime.inventory_snapshot().held_item() is Some(item) &&
+    item.is_skiff() &&
+    @level.is_water_at(
+      self.chunk_runtime.chunk_map(),
+      self.chunk_runtime.chunk_size,
+      player.position[0].floor().to_int(),
+      player.position[1].floor().to_int(),
+      player.position[2].floor().to_int(),
+    ) {
+    self.interaction_hint = Some("Hold Space to swim. Right-click water to board")
+  }
   self.mob_runtime.restore_entities(payload.entities())
   self.dropped_items = payload.dropped_items()
 }

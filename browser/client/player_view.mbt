@@ -20,8 +20,9 @@ const BLUEPRINT_PLACEMENT_DISTANCE : Double = 8.0
 
 ///|
 fn GameRuntime::player_eye(self : GameRuntime) -> FixedArray[Double] {
-  let position = self.player_runtime.position()
-  [position[0], position[1] + @player.PLAYER_EYE_HEIGHT, position[2]]
+  let player = self.player_runtime
+  let position = player.position()
+  [position[0], position[1] + player.eye_height(), position[2]]
 }
 
 ///|
@@ -93,11 +94,22 @@ fn GameRuntime::follow_player(
   let sin_pitch = eye.direction[1]
   let height = player.entity_height
   let reach = if front { height * 2.25 } else { height * 3.25 }
-  let vertical = if front { sin_pitch * reach } else { -sin_pitch * reach }
-  // A downward boom must pass outside the legs before it reaches the floor.
-  let horizontal = (cos_pitch * reach).max(
-    -vertical * player.entity_radius * 2.0 / @player.PLAYER_EYE_HEIGHT,
-  )
+  let seated = player.is_boating()
+  let eye_height = player.eye_height()
+  let rise = if front { sin_pitch * reach } else { -sin_pitch * reach }
+  // The hull stays visible even when the camera retracts into the rider.
+  // Keep the entire sweep above its raised bow, including near-plane corners.
+  let vertical = if seated {
+    rise.max(SKIFF_BOW_HEIGHT + clearance - eye_height)
+  } else {
+    rise
+  }
+  let horizontal = if seated {
+    (reach * reach - vertical * vertical).max(0.0).sqrt()
+  } else {
+    // A downward boom must pass outside the legs before it reaches the floor.
+    (cos_pitch * reach).max(-vertical * player.entity_radius * 2.0 / eye_height)
+  }
   fn place(
     along : Double,
     dy : Double,
@@ -127,15 +139,21 @@ fn GameRuntime::follow_player(
   fn clears_body(position : FixedArray[Double]) -> Bool {
     let dx = position[0] - origin[0]
     let dz = position[2] - origin[2]
-    let y = position[1] - origin[1] + @player.PLAYER_EYE_HEIGHT
-    let margin = player.entity_radius + clearance
+    let y = position[1] - origin[1] + eye_height
+    // Account for the rider's extended legs, not just the standing torso.
+    let body_radius = if seated { 12.0 * height / 32.0 } else { player.entity_radius }
+    let margin = body_radius + clearance
     dx * dx + dz * dz > margin * margin ||
     y > height + clearance ||
     y < -clearance
   }
 
   fn rear_camera(position : FixedArray[Double]) -> (@camera.Camera, Double) {
-    let aim = target.map_or(INTERACTION_DISTANCE, hit => hit.distance)
+    let aim = if seated {
+      @player.SKIFF_RADIUS
+    } else {
+      target.map_or(INTERACTION_DISTANCE, hit => hit.distance)
+    }
     let dx = origin[0] - position[0] + eye.direction[0] * aim
     let dy = origin[1] - position[1] + sin_pitch * aim
     let dz = origin[2] - position[2] + eye.direction[2] * aim
@@ -226,7 +244,12 @@ fn GameRuntime::player_view(
 ) -> PlayerView {
   let eye = self.player_camera()
   let inventory = self.player_runtime.inventory_snapshot()
-  let target = self.raycast(eye, held=inventory.held_item())
+  // While steering, use packs the skiff rather than targeting a block.
+  let target = if self.player_runtime.is_boating() {
+    None
+  } else {
+    self.raycast(eye, held=inventory.held_item())
+  }
   let (camera, show_local_player) = if inventory.game_mode == "spectator" {
     (eye, false)
   } else {

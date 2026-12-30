@@ -78,6 +78,9 @@ fn SweepHit::precedes(self : SweepHit, other : SweepHit) -> Bool {
 }
 
 ///|
+type CollisionQuery = (PlayerCollider, Int32, Int32, Int32) -> Array[@shape.Box]
+
+///|
 /// Sweep the leading face through successive block layers. The other horizontal
 /// coordinate must overlap at the instant of contact, not at either endpoint.
 fn PlayerCollider::first_face(
@@ -87,6 +90,7 @@ fn PlayerCollider::first_face(
   start : Double,
   delta : Double,
   lateral : Double,
+  query~ : CollisionQuery = PlayerCollider::block_boxes_at,
 ) -> SweepHit? {
   let (u, v) = if axis == 1 { (0, 2) } else { (1, 2 - axis) }
   let (u_min, u_max) = self.span(pos, u)
@@ -112,9 +116,9 @@ fn PlayerCollider::first_face(
     for bu in u_min.floor().to_int()..<u_max.ceil().to_int() {
       for bv in min_v..<max_v {
         let boxes = match axis {
-          0 => self.block_boxes_at(layer, bu, bv)
-          1 => self.block_boxes_at(bu, layer, bv)
-          _ => self.block_boxes_at(bv, bu, layer)
+          0 => query(self, layer, bu, bv)
+          1 => query(self, bu, layer, bv)
+          _ => query(self, bv, bu, layer)
         }
         for box in boxes {
           if bu.to_double() + box.max[u].to_double() <= u_min ||
@@ -171,11 +175,12 @@ fn PlayerCollider::move_axis(
   axis : Int32,
   delta : Double,
   lateral~ : Double = 0.0,
+  query~ : CollisionQuery = PlayerCollider::block_boxes_at,
 ) -> (Double, SweepHit?) {
   guard delta != 0.0 else { (pos[axis], None) }
   let (lo, hi) = self.span(pos, axis)
   let start = if delta > 0.0 { hi } else { lo }
-  let hit = self.first_face(pos, axis, start, delta, lateral)
+  let hit = self.first_face(pos, axis, start, delta, lateral, query~)
   guard hit is Some(contact) else { (pos[axis] + delta, None) }
   let eps = 0.0001
   let target = pos[axis] + (contact.face - start)
@@ -196,9 +201,10 @@ fn PlayerCollider::move_horizontal(
   pos : Array[Double],
   dx : Double,
   dz : Double,
+  query~ : CollisionQuery = PlayerCollider::block_boxes_at,
 ) -> Array[Double] {
-  let (x, hit_x) = self.move_axis(pos, 0, dx, lateral=dz)
-  let (z, hit_z) = self.move_axis(pos, 2, dz, lateral=dx)
+  let (x, hit_x) = self.move_axis(pos, 0, dx, lateral=dz, query~)
+  let (z, hit_z) = self.move_axis(pos, 2, dz, lateral=dx, query~)
   let y = pos[1]
   guard dx != 0.0 && dz != 0.0 else { [x, y, z] }
   let (slide_axis, t) = match (hit_x, hit_z) {
@@ -212,11 +218,11 @@ fn PlayerCollider::move_horizontal(
   // After the first hit only the tangential part of the remaining step survives.
   if slide_axis == 2 {
     let at_hit = [x, y, pos[2] + dz * t]
-    let (slide, _) = self.move_axis(at_hit, 2, dz * (1.0 - t))
+    let (slide, _) = self.move_axis(at_hit, 2, dz * (1.0 - t), query~)
     [x, y, slide]
   } else {
     let at_hit = [pos[0] + dx * t, y, z]
-    let (slide, _) = self.move_axis(at_hit, 0, dx * (1.0 - t))
+    let (slide, _) = self.move_axis(at_hit, 0, dx * (1.0 - t), query~)
     [slide, y, z]
   }
 }

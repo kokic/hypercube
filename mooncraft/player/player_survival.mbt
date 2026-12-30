@@ -54,5 +54,5 @@ pub fn PlayerRuntime::respawn(self : PlayerRuntime, site : SpawnLanding) -> Unit
   self.flying = false
   self.vitals = Vitals::full()
   self.injury = None
-  self.clear_input()
+  self.reset_travel()
 }

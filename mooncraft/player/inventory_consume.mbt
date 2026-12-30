@@ -15,9 +15,6 @@ pub fn PlayerRuntime::take_selected(self : PlayerRuntime) -> InventoryStack? {
     snapshot.selected_slot() is Some(stack) else {
     None
   }
-  self.inventory.set_hotbar_slot(
-    snapshot.selected_hotbar_index,
-    stack.consume_one(),
-  )
+  self.set_hotbar_slot(snapshot.selected_hotbar_index, stack.consume_one())
   Some({ ..stack, count: 1, })
 }

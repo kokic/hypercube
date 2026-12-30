@@ -100,12 +100,17 @@ fn SceneRenderer::prepare_player(
 ) -> Array[@gltf.CutoutPrimitive] {
   guard self.skin is Some(texture) else { return [] }
   let player = game.player_runtime
-  let gait = game.gait
+  let seated = player.is_boating()
+  let gait = if seated { PlayerGait::standing() } else { game.gait }
   let swing = @math.sin(gait.phase) * gait.amplitude
-  // The supporting foot is the lower edge of a rotated box, not the
-  // projection of its centre. Keep that edge on the collision floor.
-  let hip = 12.0 * @math.cos(swing) + 2.0 * @math.sin(swing).abs()
   let scale = player.entity_height / 32.0
+  let hip = if seated {
+    player.seated_hip_height() / scale
+  } else {
+    // The supporting foot is the lower edge of a rotated box, not the
+    // projection of its centre. Keep that edge on the collision floor.
+    12.0 * @math.cos(swing) + 2.0 * @math.sin(swing).abs()
+  }
   // Skin front is +Z. The head cancels the torso's lateral turn so its
   // forward axis remains the same as the player's +X-based aim ray.
   let yaw = @math.PI * 0.5 - player.yaw() - gait.turn
@@ -119,22 +124,34 @@ fn SceneRenderer::prepare_player(
     primitive : @gltf.GltfPrimitiveInstance,
     x : Double,
     y : Double,
+    z : Double,
     pitch : Double,
     turn : Double,
   ) -> @gltf.CutoutPrimitive {
     let joint = @camera.mat4_from_trs(
       @camera.mat4_create(),
-      [x, hip + y, 0.0],
+      [x, hip + y, z],
       @camera.quat_from_yaw_pitch([0.0, 0.0, 0.0, 1.0], turn, pitch),
       [1.0, 1.0, 1.0],
     )
     { primitive, model: @camera.mat4_mul(joint, root, joint), texture }
   }
   let mesh = self.mesh
+  if seated {
+    // Reach in towards the lap, with the heels just above the floorboards.
+    return [
+      part(mesh.torso, 0.0, 0.0, 0.0, 0.0, 0.0),
+      part(mesh.head, 0.0, 16.0, 0.0, -player.pitch(), 0.0),
+      part(mesh.left_arm, 6.0, 10.0, 0.0, -0.78, -0.22),
+      part(mesh.right_arm, -6.0, 10.0, 0.0, -0.78, 0.22),
+      part(mesh.left_leg, 2.0, 0.0, -2.0, -1.29, 0.0),
+      part(mesh.right_leg, -2.0, 0.0, -2.0, -1.29, 0.0),
+    ]
+  }
   let target = game.displayed_item()
   let rest = if target is Some(_) { 0.4 * swing - 0.3 } else { 0.8 * swing }
   let (pitch, turn) = third_person_arm(game.hand_action, rest, player.pitch())
-  let arm = part(mesh.right_arm, -6.0, 10.0, pitch, turn)
+  let arm = part(mesh.right_arm, -6.0, 10.0, 0.0, pitch, turn)
   if target is Some(target) {
     let item = hand.item_mesh(target, held_by=game)
     // The palm ends 2.25 skin pixels in front of the arm axis. Thin sprites
@@ -160,11 +177,11 @@ fn SceneRenderer::prepare_player(
     draw_item(item, model, light, dx * dx + dy * dy + dz * dz)
   }
   [
-    part(mesh.torso, 0.0, 0.0, 0.0, 0.0),
-    part(mesh.head, 0.0, 16.0, -player.pitch(), gait.turn),
-    part(mesh.left_arm, 6.0, 10.0, -0.8 * swing, 0.0),
+    part(mesh.torso, 0.0, 0.0, 0.0, 0.0, 0.0),
+    part(mesh.head, 0.0, 16.0, 0.0, -player.pitch(), gait.turn),
+    part(mesh.left_arm, 6.0, 10.0, 0.0, -0.8 * swing, 0.0),
     arm,
-    part(mesh.left_leg, 2.0, 0.0, swing, 0.0),
-    part(mesh.right_leg, -2.0, 0.0, -swing, 0.0),
+    part(mesh.left_leg, 2.0, 0.0, 0.0, swing, 0.0),
+    part(mesh.right_leg, -2.0, 0.0, 0.0, -swing, 0.0),
   ]
 }

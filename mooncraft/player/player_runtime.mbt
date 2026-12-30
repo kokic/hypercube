@@ -20,6 +20,7 @@ pub struct PlayerRuntime {
   mut fall_start_y : Double?
   mut on_ground : Bool
   mut flying : Bool
+  priv mut skiff : Skiff?
   mut vitals : Vitals
   priv mut injury : DamageCause?
 }
@@ -68,6 +69,7 @@ pub fn PlayerRuntime::new(
     fall_start_y: None,
     on_ground: false,
     flying: false,
+    skiff: None,
     vitals: Vitals::full(),
     injury: None,
   }
@@ -116,7 +118,7 @@ pub fn PlayerRuntime::restore(
   }
   self.yaw = yaw
   self.pitch = clamp_pitch(pitch)
-  self.clear_input()
+  self.reset_travel()
   self.velocity_y = velocity_y
   self.fall_start_y = None
   self.flying = false
@@ -137,8 +139,72 @@ pub fn PlayerRuntime::teleport(
 ) -> PlayerSnapshot {
   self.position = [x, y, z]
   self.fall_start_y = None
-  self.clear_input()
+  self.reset_travel()
   self.snapshot()
+}
+
+///|
+pub fn PlayerRuntime::is_boating(self : PlayerRuntime) -> Bool {
+  self.skiff is Some(_)
+}
+
+///|
+/// The skiff stays in the selected slot. Only its motion is transient.
+pub fn PlayerRuntime::pack_skiff(self : PlayerRuntime) -> Unit {
+  self.skiff = None
+}
+
+///|
+pub enum SkiffLaunch {
+  Boarded
+  InFlight
+  NoLaunchSite
+}
+
+///|
+pub fn PlayerRuntime::launch_skiff(
+  self : PlayerRuntime,
+  target : @level.RaycastResult?,
+) -> SkiffLaunch? {
+  let inventory = self.inventory.snapshot
+  guard inventory.held_item() is Some(item) && item.is_skiff() &&
+    !self.is_boating() && !self.vitals.dead && !inventory.inventory_open &&
+    inventory.game_mode != "spectator" else { None }
+  if self.flying {
+    return Some(InFlight)
+  }
+  guard target is Some(hit) && self.board_skiff(hit) else { Some(NoLaunchSite) }
+  Some(Boarded)
+}
+
+///|
+fn PlayerRuntime::advance_motion(
+  self : PlayerRuntime,
+  game_mode : String,
+  delta : Double,
+) -> PlayerMotion {
+  if self.skiff is Some(skiff) {
+    if self.skiff_motion(skiff, delta) is Some(motion) {
+      return motion
+    }
+    self.pack_skiff()
+  }
+  move_player(
+    self.chunk_map,
+    self.chunk_size,
+    self.position,
+    self.yaw,
+    self.move_intent,
+    self.speed,
+    delta,
+    self.entity_height,
+    self.entity_radius,
+    self.world_min_y,
+    game_mode,
+    self.velocity_y,
+    self.fall_start_y,
+    self.flying,
+  )
 }
 
 ///|
@@ -157,22 +223,7 @@ pub fn PlayerRuntime::tick(
     return self.snapshot()
   }
   let game_mode = self.inventory.snapshot().game_mode
-  let motion = move_player(
-    self.chunk_map,
-    self.chunk_size,
-    self.position,
-    self.yaw,
-    self.move_intent,
-    self.speed,
-    delta,
-    self.entity_height,
-    self.entity_radius,
-    self.world_min_y,
-    game_mode,
-    self.velocity_y,
-    self.fall_start_y,
-    self.flying,
-  )
+  let motion = self.advance_motion(game_mode, delta)
   self.pace = motion.pace
   self.position = motion.position
   self.velocity_y = motion.velocity_y

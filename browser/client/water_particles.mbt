@@ -121,6 +121,34 @@ fn GameRuntime::emit_water_particles(
     pos[2] - before[2],
   )
   guard dx != 0.0 || dy != 0.0 || dz != 0.0 else { return }
+  let horizontal = (dx * dx + dz * dz).sqrt()
+  fn wake(x : Double, y : Double, z : Double, radius : Double) -> Unit {
+    guard horizontal > 0.0 &&
+      water_random.double() < (horizontal * 1.5).min(7.0 * delta) else {
+      return
+    }
+    for sign in [-1.0, 1.0] {
+      let nx = -sign * dz / horizontal
+      let nz = sign * dx / horizontal
+      emit_particle(
+        x + nx * radius,
+        y + 0.015,
+        z + nz * radius,
+        nx * 0.55,
+        0.0,
+        nz * 0.55,
+        0.0,
+        0.38,
+        0.052,
+        0xbce9ff,
+      )
+    }
+  }
+  // The hull rides exactly on the surface, outside the swimmer contact volume.
+  if self.player_runtime.is_boating() {
+    wake(pos[0], pos[1], pos[2], @player.SKIFF_RADIUS * 0.55)
+    return
+  }
   // A fast fall can finish several cells below the surface in a single step.
   let eye = pos[1] + @player.PLAYER_EYE_HEIGHT
   let radius = player.entity_radius
@@ -133,7 +161,6 @@ fn GameRuntime::emit_water_particles(
     is Some(hit) else {
     return
   }
-  let horizontal = (dx * dx + dz * dz).sqrt()
   if hit.surface is Some(y) {
     if (before[1] >= y || eye >= y) &&
       water_contact(self.chunk_runtime, before, radius, before[1]) is None {
@@ -145,25 +172,7 @@ fn GameRuntime::emit_water_particles(
       return
     }
     if eye >= y {
-      guard horizontal > 0.0 &&
-        water_random.double() < (horizontal * 1.5).min(7.0 * delta) else {
-        return
-      }
-      for sign in [-1.0, 1.0] {
-        let (nx, nz) = (-sign * dz / horizontal, sign * dx / horizontal)
-        emit_particle(
-          hit.x + nx * radius,
-          y + 0.015,
-          hit.z + nz * radius,
-          nx * 0.55,
-          0.0,
-          nz * 0.55,
-          0.0,
-          0.38,
-          0.052,
-          0xbce9ff,
-        )
-      }
+      wake(hit.x, y, hit.z, radius)
       return
     }
   }

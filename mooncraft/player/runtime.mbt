@@ -137,17 +137,6 @@ fn PlayerInventoryRuntime::set_game_mode(
 }
 
 ///|
-fn PlayerInventoryRuntime::set_hotbar_slot(
-  self : PlayerInventoryRuntime,
-  index : HotbarIndex,
-  slot : InventoryStack?,
-) -> Unit {
-  let slots = self.snapshot.slots.copy()
-  slots[index.value] = slot
-  self.snapshot = { ..self.snapshot, slots, }
-}
-
-///|
 fn PlayerInventoryRuntime::set_inventory_open(
   self : PlayerInventoryRuntime,
   open : Bool,

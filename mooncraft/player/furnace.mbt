@@ -135,7 +135,7 @@ fn PlayerRuntime::interact_furnace(
     None
   }
   let selected = self.inventory.snapshot.selected_hotbar_index
-  self.inventory.set_hotbar_slot(selected, change.held)
+  self.set_hotbar_slot(selected, change.held)
   Some(updated)
 }
 
