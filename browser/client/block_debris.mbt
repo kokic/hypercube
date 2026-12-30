@@ -1,5 +1,10 @@
 ///|
-/// Keep the visible texels, including repeats so common colors stay common.
+let foliage_faces : Array[FixedArray[String?]] = @block.blocks
+  .filter(block => block.material is TintedLeaf)
+  .map(block => block.faces.all())
+
+///|
+/// Keep repeated texels so common colors stay common.
 fn GameRuntime::set_debris_palette(
   self : GameRuntime,
   name : String,
@@ -9,11 +14,15 @@ fn GameRuntime::set_debris_palette(
   width : Int32,
   height : Int32,
 ) -> Unit {
+  // Leaf particles receive the biome tint, so sample only the foliage
+  // part of the cutout mask, never the fixed-color fruit.
+  let foliage = foliage_faces.any(faces => faces.contains(Some(name)))
   let colors = []
   for y in 0..<height {
     for x in 0..<width {
       let i = (first + y * stride + x) * 4
-      if rgba.get(i + 3) > 0 {
+      let alpha = rgba.get(i + 3)
+      if alpha > 0 && (!foliage || alpha == 255) {
         colors.push(
           (rgba.get(i) << 16) | (rgba.get(i + 1) << 8) | rgba.get(i + 2),
         )
