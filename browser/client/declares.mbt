@@ -28,7 +28,8 @@ pub struct GameRuntime {
   priv mut fishing : FishingLine?
   priv mut open_container : @schema.BlockPos?
   priv mut interaction_hint : String?
-  priv ground_dust : @player.GroundDustTrail
+  priv ground_trail : @player.GroundTrail
+  priv sounds : Array[Sound]
   priv precipitation : PrecipitationBatch
   mob_runtime : @mob.MobRuntime
   priv debris_palettes : Map[String, Array[Int32]]

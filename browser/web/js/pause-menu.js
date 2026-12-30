@@ -45,7 +45,26 @@ function ensurePauseMenuStyles() {
       font-weight: 650;
       cursor: pointer;
     }
-    .mc-pause-action:focus-visible {
+    .mc-pause-sound {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) 4.5ch;
+      align-items: center;
+      gap: 10px;
+      min-height: 42px;
+      font-size: 15px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+    .mc-pause-sound[hidden] { display: none; }
+    .mc-pause-sound input {
+      width: 100%;
+      margin: 0;
+      accent-color: #3d91c9;
+      cursor: pointer;
+    }
+    .mc-pause-action:focus-visible,
+    .mc-pause-sound input:focus-visible {
       outline: 2px solid #d7ecff;
       outline-offset: 2px;
     }
@@ -78,6 +97,7 @@ function createPauseMenu({
   parent = document.body,
   getPlayer,
   isChatOpen,
+  sound,
   onRespawn,
   onToggle,
   onSaveAndQuit,
@@ -104,10 +124,29 @@ function createPauseMenu({
   const resumeButton = document.createElement("button");
   resumeButton.className = "mc-pause-action mc-pause-resume";
   resumeButton.type = "button";
+
+  const soundRow = document.createElement("label");
+  soundRow.className = "mc-pause-sound";
+  const volume = document.createElement("input");
+  volume.type = "range";
+  volume.valueAsNumber = sound.volume;
+  const percent = document.createElement("span");
+  percent.setAttribute("aria-hidden", "true");
+  const showVolume = () => {
+    percent.textContent = `${sound.volume}%`;
+    volume.setAttribute("aria-valuetext", percent.textContent);
+  };
+  showVolume();
+  volume.addEventListener("input", () => {
+    sound.setVolume(volume.valueAsNumber);
+    showVolume();
+  });
+  soundRow.append("Sound Effects", volume, percent);
+
   const saveQuitButton = document.createElement("button");
   saveQuitButton.className = "mc-pause-action mc-pause-save-quit";
   saveQuitButton.type = "button";
-  actions.append(resumeButton, saveQuitButton);
+  actions.append(resumeButton, soundRow, saveQuitButton);
   panel.appendChild(actions);
 
   const status = document.createElement("p");
@@ -129,6 +168,8 @@ function createPauseMenu({
     title.textContent = open ? "Game Menu"
       : player.damage_hint ? `You Died: ${player.damage_hint}` : "You Died";
     resumeButton.textContent = open ? "Resume Game" : "Respawn";
+    soundRow.hidden = !open;
+    volume.disabled = saving;
     saveQuitButton.hidden = !open;
     status.hidden = !open;
     resumeButton.disabled = saving;

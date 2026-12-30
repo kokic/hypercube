@@ -60,11 +60,28 @@ fn harvestable(id : @schema.InternalID) -> Harvestable? {
 }
 
 ///|
+pub(all) enum ImpactMaterial {
+  Soft
+  Timber
+  Hard
+}
+
+///|
 priv enum MiningTime {
-  Fixed(Double)
+  Fixed(Double, ImpactMaterial)
   Loose
   Wood
   Rock(Double)
+}
+
+///|
+pub fn Block::impact_material(self : Block) -> ImpactMaterial {
+  match self.mining {
+    Loose => Soft
+    Wood => Timber
+    Rock(_) => Hard
+    Fixed(_, material) => material
+  }
 }
 
 ///|
@@ -77,7 +94,9 @@ fn mining_time(
     "dirt" | "grass" | "pre-classic.grass" | "grass_snow" | "classic.grass_snow" |
     "grass_path" | "farmland" | "sand" | "classic.gravel" | "classic.snow" |
     "clay" => Loose
-    _ if material is TintedLeaf || name == "glass" => Fixed(0.24)
+    _ if material is TintedLeaf => Fixed(0.24, Soft)
+    "glass" => Fixed(0.24, Hard)
+    _ if name.has_suffix("_wool") => Fixed(1.2, Soft)
     "oak_planks" => Wood
     _ if is_log(name) || name == ContainerKind::Barrel.name() => Wood
     "obsidian" | "classic.obsidian" | "crying_obsidian" | "glowing_obsidian" =>
@@ -89,10 +108,11 @@ fn mining_time(
     "sandstone_smooth" | "sandstone_carved" => Rock(1.2)
     _ =>
       match shape {
-        Plant(_) | Torch | RedstoneTorch | RedstoneTorchClassic => Fixed(0.16)
-        Cactus => Fixed(0.4)
+        Plant(_) => Fixed(0.16, Soft)
+        Torch | RedstoneTorch | RedstoneTorchClassic => Fixed(0.16, Timber)
+        Cactus => Fixed(0.4, Soft)
         Door(_) | FenceGate(_) | CampCot | Ladder(_) | Stairs => Wood
-        _ => Fixed(1.2)
+        _ => Fixed(1.2, Hard)
       }
   }
 }
@@ -108,7 +128,7 @@ pub fn mining_seconds(
     Some(KnownBlock(_)) | None => None
   }
   match mining {
-    Fixed(seconds) => Some(seconds)
+    Fixed(seconds, _) => Some(seconds)
     Loose => Some(if tool is Some(Shovel) { 0.16 } else { 0.56 })
     Wood => Some(if tool is Some(Axe) { 0.4 } else { 1.2 })
     Rock(seconds) => Some(if tool is Some(Pickaxe) { seconds / 3.0 } else { seconds })

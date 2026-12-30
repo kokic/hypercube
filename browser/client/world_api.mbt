@@ -38,8 +38,9 @@ fn register_world_api(game : GameRuntime) -> Unit {
       game.hand_action = None
     }
   })
-  @ffi.cast_global_set("mcInteract", (secondary : Bool) => {
+  @ffi.cast_global_set("mcInteract", (secondary : Bool, play : (Sound) -> Unit) => {
     game.interact(secondary)
+    game.play_sounds(play)
     game.inventory_view()
   })
 }

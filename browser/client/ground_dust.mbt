@@ -58,8 +58,9 @@ fn GameRuntime::emit_ground_dust(
   self : GameRuntime,
   dust : @player.GroundDust,
 ) -> Unit {
-  guard @block.lookup_by_internal_id(dust.block_id) is Some(block) &&
-    self.ground_chip_emitter(block, dust.x, dust.y, dust.z) is Some(chip) else {
+  let { block_id, x, y, z } = dust.contact
+  guard @block.lookup_by_internal_id(block_id) is Some(block) &&
+    self.ground_chip_emitter(block, x, y, z) is Some(chip) else {
     return
   }
   match dust.kind {

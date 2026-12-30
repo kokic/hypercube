@@ -140,6 +140,7 @@ fn GameRuntime::apply_use_action(
         self.player_runtime.set_camp_spawn(None)
         self.interaction_hint = Some("Cot removed. Respawn reset to world spawn")
       }
+      self.sound_contact(id, Fracture)
       self.emit_block_debris(id, wx, wy, wz)
       true
     }
@@ -181,6 +182,7 @@ fn GameRuntime::apply_use_on_action(
     let kind : HandActionKind = match change.result {
       Placed(added~, face~) => {
         self.player_runtime.consume_placement(action)
+        self.sound_contact(added, Place)
         self.emit_placement_dust(added, pos, face, merged=added != change.id)
         Place
       }

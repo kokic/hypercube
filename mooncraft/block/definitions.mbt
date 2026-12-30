@@ -377,8 +377,9 @@ fn create_facing(
   category~ : @item.Category = @item.Block,
 ) -> Block {
   let full_cube = shape is Cube
-  Block::unsafe_create_with_specified_id(
-    variant_name(base, facing, state),
+  // Orientation changes the registry name, not the material of the family.
+  let block = Block::unsafe_create_with_specified_id(
+    base,
     occlusion_cull=full_cube,
     same_block_cull=full_cube,
     opacity=if full_cube { 15 } else { 0 },
@@ -389,6 +390,7 @@ fn create_facing(
     faces,
     id,
   )
+  { ..block, name: variant_name(base, facing, state), }
 }
 
 ///|

@@ -22,11 +22,24 @@ fn GameRuntime::tick(
     self.interaction_hint = Some("Skiff packed: no open water here")
   }
   if delta > 0.0 && !self.dropped_items.is_empty() {
+    let mut picked_up = false
+    let on_pickup = () => { picked_up = true }
     self.dropped_items = self.dropped_items.filter_map(drop => {
-      drop.tick(self.player_runtime, delta)
+      drop.tick(self.player_runtime, delta, on_pickup)
     })
+    if picked_up {
+      self.sounds.push(pickup_sound)
+    }
   }
   self.gait = self.gait.advance(before, player, delta)
+  self.ground_trail.observe(
+    self.player_runtime,
+    before,
+    fall_speed,
+    dust => self.emit_ground_dust(dust),
+    id => self.sound_contact(id, Step),
+    delta~,
+  )
   if self.hand_action is Some(action) {
     self.hand_action = action.advance(self.player_runtime, delta)
   }
@@ -42,9 +55,6 @@ fn GameRuntime::tick(
   let sunlight = Sunlight::at(self.world.day_ticks())
   self.emit_vegetation_particles(player.position, previous_tick, sunlight)
   self.emit_heat_particles(player.position, previous_tick)
-  self.ground_dust.observe(self.player_runtime, before, fall_speed, dust => {
-    self.emit_ground_dust(dust)
-  })
   let player_x = player.position[0].floor().to_int()
   let player_y = player.position[1].floor().to_int()
   let player_z = player.position[2].floor().to_int()

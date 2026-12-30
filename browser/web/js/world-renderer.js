@@ -13,6 +13,7 @@ import { createInventoryUI } from "./inventory-ui.js";
 import { createChatUI } from "./chat-ui.js";
 import { createBlueprintFs } from "./blueprint-fs.js";
 import { createPauseMenu } from "./pause-menu.js";
+import { createSoundEffects } from "./sound-effects.js";
 import { createBlockAtlasTexture, createBlockBuffers } from "./block-textures.js";
 import { createFirstPersonRenderer } from "./first-person.js";
 import {
@@ -233,7 +234,7 @@ async function renderTestChunk({
       throw new Error("MoonBit game runtime tick is unavailable");
     }
     player.applyIntent(active);
-    applyGameFrame(tick(blockRegistry, delta));
+    applyGameFrame(tick(blockRegistry, delta, sound.play));
   };
 
   const reportMissingTextures = (items, scope) => {
@@ -269,6 +270,7 @@ async function renderTestChunk({
     const active = canControl();
     crosshair.style.display = active ? "block" : "none";
     if (!active) {
+      sound.stop();
       player.applyIntent(false);
       if (document.pointerLockElement === canvas) document.exitPointerLock();
     } else if (document.hasFocus()) {
@@ -362,9 +364,11 @@ async function renderTestChunk({
     if (deathChanged || previous?.inventory_open !== snapshot.inventory_open) syncControls();
   }
 
+  const sound = createSoundEffects(canvas, canControl);
   const pauseMenu = createPauseMenu({
     parent: document.body,
     designer,
+    sound,
     getPlayer: () => currentGameFrame.player,
     isChatOpen: chat.isOpen,
     onToggle: syncControls,
@@ -406,7 +410,7 @@ async function renderTestChunk({
     if (event.button === 0 || event.button === 2) {
       // A modifier may have changed since the last movement tick.
       player.applyIntent();
-      syncInventorySnapshot(window.mcInteract(event.button === 2));
+      syncInventorySnapshot(window.mcInteract(event.button === 2, sound.play));
     }
   };
 
@@ -591,6 +595,7 @@ async function renderTestChunk({
       if (document.pointerLockElement === canvas) document.exitPointerLock();
       canvas.removeEventListener("contextmenu", onContextMenu);
       canvas.removeEventListener("mousedown", onMouseDown);
+      sound.dispose();
       player.dispose();
       hotbar.dispose();
       inventory.dispose();

@@ -298,6 +298,7 @@ pub fn DroppedItem::tick(
   self : DroppedItem,
   player : PlayerRuntime,
   delta : Double,
+  on_pickup : () -> Unit,
 ) -> DroppedItem? {
   // Columns stream as a unit. Never mistake an evicted floor for empty space
   // or request distant terrain just to simulate a drop.
@@ -335,6 +336,6 @@ pub fn DroppedItem::tick(
   guard next.pickup_delay == 0.0 && next.within_reach(player, collider) else {
     return Some(next)
   }
-  guard player.pick_up(next.stack) is Some(stack) else { return None }
+  guard player.pick_up(next.stack, on_pickup) is Some(stack) else { return None }
   Some({ ..next, stack, })
 }

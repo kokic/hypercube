@@ -34,5 +34,10 @@ fn register_game_tick_api(game : GameRuntime) -> Unit {
   @ffi.cast_global_set("mcTickGame", (
     registry : @block.RenderRegistry,
     delta : Double,
-  ) => game.tick(registry, delta))
+    play : (Sound) -> Unit,
+  ) => {
+    let frame = game.tick(registry, delta)
+    game.play_sounds(play)
+    frame
+  })
 }

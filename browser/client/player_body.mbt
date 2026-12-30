@@ -36,7 +36,7 @@ fn PlayerGait::advance(
   // stride as well as increasing cadence, including on diagonal movement.
   let speed = distance / delta
   let cycle = 2.0 * @math.PI
-  let phase = self.phase + cycle * distance / (1.45 + 0.30 * speed)
+  let phase = self.phase + cycle * distance / @player.gait_cycle_length(speed)
   let amplitude = 1.25 * speed / (10.0 + speed)
   let x = @math.cos(player.yaw)
   let z = @math.sin(player.yaw)

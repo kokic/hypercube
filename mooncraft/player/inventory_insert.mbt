@@ -16,9 +16,10 @@ fn InventoryStack::matches_target(
 
 ///|
 /// Return only the portion that must remain in the world.
-pub fn PlayerRuntime::pick_up(
+fn PlayerRuntime::pick_up(
   self : PlayerRuntime,
   stack : InventoryStack,
+  on_pickup : () -> Unit,
 ) -> InventoryStack? {
   let snapshot = self.inventory.snapshot
   guard in_survival_mode(snapshot.game_mode) && !self.vitals.dead else {
@@ -28,6 +29,7 @@ pub fn PlayerRuntime::pick_up(
   let left = insert_into_slots(slots, stack, stack.count)
   guard left < stack.count else { return Some(stack) }
   self.inventory.snapshot = { ..snapshot, slots, }
+  on_pickup()
   if left == 0 { None } else { Some({ ..stack, count: left, }) }
 }
 
