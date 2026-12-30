@@ -40,6 +40,33 @@ pub fn ChunkRuntime::container_inventory(
 }
 
 ///|
+fn BlockEdits::lit_furnaces(self : BlockEdits) -> Iter[@player.FurnaceInventory] {
+  self.active_furnaces.iter().filter_map(key => {
+    guard self.containers.get(key) is Some(Furnace(furnace)) &&
+      furnace.is_lit() else { None }
+    Some(furnace)
+  })
+}
+
+///|
+/// The lit variant has the same opacity and geometry. Only the owning
+/// section needs new faces; light propagation recolors its neighbors.
+fn ChunkRuntime::refresh_furnace_render(
+  self : ChunkRuntime,
+  furnace : @player.FurnaceInventory,
+) -> Unit {
+  let { x, y, z } = furnace.pos
+  let address = @level.BlockAddress::new(self.chunk_size, x, y, z)
+  let key = address.chunk_key()
+  guard self.chunk_map.get(key) is Some(data) else { () }
+  let cold = data[address.index(self.chunk_size)]
+  let id = if furnace.is_lit() { @block.lit_furnace_render_id(cold) } else { cold }
+  ignore(self.lighting.light_cache.update_block(x, y, z, id))
+  self.lighting.dirty_lights[key] = true
+  self.mark_section_by_world(x, y, z)
+}
+
+///|
 /// Transfers and save restoration wake a furnace. Its next step decides
 /// whether it has work, without duplicating recipe rules in the scheduler.
 pub fn ChunkRuntime::store_container(
@@ -48,6 +75,13 @@ pub fn ChunkRuntime::store_container(
 ) -> Unit {
   let { x, y, z } = contents.pos()
   let key = block_edit_key(x, y, z)
+  if contents is Furnace(furnace) {
+    let was_lit = self.edits.containers.get(key) is Some(Furnace(previous)) &&
+      previous.is_lit()
+    if was_lit != furnace.is_lit() {
+      self.refresh_furnace_render(furnace)
+    }
+  }
   if contents.is_empty() {
     self.edits.containers.remove(key)
     self.edits.active_furnaces.remove(key)
@@ -68,7 +102,7 @@ pub fn ChunkRuntime::container_inventories(
 
 ///|
 /// Simulation time, not column residency, governs processing. Only ignition
-/// and cooling affect the mesh; neither is a voxel edit.
+/// and cooling affect rendering; neither is a voxel edit.
 pub fn ChunkRuntime::advance_furnaces(
   self : ChunkRuntime,
   previous_tick : Int32,
@@ -82,7 +116,7 @@ pub fn ChunkRuntime::advance_furnaces(
     guard edits.containers.get(key) is Some(Furnace(furnace)) &&
       furnace.advance(elapsed) is Some(next) else { false }
     if furnace.is_lit() != next.is_lit() {
-      self.mark_section_by_world(next.pos.x, next.pos.y, next.pos.z)
+      self.refresh_furnace_render(next)
     }
     if next.is_empty() {
       edits.containers.remove(key)

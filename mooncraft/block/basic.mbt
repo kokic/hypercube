@@ -158,7 +158,7 @@ pub fn collect_texture_names() -> FixedArray[String] {
 /// Collect (internal_id, opacity, luminance) for lighting.
 pub fn collect_block_light_info() -> Array[Array[Int32]] {
   let out : Array[Array[Int32]] = []
-  for block in blocks {
+  for block in render_definitions() {
     let internal_id = block.internal_id().reinterpret_as_int()
     out.push([internal_id, block.opacity, block.luminance])
   }

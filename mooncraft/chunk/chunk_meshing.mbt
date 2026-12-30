@@ -19,9 +19,7 @@ fn ChunkRuntime::section_data(
   guard !self.edits.active_furnaces.is_empty() else { return cells }
   let size = self.section_size
   let stride = size + 2
-  for key in self.edits.active_furnaces {
-    guard self.edits.containers.get(key) is Some(Furnace(furnace)) &&
-      furnace.is_lit() else { continue }
+  for furnace in self.edits.lit_furnaces() {
     let x = furnace.pos.x - base_x
     let y = furnace.pos.y - base_y
     let z = furnace.pos.z - base_z

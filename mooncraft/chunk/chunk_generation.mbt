@@ -56,6 +56,13 @@ fn ChunkRuntime::publish_generated_column(
   }
   self.streaming.loaded_columns[key] = true
   self.lighting.light_cache.update_column(self.chunk_map, x, z)
+  // The terrain cache starts cold, even if fuel kept burning while evicted.
+  for furnace in self.edits.lit_furnaces() {
+    if @util.floor_div(furnace.pos.x, self.chunk_size) == x &&
+      @util.floor_div(furnace.pos.z, self.chunk_size) == z {
+      self.refresh_furnace_render(furnace)
+    }
+  }
   self.mark_loaded_neighbor_boundaries_dirty(x, z)
   generated
 }

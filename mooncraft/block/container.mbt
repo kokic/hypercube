@@ -32,12 +32,17 @@ pub fn Block::container_kind(self : Block) -> ContainerKind? {
 }
 
 ///|
-/// Burn state changes only the mesh appearance. The voxel carries facing,
+/// Mesh and light share a derived variant. The voxel carries facing,
 /// and the inventory alone determines whether the fire is lit.
 let lit_furnaces : Array[Block] = {
   let id = alloc_block_id()
   blocks.filter(block => block.id == furnace_id).map(cold => {
-    { ..cold, id, faces: { ..cold.faces, pos_x: Some("furnace_front_on"), }, }
+    {
+      ..cold,
+      id,
+      luminance: 13,
+      faces: { ..cold.faces, pos_x: Some("furnace_front_on"), },
+    }
   })
 }
 
