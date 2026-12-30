@@ -32,6 +32,7 @@ pub struct PlayerMotion {
   on_ground : Bool
   fall_start_y : Double?
   jumped : Bool
+  priv pace : MovementPace
 }
 
 ///|
@@ -45,6 +46,7 @@ fn resting_motion(position : Array[Double]) -> PlayerMotion {
     on_ground: false,
     fall_start_y: None,
     jumped: false,
+    pace: Idle,
   }
 }
 
@@ -109,8 +111,15 @@ pub fn move_player(
   let forward = [@math.cos(yaw), 0.0, @math.sin(yaw)]
   let right = [-forward[2], 0.0, forward[0]]
   let in_water = collider.in_water(position)
-  let stride = input.stride(speed, delta)
-  let velocity = if in_water { stride * 0.45 } else { stride }
+  let sneaking = input.down && !input.up && !flying && !in_water &&
+    game_mode != "spectator" && velocity_y == 0.0 &&
+    collider.ground_contact(position) is Some(_)
+  let velocity = if sneaking {
+    speed * delta * 0.3
+  } else {
+    let stride = input.stride(speed, delta)
+    if in_water { stride * 0.45 } else { stride }
+  }
   let mut dx = 0.0
   let mut dz = 0.0
   if input.forward {
@@ -140,7 +149,11 @@ pub fn move_player(
   if game_mode == "spectator" {
     return resting_motion([position[0] + dx, y + dy, position[2] + dz])
   }
-  let horizontal = collider.move_horizontal(position, dx, dz)
+  let horizontal = if sneaking {
+    collider.sneak_horizontal(position, dx, dz)
+  } else {
+    collider.move_horizontal(position, dx, dz)
+  }
   let (x, z) = (horizontal[0], horizontal[2])
   let min_y = world_min_y.to_double() - 1.0
   if flying {
@@ -150,7 +163,8 @@ pub fn move_player(
   // A jump uses support at takeoff; walking off a ledge loses support immediately.
   let jump_input = input.up && !in_water
   let footing = if jump_input { position } else { horizontal }
-  let grounded = velocity_y == 0.0 && collider.is_on_ground(footing)
+  let grounded = sneaking ||
+    (velocity_y == 0.0 && collider.ground_contact(footing) is Some(_))
   let jumped = jump_input && grounded
   let vy = if in_water {
     if input.up {
@@ -191,5 +205,12 @@ pub fn move_player(
     on_ground,
     fall_start_y,
     jumped,
+    pace: if x == position[0] && z == position[2] {
+      Idle
+    } else if !sneaking && input.sprinting() {
+      Sprint
+    } else {
+      Walk
+    },
   }
 }

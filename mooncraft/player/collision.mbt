@@ -142,18 +142,16 @@ fn PlayerCollider::first_face(
 }
 
 ///|
-fn PlayerCollider::is_on_ground(
+fn PlayerCollider::ground_contact(
   self : PlayerCollider,
   pos : Array[Double],
-) -> Bool {
-  self.first_face(
-    pos,
-    1,
-    pos[1] + GROUND_PROBE_TOLERANCE,
-    -2.0 * GROUND_PROBE_TOLERANCE,
-    0.0,
-  )
-  is Some(_)
+  depth~ : Double = GROUND_PROBE_TOLERANCE,
+) -> SweepHit? {
+  // Derive the sweep from its endpoints so an exact half-step is in range
+  // even when adding the contact tolerance rounded the start upward.
+  let start = pos[1] + GROUND_PROBE_TOLERANCE
+  let end = pos[1] - depth
+  self.first_face(pos, 1, start, end - start, 0.0)
 }
 
 ///|
@@ -210,5 +208,43 @@ fn PlayerCollider::move_horizontal(
     let at_hit = [pos[0] + dx * t, y, z]
     let (slide, _) = self.move_axis(at_hit, 0, dx * (1.0 - t))
     [slide, y, z]
+  }
+}
+
+///|
+/// A short step down must finish on its supporting face. Otherwise the next
+/// frame would begin in free fall and could carry the player over a second lip.
+fn PlayerCollider::sneak_step(
+  self : PlayerCollider,
+  pos : Array[Double],
+  dx : Double,
+  dz : Double,
+) -> Array[Double]? {
+  let next = self.move_horizontal(pos, dx, dz)
+  guard self.ground_contact(next, depth=0.5) is Some(hit) else { return None }
+  Some([next[0], next[1].min(hit.face), next[2]])
+}
+
+///|
+fn PlayerCollider::sneak_horizontal(
+  self : PlayerCollider,
+  pos : Array[Double],
+  dx : Double,
+  dz : Double,
+) -> Array[Double] {
+  guard dx != 0.0 || dz != 0.0 else { return pos }
+  if self.sneak_step(pos, dx, dz) is Some(next) {
+    return next
+  }
+  guard dx != 0.0 && dz != 0.0 else { return pos }
+  // Re-sweep each tangent from the original position. Splicing coordinates
+  // from a diagonal sweep could cross a wall that the original path missed.
+  let along_x = self.sneak_step(pos, dx, 0.0)
+  let along_z = self.sneak_step(pos, 0.0, dz)
+  match (along_x, along_z) {
+    (Some(x), Some(z)) =>
+      if (x[0] - pos[0]).abs() >= (z[2] - pos[2]).abs() { x } else { z }
+    (Some(next), _) | (_, Some(next)) => next
+    (None, None) => pos
   }
 }

@@ -36,16 +36,7 @@ fn PlayerCollider::dust_at(
   kind : GroundDustKind,
 ) -> GroundDust? {
   guard !self.in_water(pos) else { return None }
-  guard self.first_face(
-      pos,
-      1,
-      pos[1] + GROUND_PROBE_TOLERANCE,
-      -2.0 * GROUND_PROBE_TOLERANCE,
-      0.0,
-    )
-    is Some(hit) else {
-    return None
-  }
+  guard self.ground_contact(pos) is Some(hit) else { return None }
   let y = hit.face.ceil().to_int() - 1
   let (x0, x1) = self.span(pos, 0)
   let (z0, z1) = self.span(pos, 2)
@@ -115,7 +106,7 @@ pub fn GroundDustTrail::observe(
     }
     return
   }
-  guard player.move_intent.sprinting() else { return }
+  guard player.pace is Sprint else { return }
   let dx = end[0] - start[0]
   let dz = end[2] - start[2]
   let length = (dx * dx + dz * dz).sqrt()

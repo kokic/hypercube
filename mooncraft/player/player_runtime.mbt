@@ -13,6 +13,7 @@ pub struct PlayerRuntime {
   entity_height : Double
   entity_radius : Double
   mut move_intent : MoveInput
+  priv mut pace : MovementPace
   mut yaw_intent : Double
   mut pitch_intent : Double
   mut velocity_y : Double
@@ -59,6 +60,7 @@ pub fn PlayerRuntime::new(
     entity_height,
     entity_radius,
     move_intent: idle_move_input(),
+    pace: Idle,
     yaw_intent: 0.0,
     pitch_intent: 0.0,
     velocity_y: 0.0,
@@ -168,14 +170,7 @@ pub fn PlayerRuntime::tick(
     self.fall_start_y,
     self.flying,
   )
-  let pace : MovementPace = if motion.position[0] == self.position[0] &&
-    motion.position[2] == self.position[2] {
-    Idle
-  } else if self.move_intent.sprinting() {
-    Sprint
-  } else {
-    Walk
-  }
+  self.pace = motion.pace
   self.position = motion.position
   self.velocity_y = motion.velocity_y
   self.on_ground = motion.on_ground
@@ -188,7 +183,7 @@ pub fn PlayerRuntime::tick(
     self.entity_radius,
     self.world_min_y,
     game_mode,
-    pace,
+    motion.pace,
     motion.jumped,
     motion.on_ground,
     motion.fall_start_y.map_or(0.0, start_y => start_y - self.position[1]),
