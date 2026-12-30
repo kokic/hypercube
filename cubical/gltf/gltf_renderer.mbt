@@ -61,8 +61,8 @@ pub fn update_gltf_renderer(
 }
 
 ///|
-/// Draw opaque entities now; optionally enqueue blended primitives into the
-/// world's transparent pass, which orders water, blocks, and entities together.
+/// Draw opaque entities now. When supplied, `submit_blend` receives primitives
+/// in traversal order for the world to sort together with water and blocks.
 pub fn render_gltf_renderer(
   renderer : GltfRenderer,
   view : @ffi.Float32Array,
@@ -96,6 +96,7 @@ pub fn render_gltf_renderer(
       })
     }
   } else {
+    sort_gltf_blend_entries(blend)
     renderer.draw_entries(
       blend, true, view, view_projection, fog_color, fog_near, fog_far,
     )

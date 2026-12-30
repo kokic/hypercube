@@ -149,7 +149,6 @@ fn GltfRenderer::collect_draw_entries(
       }
     }
   }
-  sort_gltf_blend_entries(blend)
   (solid_entries, blend)
 }
 
