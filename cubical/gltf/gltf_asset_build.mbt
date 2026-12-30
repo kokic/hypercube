@@ -63,7 +63,12 @@ fn GltfAssetBuild::parse_meshes(self : GltfAssetBuild) -> Array[GltfMesh] {
       let uvs = self
         .read_accessor(uv_index)
         .unwrap_or(@ffi.Float32Array::new(0))
-      let indices = read_primitive_indices(self.root, self.buffers, primitive) catch {
+      let indices = read_primitive_indices(
+        self.root,
+        self.buffers,
+        primitive,
+        vertex_count=positions.length() / 3,
+      ) catch {
         error => {
           log_gltf_error("skipping primitive: \{error.to_string()}")
           continue

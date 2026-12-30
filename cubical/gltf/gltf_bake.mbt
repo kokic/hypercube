@@ -189,7 +189,12 @@ fn bake_mesh_primitives(
     let uvs = read_accessor_from(root, buffers, uv_index).unwrap_or(
       @ffi.Float32Array::new(0),
     )
-    let indices = read_primitive_indices(root, buffers, primitive) catch {
+    let indices = read_primitive_indices(
+      root,
+      buffers,
+      primitive,
+      vertex_count=positions.length() / 3,
+    ) catch {
       error => {
         log_gltf_error("skipping primitive: \{error.to_string()}")
         continue

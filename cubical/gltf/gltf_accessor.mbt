@@ -79,22 +79,35 @@ priv struct GltfIndexComponent {
 
 ///|
 /// Keep indices integral: Float32 cannot represent every unsigned 32-bit index.
-pub fn read_indices(
-  buffer : @ffi.ArrayBuffer,
-  component_type : Int32,
-  count : Int32,
-  byte_offset : Int32,
-  byte_stride : Int32,
+fn GltfAccessorSource::read_indices(
+  self : GltfAccessorSource,
+  vertex_count : UInt32,
 ) -> FixedArray[UInt32] raise GltfError {
-  let component : GltfIndexComponent = match component_type {
+  guard self.type_name == "SCALAR" && self.count > 0 else {
+    raise GltfError::InvalidIndices("expected non-empty SCALAR accessor")
+  }
+  let component : GltfIndexComponent = match self.component_type {
     5121 => { width: 1, read: @ffi.DataView::get_uint8 }
     5123 => { width: 2, read: @ffi.DataView::get_uint16_le }
     5125 => { width: 4, read: @ffi.DataView::get_uint32_le }
-    _ => raise GltfError::UnsupportedComponentType(component_type)
+    _ => raise GltfError::UnsupportedComponentType(self.component_type)
   }
-  let stride = if byte_stride > 0 { byte_stride } else { component.width }
-  let view = @ffi.DataView::new(buffer)
-  FixedArray::makei(count, i => {
-    (component.read)(view, byte_offset + i * stride).reinterpret_as_uint()
+  let stride = self.stride.unwrap_or(component.width)
+  // Count strides after the first element without overflowing count * stride.
+  guard stride >= component.width &&
+    self.available_bytes >= component.width &&
+    self.count - 1 <= (self.available_bytes - component.width) / stride else {
+    raise GltfError::InvalidIndices("invalid stride or truncated index data")
+  }
+  let view = @ffi.DataView::new(self.buffer)
+  FixedArray::makei(self.count, i => {
+    let offset = self.offset + i * stride
+    let index = (component.read)(view, offset).reinterpret_as_uint()
+    guard index < vertex_count else {
+      raise GltfError::InvalidIndices(
+        "index \{index} outside \{vertex_count} vertices",
+      )
+    }
+    index
   })
 }

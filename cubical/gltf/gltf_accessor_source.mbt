@@ -6,7 +6,8 @@ priv struct GltfAccessorSource {
   type_name : String
   count : Int32
   offset : Int32
-  stride : Int32
+  available_bytes : Int32
+  stride : Int32?
 }
 
 ///|
@@ -14,31 +15,50 @@ fn resolve_accessor_source(
   root : Json,
   buffers : Array[@ffi.ArrayBuffer?],
   accessor_index : Int32,
-) -> GltfAccessorSource? {
+) -> GltfAccessorSource raise {
   let fields = json_object(root)
   let accessors = json_array(json_field(fields, "accessors"))
-  guard accessors.get(accessor_index) is Some(accessor_json) else { None }
+  guard accessors.get(accessor_index) is Some(accessor_json) else {
+    fail("missing accessor \{accessor_index}")
+  }
   let accessor = json_object(accessor_json)
   let views = json_array(json_field(fields, "bufferViews"))
-  let view_index = json_int(json_field(accessor, "bufferView"), fallback=-1)
-  guard views.get(view_index) is Some(view_json) else { None }
-  let view = json_object(view_json)
-  let buffer_index = json_int(json_field(view, "buffer"), fallback=-1)
-  guard buffers.get(buffer_index) is Some(Some(buffer)) else { None }
-  let component_type : Int32 = @json.from_json(
-    json_field(accessor, "componentType"),
-  ) catch {
-    _ => return None
+  let view_index : Int32 = @json.from_json(json_field(accessor, "bufferView"))
+  guard views.get(view_index) is Some(view_json) else {
+    fail("missing bufferView \{view_index}")
   }
-  Some({
+  let view = json_object(view_json)
+  let buffer_index : Int32 = @json.from_json(json_field(view, "buffer"))
+  guard buffers.get(buffer_index) is Some(Some(buffer)) else {
+    fail("missing buffer \{buffer_index}")
+  }
+  fn byte_offset(fields : Map[String, Json]) -> Int32 raise {
+    match fields.get("byteOffset") {
+      None => 0
+      Some(value) => @json.from_json(value)
+    }
+  }
+  let start = byte_offset(view)
+  let length : Int32 = @json.from_json(json_field(view, "byteLength"))
+  let relative = byte_offset(accessor)
+  guard start >= 0 &&
+    length > 0 &&
+    start <= @int.MAX_VALUE - length &&
+    start + length <= buffer.byte_length() else {
+    fail("bufferView \{view_index} exceeds addressable range of buffer \{buffer_index}")
+  }
+  guard relative >= 0 && relative < length else {
+    fail("accessor \{accessor_index} outside bufferView \{view_index}")
+  }
+  {
     buffer,
-    component_type,
-    type_name: json_string(json_field(accessor, "type")),
-    count: json_int(json_field(accessor, "count")),
-    offset: json_int(json_field(view, "byteOffset")) +
-    json_int(json_field(accessor, "byteOffset")),
-    stride: json_int(json_field(view, "byteStride")),
-  })
+    component_type: @json.from_json(json_field(accessor, "componentType")),
+    type_name: @json.from_json(json_field(accessor, "type")),
+    count: @json.from_json(json_field(accessor, "count")),
+    offset: start + relative,
+    available_bytes: length - relative,
+    stride: view.get("byteStride").map(value => @json.from_json(value)),
+  }
 }
 
 ///|
@@ -47,8 +67,9 @@ fn read_accessor_from(
   buffers : Array[@ffi.ArrayBuffer?],
   accessor_index : Int32,
 ) -> @ffi.Float32Array? {
-  guard resolve_accessor_source(root, buffers, accessor_index) is Some(source) else {
-    None
+  guard accessor_index >= 0 else { None }
+  let source = resolve_accessor_source(root, buffers, accessor_index) catch {
+    _ => return None
   }
   Some(
     read_accessor_values(
@@ -57,7 +78,7 @@ fn read_accessor_from(
       source.type_name,
       source.count,
       source.offset,
-      source.stride,
+      source.stride.unwrap_or(0),
     ) catch {
       error => {
         log_gltf_error(
@@ -75,23 +96,13 @@ fn read_primitive_indices(
   root : Json,
   buffers : Array[@ffi.ArrayBuffer?],
   primitive : Map[String, Json],
+  vertex_count~ : Int32,
 ) -> FixedArray[UInt32]? raise {
   guard primitive.get("indices") is Some(index) else { return None }
   let accessor_index : Int32 = @json.from_json(index)
-  guard resolve_accessor_source(root, buffers, accessor_index) is Some(source) else {
-    fail("invalid index accessor \{accessor_index}")
-  }
-  guard source.type_name == "SCALAR" && source.count > 0 else {
-    fail("expected non-empty SCALAR index accessor \{accessor_index}")
-  }
+  let source = resolve_accessor_source(root, buffers, accessor_index)
   Some(
-    read_indices(
-      source.buffer,
-      source.component_type,
-      source.count,
-      source.offset,
-      source.stride,
-    ) catch {
+    source.read_indices(vertex_count.reinterpret_as_uint()) catch {
       error => fail("indices \{accessor_index}: \{error.message()}")
     },
   )
