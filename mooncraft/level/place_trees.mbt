@@ -144,10 +144,16 @@ fn TreeSpecies::log(self : TreeSpecies) -> @block.Block {
 }
 
 ///|
+priv struct TreeSite {
+  mix : Double
+  snowy : Bool
+}
+
+///|
 priv struct TreeHabitat {
   biomes : Array[@biome.Biome]
   params : PlacementParams
-  species : (Double) -> TreeSpecies
+  species : (TreeSite) -> TreeSpecies
 }
 
 ///|
@@ -155,10 +161,10 @@ let tree_habitats : Array[TreeHabitat] = [
   {
     biomes: [@biome.Plains],
     params: plains_tree_params,
-    species: mix => {
-      if mix > 0.58 {
+    species: site => {
+      if site.mix > 0.58 {
         Birch
-      } else if mix < -0.62 {
+      } else if site.mix < -0.62 {
         Acacia
       } else {
         Oak
@@ -168,9 +174,9 @@ let tree_habitats : Array[TreeHabitat] = [
   {
     biomes: [@biome.Forest],
     params: forest_tree_params,
-    species: mix => {
-      match mix {
-        p if p > 0.45 => Spruce
+    species: site => {
+      match site.mix {
+        p if site.snowy || p > 0.45 => Spruce
         p if p > 0.1 => Birch
         p if p < -0.5 => Jungle
         _ => Oak
@@ -185,7 +191,7 @@ let tree_habitats : Array[TreeHabitat] = [
   {
     biomes: [@biome.River],
     params: river_tree_params,
-    species: mix => if mix > 0.4 { Jungle } else { Oak },
+    species: site => if site.mix > 0.4 { Jungle } else { Oak },
   },
   {
     biomes: [@biome.FrozenRiver],
@@ -208,7 +214,7 @@ fn can_place_tree_on_biome_surface(
   match biome {
     @biome.Desert | @biome.DesertLakes => base == palette.sand
     @biome.Beach | @biome.Ocean | @biome.DeepOcean => false
-    @biome.Mountains | @biome.WindsweptHills =>
+    @biome.Forest | @biome.Mountains | @biome.WindsweptHills =>
       base == palette.grass || base == palette.snow || base == palette.dirt
     _ => base == palette.grass || base == palette.dirt
   }
@@ -352,24 +358,32 @@ fn TreeHabitat::place_at(
   guard can_place_tree_on_biome_surface(terrain.surface_biome, base, palette) else {
     return
   }
-  let mix = world.noise.gen2d(wx.to_double() * 0.013, wz.to_double() * 0.013)
-  let species = (self.species)(mix)
+  let species = (self.species)({
+    mix: world.noise.gen2d(wx.to_double() * 0.013, wz.to_double() * 0.013),
+    snowy: base == palette.snow || freezes_surface_water(terrain.sample),
+  })
   let log = species.log()
   let tree : Array[TreeBlock] = []
-  @feature.place_oak_tree_genus(
-    (x, y, z, id) => tree.push({ x, y, z, id, }),
-    wx,
-    top,
-    wz,
-    filler_log=log,
-    fruiting=species is Oak,
-    seed=world.seed(),
-  )
-  // Reject the whole tree only at a physical world boundary, not a chunk edge.
+  let emit = (x, y, z, id) => tree.push({ x, y, z, id, })
+  match species {
+    Spruce => @feature.place_spruce_tree(emit, wx, top, wz, log, world.seed())
+    Oak | Birch | Acacia | Jungle =>
+      @feature.place_oak_tree_genus(
+        emit,
+        wx,
+        top,
+        wz,
+        filler_log=log,
+        fruiting=species is Oak,
+        seed=world.seed(),
+      )
+  }
+  // Respect world boundaries and reserved structures, never chunk edges.
   let world_top = world.max_y()
   guard !tree.any(block => {
     block.y > world_top ||
-    !world.is_column_generated(block.x >> SHIFT_X, block.z >> SHIFT_Z)
+    !world.is_column_generated(block.x >> SHIFT_X, block.z >> SHIFT_Z) ||
+    (world.kind is Finite && nether_spire_intersects(world, block.x, block.y, block.z))
   }) else {
     return
   }
@@ -392,7 +406,7 @@ fn place_biome_trees(
   columns : Array[TerrainColumnSample],
   palette : TerrainBlockPalette,
 ) -> Unit {
-  let radius = @feature.OAK_CANOPY_RADIUS
+  let radius = @feature.TREE_CANOPY_RADIUS
   let x0 = chunks[0].x * CHUNK_X_SIZE - radius
   let z0 = chunks[0].z * CHUNK_Z_SIZE - radius
   let x1 = x0 + CHUNK_X_SIZE + 2 * radius - 1

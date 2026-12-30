@@ -99,7 +99,7 @@ fn Block::unsafe_create_with_specified_id(
   Block::{
     name,
     id,
-    mining: mining_time(name, shape),
+    mining: mining_time(name, shape, material),
     state,
     occlusion_cull,
     inter_cull: same_block_cull,

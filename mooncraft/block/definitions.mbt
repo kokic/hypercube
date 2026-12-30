@@ -262,6 +262,7 @@ pub let blocks : Array[Block] = [
     category=@item.None,
   ),
   ..create_wheat_group(),
+  create_leaves("classic.spruce_leaves", "classic/spruce_leaves"),
 
   // glTF model block (demo): geometry is baked from ./assets/models/zombie.gltf
   // into the chunk mesh. "zombie" packs at its native 64x32 resolution in the
@@ -532,18 +533,23 @@ fn create_wheat_group() -> Array[Block] {
 }
 
 ///|
-fn create_oak_leaves_group() -> Array[Block] {
-  let leaves = Block::create_with_classic(
-    "oak_leaves",
-    ["oak_leaves"],
+fn create_leaves(name : String, texture : String) -> Block {
+  Block::create(
+    name,
+    [texture],
     material=Material::TintedLeaf,
     occlusion_cull=false,
     same_block_cull=false,
     opacity=0,
   )
-  let oak = leaves[0]
+}
+
+///|
+fn create_oak_leaves_group() -> Array[Block] {
+  let oak = create_leaves("oak_leaves", "oak_leaves")
   [
-    ..leaves,
+    oak,
+    create_leaves("classic.oak_leaves", "classic/oak_leaves"),
     {
       ..oak,
       name: "fruiting_oak_leaves",

@@ -68,12 +68,16 @@ priv enum MiningTime {
 }
 
 ///|
-fn mining_time(name : @schema.UniqueID, shape : Shape) -> MiningTime {
+fn mining_time(
+  name : @schema.UniqueID,
+  shape : Shape,
+  material : Material,
+) -> MiningTime {
   match name {
     "dirt" | "grass" | "pre-classic.grass" | "grass_snow" | "classic.grass_snow" |
     "grass_path" | "farmland" | "sand" | "classic.gravel" | "classic.snow" |
     "clay" => Loose
-    "oak_leaves" | "classic.oak_leaves" | "glass" => Fixed(0.24)
+    _ if material is TintedLeaf || name == "glass" => Fixed(0.24)
     "oak_planks" => Wood
     _ if is_log(name) || name == ContainerKind::Barrel.name() => Wood
     "obsidian" | "classic.obsidian" | "crying_obsidian" | "glowing_obsidian" =>

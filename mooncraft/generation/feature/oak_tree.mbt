@@ -16,7 +16,7 @@ fn feature_noise(
 
 ///|
 /// A destination column must consider roots up to this far beyond its edges.
-pub const OAK_CANOPY_RADIUS : Int32 = 2
+pub const TREE_CANOPY_RADIUS : Int32 = 2
 
 ///|
 pub fn place_oak_tree_genus(
@@ -57,8 +57,8 @@ pub fn place_oak_tree_genus(
     for ly in 1..<=6 {
       set_block(center_x, base_y + ly, center_z, filler_log_id)
     }
-    for lx in -OAK_CANOPY_RADIUS..<=OAK_CANOPY_RADIUS {
-      for lz in -OAK_CANOPY_RADIUS..<=OAK_CANOPY_RADIUS {
+    for lx in -TREE_CANOPY_RADIUS..<=TREE_CANOPY_RADIUS {
+      for lz in -TREE_CANOPY_RADIUS..<=TREE_CANOPY_RADIUS {
         guard !(lx == 0 && lz == 0) else { continue }
         set_block(center_x + lx, base_y + 4, center_z + lz, lower_leaf(lx, lz))
         set_block(center_x + lx, base_y + 5, center_z + lz, filler_leaves)
@@ -77,10 +77,10 @@ pub fn place_oak_tree_genus(
     for ly in 1..<=4 {
       set_block(center_x, base_y + ly, center_z, filler_log_id)
     }
-    for lx in -OAK_CANOPY_RADIUS..<=OAK_CANOPY_RADIUS {
-      for lz in -OAK_CANOPY_RADIUS..<=OAK_CANOPY_RADIUS {
+    for lx in -TREE_CANOPY_RADIUS..<=TREE_CANOPY_RADIUS {
+      for lz in -TREE_CANOPY_RADIUS..<=TREE_CANOPY_RADIUS {
         guard !(lx == 0 && lz == 0) else { continue }
-        guard !(lx.abs() == OAK_CANOPY_RADIUS && lz.abs() == OAK_CANOPY_RADIUS) else {
+        guard !(lx.abs() == TREE_CANOPY_RADIUS && lz.abs() == TREE_CANOPY_RADIUS) else {
           continue
         }
         set_block(center_x + lx, base_y + 2, center_z + lz, lower_leaf(lx, lz))

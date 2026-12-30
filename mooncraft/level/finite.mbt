@@ -77,24 +77,26 @@ fn ranges_overlap(
 }
 
 ///|
-fn chunk_intersects_nether_spire(world : World, chunk : Chunk) -> Bool {
+/// The blueprint writes its air cells too, so the entire volume is reserved.
+fn nether_spire_intersects(
+  world : World,
+  x : Int32,
+  y : Int32,
+  z : Int32,
+  width~ : Int32 = 1,
+  height~ : Int32 = 1,
+  depth~ : Int32 = 1,
+) -> Bool {
+  let min_xz = -(@structure.NETHER_SPIRE_SIZE / 2)
+  let max_xz = min_xz + @structure.NETHER_SPIRE_SIZE - 1
+  guard ranges_overlap(min_xz, max_xz, x, x + width - 1) &&
+    ranges_overlap(min_xz, max_xz, z, z + depth - 1) else {
+    return false
+  }
   let base_y = terrain_column(world, 0, 0).surface
-  let half = @structure.NETHER_SPIRE_SIZE / 2
-  let min_x = -half
-  let max_x = min_x + @structure.NETHER_SPIRE_SIZE - 1
-  let min_z = -half
-  let max_z = min_z + @structure.NETHER_SPIRE_SIZE - 1
   let min_y = base_y + @structure.NETHER_SPIRE_LAYER_Y_MIN
   let max_y = min_y + @structure.NETHER_SPIRE_HEIGHT - 1
-  let chunk_min_x = chunk.x * CHUNK_X_SIZE
-  let chunk_max_x = chunk_min_x + CHUNK_X_SIZE - 1
-  let chunk_min_y = chunk.y * CHUNK_Y_SIZE
-  let chunk_max_y = chunk_min_y + CHUNK_Y_SIZE - 1
-  let chunk_min_z = chunk.z * CHUNK_Z_SIZE
-  let chunk_max_z = chunk_min_z + CHUNK_Z_SIZE - 1
-  ranges_overlap(min_x, max_x, chunk_min_x, chunk_max_x) &&
-  ranges_overlap(min_y, max_y, chunk_min_y, chunk_max_y) &&
-  ranges_overlap(min_z, max_z, chunk_min_z, chunk_max_z)
+  ranges_overlap(min_y, max_y, y, y + height - 1)
 }
 
 ///|
@@ -117,7 +119,15 @@ fn place_nether_spire_in_chunk(world : World, chunk : Chunk) -> Unit {
 fn place_terrain_structures(world : World, chunks : Array[Chunk]) -> Unit {
   guard world.kind is WorldType::Finite else { return }
   for chunk in chunks {
-    if chunk_intersects_nether_spire(world, chunk) {
+    if nether_spire_intersects(
+      world,
+      chunk.x * CHUNK_X_SIZE,
+      chunk.y * CHUNK_Y_SIZE,
+      chunk.z * CHUNK_Z_SIZE,
+      width=CHUNK_X_SIZE,
+      height=CHUNK_Y_SIZE,
+      depth=CHUNK_Z_SIZE,
+    ) {
       place_nether_spire_in_chunk(world, chunk)
     }
   }
