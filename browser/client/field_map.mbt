@@ -5,16 +5,39 @@ pub struct FieldMapMarker {
 }
 
 ///|
+pub struct FieldMapWaymarks {
+  glyph : ReadOnlyArray[Int32]
+  color : String
+  cells : ReadOnlyArray[FieldMapMarker]
+}
+
+///|
 pub struct FieldMapView {
   size : Int32
   rgba : @ffi.Uint8Array
   heading : Double
   camp : FieldMapMarker?
+  waymarks : ReadOnlyArray[FieldMapWaymarks]
 }
 
 ///|
-fn GameRuntime::map_ink(self : GameRuntime, id : @schema.InternalID) -> Int32? {
+priv struct MapSurface {
+  ink : Int32?
+  waymark : @genus.Waymark?
+}
+
+///|
+fn GameRuntime::map_surface(self : GameRuntime, id : @schema.InternalID) -> MapSurface? {
   guard @block.lookup_by_internal_id(id) is Some(block) else { None }
+  let waymark = match block.shape {
+    Waymark(kind) => Some(kind)
+    _ => None
+  }
+  Some({ ink: self.map_ink(block), waymark, })
+}
+
+///|
+fn GameRuntime::map_ink(self : GameRuntime, block : @block.Block) -> Int32? {
   if block.is_water() {
     return Some(0x3983b5)
   }
@@ -46,7 +69,8 @@ fn GameRuntime::field_map(self : GameRuntime) -> FieldMapView {
   let left = pos[0].floor().to_int() - radius
   let top = pos[2].floor().to_int() - radius
   let rgba = @ffi.Uint8Array::new(size * size * 4)
-  let inks : Map[@schema.InternalID, Int32?] = Map([])
+  let surfaces : Map[@schema.InternalID, MapSurface?] = Map([])
+  let marks : Map[@genus.Waymark, Array[FieldMapMarker]] = Map([])
   let previous : FixedArray[Int32?] = FixedArray::make(size, None)
   for y in 0..<size {
     let wz = top + y
@@ -57,9 +81,13 @@ fn GameRuntime::field_map(self : GameRuntime) -> FieldMapView {
       previous[x] = height
       guard height is Some(h) &&
         @level.get_block_id(chunks.chunk_map, chunks.chunk_size, wx, h, wz) is Some(id) &&
-        inks.get_or_init(id, () => self.map_ink(id)) is Some(rgb) else {
+        surfaces.get_or_init(id, () => self.map_surface(id)) is Some(surface) else {
         continue x + 1, height
       }
+      if surface.waymark is Some(kind) {
+        marks.get_or_init(kind, () => []).push({ x, y })
+      }
+      guard surface.ink is Some(rgb) else { continue x + 1, height }
       // Relief lit from the northwest. A missing neighbor has no slope.
       let rise_n = (h - north.unwrap_or(h)).clamp(min=-2, max=2)
       let rise_w = (h - west.unwrap_or(h)).clamp(min=-2, max=2)
@@ -73,6 +101,19 @@ fn GameRuntime::field_map(self : GameRuntime) -> FieldMapView {
       continue x + 1, height
     }
   }
+  let waymarks = @genus.waymarks.filter_map(kind => {
+    guard marks.get(kind) is Some(cells) else { None }
+    let color = match kind {
+      Mine => "#c0e0ef"
+      Farm => "#ffe266"
+      Dock => "#69dbea"
+    }
+    Some(FieldMapWaymarks::{
+      glyph: kind.glyph(),
+      color,
+      cells: ReadOnlyArray::from_array(cells),
+    })
+  })
   let camp = self.player_runtime.camp_spawn().bind(cot => {
     let x = cot.x - left
     let y = cot.z - top
@@ -82,5 +123,5 @@ fn GameRuntime::field_map(self : GameRuntime) -> FieldMapView {
   // Yaw starts at east (+X) and increases towards south (+Z).
   let turn = 2.0 * @math.PI
   let angle = (self.player_runtime.yaw() + @math.PI * 0.5) % turn
-  { size, rgba, heading: (angle + turn) % turn, camp, }
+  { size, rgba, heading: (angle + turn) % turn, camp, waymarks, }
 }

@@ -49,7 +49,9 @@ pub fn build_ui_item_mesh(
       // Centre the housing rather than the handle on the hand and slot pivot.
       return center_item_mesh(mesh, 0.5F, 5.0F / 16, 0.5F, 1.25F)
     }
-    return center_item_mesh(mesh, 0.5F, 0.5F, 0.5F, 1)
+    // A thin board leaves room to enlarge its pixel inlay in the slot.
+    let scale = if definition is Some({ shape: Waymark(_), .. }) { 1.2F } else { 1.0F }
+    return center_item_mesh(mesh, 0.5F, 0.5F, 0.5F, scale)
   }
   // One column in a 2³ chunk.
   let data = Array::make(8, @schema.AIR_ID)

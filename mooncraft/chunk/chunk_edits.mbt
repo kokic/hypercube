@@ -42,23 +42,8 @@ pub(all) enum BlockEditError {
   OccupiedContainer
   Obstructed(@block.Shape)
   Door(DoorEditError)
-  UnsupportedLantern
-  UnsupportedTorch
-  UnsupportedWallMount
-  UnsupportedWheat
+  Unsupported(@block.Attachment)
 }
-
-///|
-pub const WHEAT_SUPPORT_HINT : String = "Wheat needs farmland underneath"
-
-///|
-pub const TORCH_SUPPORT_HINT : String = "A torch needs support underneath or on the wall behind it"
-
-///|
-pub const WALL_MOUNT_SUPPORT_HINT : String = "Attach ladders and trapdoors to a full wall face"
-
-///|
-pub const LANTERN_SUPPORT_HINT : String = "A lantern needs a full supporting face on the floor or ceiling"
 
 ///|
 pub const OCCUPIED_CONTAINER_HINT : String = "Empty the container first and let hot furnaces cool down"

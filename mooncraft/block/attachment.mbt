@@ -28,6 +28,7 @@ pub fn is_farmland(id : @schema.InternalID) -> Bool {
 pub enum Attachment {
   Wheat
   Door
+  StandingWaymark
   StandingLantern
   HangingLantern
   MountedTorch(@genus.TorchMount)
@@ -39,6 +40,7 @@ pub fn Block::attachment(self : Block) -> Attachment? {
   match self.shape {
     Plant(WheatShoot | WheatSprout | WheatHead | RipeWheat) => Some(Wheat)
     Door(panel) if !panel.is_upper => Some(Door)
+    Waymark(_) => Some(StandingWaymark)
     Lantern => Some(if self.state == 1 { HangingLantern } else { StandingLantern })
     shape if shape.is_torch() =>
       Some(MountedTorch(@genus.torch_mounts[self.state.reinterpret_as_int()]))
@@ -56,7 +58,7 @@ pub fn attachment(id : @schema.InternalID) -> Attachment? {
 /// The normal points from the supporting block towards the attachment.
 pub fn Attachment::face(self : Attachment) -> @shape.FaceName {
   match self {
-    Wheat | Door | StandingLantern => PosY
+    Wheat | Door | StandingWaymark | StandingLantern => PosY
     HangingLantern => NegY
     MountedTorch(mount) => mount.face
     WallMount(direction) => direction.face()
@@ -105,8 +107,9 @@ fn Block::covers_face(
   face : @shape.FaceName,
   footprint : @shape.Box,
 ) -> Bool {
-  // Rungs and moving panels may carry the player, but not other fixtures.
-  guard !(self.shape is (Ladder(_) | Trapdoor(_))) else { false }
+  // Breaking a support only removes its direct attachments. These fixtures
+  // must not carry another fixture even if a collision box reaches the edge.
+  guard !(self.shape is (Ladder(_) | Trapdoor(_) | Waymark(_))) else { false }
   // Both tiers meet on the back of a stair. Neither box alone spans it.
   if self.shape is Stairs &&
     @genus.HorizontalFacing::source_face_for_world_face(face, self.state) is NegX {

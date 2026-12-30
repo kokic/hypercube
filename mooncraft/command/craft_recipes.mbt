@@ -31,6 +31,17 @@ let craft_recipes : Map[String, @player.CraftRecipe] = {
   add([ingredient("oak_planks", 2)], block("oak_trapdoor", 1))
   add([ingredient("oak_planks", 4)], block("oak_door", 1))
   add([ingredient("oak_planks", 5)], block("camp_cot", 1))
+  for kind in @block.waymarks {
+    let material = match kind {
+      Mine => "stone"
+      Farm => "oak_leaves"
+      Dock => "sand"
+    }
+    add(
+      [ingredient("oak_planks", 2), ingredient(material, 1)],
+      block(kind.name(), 1),
+    )
+  }
   add(
     [ingredient("oak_planks", 6)],
     @player.InventoryStack::new(@item.SKIFF, @item.Item),

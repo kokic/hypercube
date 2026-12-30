@@ -64,19 +64,49 @@ function createRecipeRow({ product, materials }, textures, onCraft) {
   };
 }
 
-function drawFieldMap(panel, { size, rgba, heading, camp }) {
-  const canvas = panel.querySelector("canvas");
+function drawWaymarks(canvas, waymarks, width, position) {
+  canvas.style.display = waymarks.length ? "" : "none";
+  if (!waymarks.length) return;
+  // Keep each two-pixel glyph texel at least one CSS pixel on small maps.
+  const span = Math.min(width, 2 * canvas.parentElement.clientWidth);
+  // Pad the overlay, not the projection, so symbols on the rim stay whole.
+  const padding = Math.max(...waymarks.map(({ glyph }) => glyph.length + 2));
+  canvas.width = canvas.height = span + 2 * padding;
+  canvas.style.width = canvas.style.height = `${canvas.width / span * 100}%`;
+  const ctx = canvas.getContext("2d");
+  const center = (index) => Math.round(canvas.width / 2 + position(index) * span / width);
+  for (const { glyph, color, cells } of waymarks) {
+    const path = new Path2D();
+    const n = glyph.length;
+    for (let row = 0; row < n; row += 1) {
+      for (let col = 0; col < n; col += 1) {
+        if (glyph[row] & (1 << (n - 1 - col))) path.rect(2 * col - n, 2 * row - n, 2, 2);
+      }
+    }
+    for (const { x, y } of cells) {
+      ctx.setTransform(1, 0, 0, 1, center(x), center(y));
+      ctx.fillStyle = "#24212a";
+      ctx.fillRect(-n - 2, -n - 2, 2 * n + 4, 2 * n + 4);
+      ctx.fillStyle = color;
+      ctx.fill(path);
+    }
+  }
+}
+
+function drawFieldMap(panel, { size, rgba, heading, camp, waymarks }) {
+  const canvas = panel.querySelector(".terrain");
   canvas.width = canvas.height = size;
   const pixels = new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength);
   canvas.getContext("2d").putImageData(new ImageData(pixels, size), 0, 0);
 
   const overlay = panel.querySelector("svg");
   overlay.querySelector(".player").setAttribute("transform", `rotate(${heading * 180 / Math.PI})`);
+  const width = overlay.viewBox.baseVal.width;
+  const position = (index) => ((index + 0.5) / size - 0.5) * width;
+  drawWaymarks(panel.querySelector(".waymarks"), waymarks, width, position);
   const marker = overlay.querySelector(".camp");
   marker.style.display = camp ? "" : "none";
   if (!camp) return;
-  const width = overlay.viewBox.baseVal.width;
-  const position = (index) => ((index + 0.5) / size - 0.5) * width;
   const y = position(camp.y);
   marker.setAttribute("transform", `translate(${position(camp.x)} ${y})`);
   // Keep the pin on the exact cell, but point the tent away from the player and edges.
@@ -157,6 +187,12 @@ function createInventoryUI({
         position: relative;
         aspect-ratio: 1;
         background: #e6d9ba;
+      }
+      .mc-inventory .map-sheet .waymarks {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
       }
       .mc-inventory .map-sheet svg {
         position: absolute;
@@ -406,7 +442,8 @@ function createInventoryUI({
     <div class="panel field-map" hidden>
       <strong class="map-title">Field Map<span aria-label="North up">N ↑</span></strong>
       <div class="map-sheet">
-        <canvas aria-label="Nearby terrain"></canvas>
+        <canvas class="terrain" aria-label="Nearby terrain"></canvas>
+        <canvas class="waymarks" aria-label="Exposed waymarks"></canvas>
         <svg viewBox="-256 -256 512 512" stroke="#24212a" stroke-width="3" stroke-linejoin="round">
           <g class="camp" fill="#ffbc4c">
             <title>Camp</title>

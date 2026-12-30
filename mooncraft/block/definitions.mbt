@@ -1,4 +1,7 @@
 ///|
+pub using @genus {type Waymark, waymarks}
+
+///|
 let log_species : Array[String] = [
   "oak", "dark_oak", "birch", "acacia", "jungle", "spruce",
 ]
@@ -274,6 +277,19 @@ pub let blocks : Array[Block] = [
 
   create_sapling(Spruce, "classic.spruce_sapling", "classic/spruce_sapling"),
   ..create_panel_group("oak_trapdoor", panel => Trapdoor(panel)),
+  ..waymarks.iter().flat_map(kind => {
+    let symbol = match kind {
+      Mine => "light_gray_wool"
+      Farm => "yellow_wool"
+      Dock => "cyan_wool"
+    }
+    create_facing_group(
+      kind.name(),
+      [symbol, "gray_wool", "classic/oak_planks"],
+      facing=Horizontal,
+      shape=Shape::Waymark(kind),
+    ).iter()
+  }).to_array(),
 
   // glTF model block (demo): geometry is baked from ./assets/models/zombie.gltf
   // into the chunk mesh. "zombie" packs at its native 64x32 resolution in the

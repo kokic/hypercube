@@ -7,6 +7,29 @@ priv struct BoxPart {
 }
 
 ///|
+/// Rotate a box authored in sixteenths with its front towards +X.
+fn HorizontalFacing::box(
+  self : HorizontalFacing,
+  x0 : Float,
+  x1 : Float,
+  y0 : Float,
+  y1 : Float,
+  z0 : Float,
+  z1 : Float,
+) -> @shape.Box {
+  let (x0, x1, z0, z1) = match self {
+    PosX => (x0, x1, z0, z1)
+    NegX => (16.0F - x1, 16.0F - x0, 16.0F - z1, 16.0F - z0)
+    PosZ => (16.0F - z1, 16.0F - z0, x0, x1)
+    NegZ => (z0, z1, 16.0F - x1, 16.0F - x0)
+  }
+  {
+    min: [x0 / 16, y0 / 16, z0 / 16],
+    max: [x1 / 16, y1 / 16, z1 / 16],
+  }
+}
+
+///|
 fn part_bounds(parts : Array[BoxPart]) -> Array[@shape.Box] {
   parts.map(part => part.box)
 }

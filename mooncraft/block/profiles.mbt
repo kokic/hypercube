@@ -214,6 +214,22 @@ let camp_cot_profile : BlockProfile = {
 }
 
 ///|
+let waymark_profiles : Map[@genus.Waymark, BlockProfile] = {
+  let profiles = Map([])
+  for kind in @genus.waymarks {
+    profiles[kind] = BlockProfile::{
+      model: kind.model(),
+      collision_boxes: @genus.waymark_boxes,
+      raycast_boxes: @genus.waymark_boxes,
+      outline_boxes: @genus.waymark_boxes,
+      selectable: true,
+      raycast_mode: Bounds,
+    }
+  }
+  profiles
+}
+
+///|
 let lantern_profile : BlockProfile = {
   model: @genus.lantern_model,
   collision_boxes: @genus.lantern_boxes,
@@ -292,6 +308,7 @@ fn profile_by_block(block : Block) -> BlockProfile {
     Shape::Door(_) => door_profile
     Shape::Ladder(_) => ladder_profile
     Shape::CampCot => camp_cot_profile
+    Shape::Waymark(kind) => waymark_profiles[kind]
     Shape::Lantern => lantern_profile
     Shape::Liquid => liquid_profile
     Shape::Cactus => cactus_profile

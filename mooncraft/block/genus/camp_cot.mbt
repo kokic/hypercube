@@ -13,16 +13,7 @@ fn camp_cot_parts(direction : HorizontalFacing) -> Array[BoxPart] {
     texture : @shape.FaceName,
     shade : Float,
   ) -> Unit {
-    let (x0, x1, z0, z1) = match direction {
-      PosX => (x0, x1, z0, z1)
-      NegX => (16.0F - x1, 16.0F - x0, 16.0F - z1, 16.0F - z0)
-      PosZ => (16.0F - z1, 16.0F - z0, x0, x1)
-      NegZ => (z0, z1, 16.0F - x1, 16.0F - x0)
-    }
-    let box = @shape.Box::{
-      min: [x0 / 16, y0 / 16, z0 / 16],
-      max: [x1 / 16, y1 / 16, z1 / 16],
-    }
+    let box = direction.box(x0, x1, y0, y1, z0, z1)
     parts.push({ box, texture, shade, uv: None })
   }
 

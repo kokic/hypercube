@@ -2,7 +2,6 @@
 pub enum DoorEditError {
   Occupied
   Incomplete
-  Unsupported
   Protected
 }
 
@@ -11,19 +10,20 @@ pub fn DoorEditError::to_string(self : DoorEditError) -> String {
   match self {
     Occupied => "A door needs two empty spaces"
     Incomplete => "Place both matching halves of a door together"
-    Unsupported => "A door needs solid support underneath"
     Protected => "Remove the door first"
   }
 }
 
 ///|
-fn unsupported(fixture : @block.Attachment) -> BlockEditError {
+pub fn support_hint(fixture : @block.Attachment) -> String {
   match fixture {
-    Wheat => UnsupportedWheat
-    Door => Door(Unsupported)
-    StandingLantern | HangingLantern => UnsupportedLantern
-    MountedTorch(_) => UnsupportedTorch
-    WallMount(_) => UnsupportedWallMount
+    Wheat => "Wheat needs farmland underneath"
+    Door => "A door needs solid support underneath"
+    StandingWaymark => "A waymark needs a full supporting face underneath"
+    StandingLantern | HangingLantern =>
+      "A lantern needs a full supporting face on the floor or ceiling"
+    MountedTorch(_) => "A torch needs support underneath or on the wall behind it"
+    WallMount(_) => "Attach ladders and trapdoors to a full wall face"
   }
 }
 
@@ -138,7 +138,7 @@ fn StructureWrites::resolve(
         // containers, which must be present in the incoming writes.
         guard chunk.world.contains_y(y) &&
           (!reset || y == @level.design_surface_height()) else {
-          return Err(unsupported(fixture))
+          return Err(Unsupported(fixture))
         }
         guard @level.get_block_id(chunk.chunk_map, chunk.chunk_size, x, y, z)
           is Some(id) else {
@@ -148,7 +148,7 @@ fn StructureWrites::resolve(
       }
     }
     guard fixture.supported_by(support) else {
-      return Err(unsupported(fixture))
+      return Err(Unsupported(fixture))
     }
   }
   Ok(())

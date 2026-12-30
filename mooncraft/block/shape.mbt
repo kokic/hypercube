@@ -13,6 +13,7 @@ pub enum Shape {
   Trapdoor(@genus.HingedPanel)
   Door(@genus.Door)
   CampCot
+  Waymark(@genus.Waymark)
   Lantern
   Ladder(@genus.HorizontalFacing)
   Liquid
