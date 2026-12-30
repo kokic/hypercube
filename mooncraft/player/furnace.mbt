@@ -5,9 +5,6 @@ const SMELT_TICKS : Int32 = 5 * @level.TICKS_PER_SECOND
 const LOG_BURN_TICKS : Int32 = 30 * @level.TICKS_PER_SECOND
 
 ///|
-let furnace_glass : InventoryStack = InventoryStack::new("glass", Block)
-
-///|
 priv enum FurnaceIndex {
   Input
   Fuel
@@ -35,11 +32,10 @@ priv struct FurnaceFuel {
 #derive(Debug)
 pub struct FurnaceInventory {
   pos : @schema.BlockPos
-  priv input : InventoryStack?
+  priv input : FurnaceInput?
   priv fuel : FurnaceFuel?
   priv output : InventoryStack?
   priv burn_ticks : Int32
-  priv work_ticks : Int32
 }
 
 ///|
@@ -47,7 +43,7 @@ pub extend FurnaceInventory with Debug::{to_repr}
 
 ///|
 pub fn FurnaceInventory::empty(pos : @schema.BlockPos) -> FurnaceInventory {
-  { pos, input: None, fuel: None, output: None, burn_ticks: 0, work_ticks: 0, }
+  { pos, input: None, fuel: None, output: None, burn_ticks: 0, }
 }
 
 ///|
@@ -66,7 +62,7 @@ fn FurnaceInventory::slot(
   index : FurnaceIndex,
 ) -> InventoryStack? {
   match index {
-    Input => self.input
+    Input => self.input.map(FurnaceInput::stack)
     Fuel => self.fuel.map(fuel => fuel.stack)
     Output => self.output
   }
@@ -80,8 +76,13 @@ pub fn FurnaceInventory::slots(
 }
 
 ///|
+fn FurnaceInventory::work_ticks(self : FurnaceInventory) -> Int32 {
+  self.input.map_or(0, input => input.work_ticks)
+}
+
+///|
 pub fn FurnaceInventory::progress(self : FurnaceInventory) -> Double {
-  self.work_ticks.to_double() / SMELT_TICKS.to_double()
+  self.work_ticks().to_double() / SMELT_TICKS.to_double()
 }
 
 ///|
@@ -97,11 +98,11 @@ fn FurnaceInventory::with_slot(
 ) -> FurnaceInventory? {
   match index {
     Input => {
-      guard slot is Some(stack) else {
-        return Some({ ..self, input: None, work_ticks: 0, })
-      }
-      guard stack.target is KnownBlock("sand") else { return None }
-      Some({ ..self, input: slot, })
+      guard slot is Some(stack) else { return Some({ ..self, input: None, }) }
+      FurnaceInput::parse(stack, self.input).map(input => {
+        ..self,
+        input: Some(input),
+      })
     }
     Fuel => {
       guard slot is Some(stack) else { return Some({ ..self, fuel: None, }) }
@@ -112,12 +113,7 @@ fn FurnaceInventory::with_slot(
       }
       Some({ ..self, fuel: Some({ stack, ticks, }), })
     }
-    Output => {
-      if slot is Some(stack) && !stack.same_item(furnace_glass) {
-        return None
-      }
-      Some({ ..self, output: slot, })
-    }
+    Output => Some({ ..self, output: slot, })
   }
 }
 
@@ -144,52 +140,40 @@ fn PlayerRuntime::interact_furnace(
 }
 
 ///|
-fn FurnaceInventory::processable_input(
-  self : FurnaceInventory,
-) -> InventoryStack? {
-  if self.output is Some(stack) && stack.count == stack.stack_limit() {
-    None
-  } else {
-    self.input
-  }
-}
-
-///|
 /// Advance to the next fuel or recipe boundary. Lit fuel burns even when
-/// blocked; unfinished work stays with the sand until the slot is emptied.
+/// blocked; unfinished work stays with the current material, not the slot.
 pub fn FurnaceInventory::advance(
   self : FurnaceInventory,
   ticks : Int32,
 ) -> FurnaceInventory? {
   guard ticks > 0 else { None }
   for state = self, left = ticks; left > 0; {
-    let input = state.processable_input()
+    let batch = state.batch()
     let lit = if state.is_lit() {
       state
     } else {
-      guard input is Some(_) && state.fuel is Some(fuel) else {
+      guard batch is Some(_) && state.fuel is Some(fuel) else {
         return if left == ticks { None } else { Some(state) }
       }
       let remaining = fuel.stack.consume_one().map(stack => { ..fuel, stack, })
       { ..state, fuel: remaining, burn_ticks: fuel.ticks, }
     }
-    guard input is Some(sand) else {
+    guard batch is Some({ input, output, }) else {
       return Some({ ..lit, burn_ticks: (lit.burn_ticks - left).max(0), })
     }
-    let spent = left.min(lit.burn_ticks).min(SMELT_TICKS - lit.work_ticks)
+    let spent = left.min(lit.burn_ticks).min(SMELT_TICKS - input.work_ticks)
     let burn_ticks = lit.burn_ticks - spent
-    let work_ticks = lit.work_ticks + spent
+    let work_ticks = input.work_ticks + spent
     if work_ticks < SMELT_TICKS {
-      continue { ..lit, burn_ticks, work_ticks, }, left - spent
+      let pending = Some({ ..input, work_ticks, })
+      continue { ..lit, input: pending, burn_ticks, }, left - spent
     }
-    let count = lit.output.map_or(0, stack => stack.count) + 1
-    let finished = {
-      ..lit,
-      input: sand.consume_one(),
-      output: Some({ ..furnace_glass, count, }),
-      burn_ticks,
-      work_ticks: 0,
+    let remaining = if input.count == 1 {
+      None
+    } else {
+      Some({ ..input, count: input.count - 1, work_ticks: 0, })
     }
+    let finished = { ..lit, input: remaining, output: Some(output), burn_ticks, }
     continue finished, left - spent
   } nobreak {
     Some(state)

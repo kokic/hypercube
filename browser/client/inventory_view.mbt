@@ -31,6 +31,7 @@ pub struct InventorySlotView {
 
 ///|
 pub struct FurnaceView {
+  label : String
   progress : Double
   burn_seconds : Double
 }
@@ -101,6 +102,31 @@ fn GameRuntime::inventory_view(self : GameRuntime) -> InventoryView {
 }
 
 ///|
+fn smelting_label(recipe : @player.SmeltingRecipe) -> String {
+  let input = @i18n.item_display_name(recipe.material.target.name())
+  let output = @i18n.item_display_name(recipe.product.target.name())
+  let count = recipe.product.count
+  let amount = if count == 1 { "" } else { " ×\{count}" }
+  "\{input} → \{output}\{amount}"
+}
+
+///|
+let smelting_menu : String = @player.smelting_recipes
+  .iter()
+  .map(smelting_label)
+  .join(" · ")
+
+///|
+fn furnace_label(status : @player.SmeltingStatus) -> String {
+  match status {
+    Idle => "\{smelting_menu} · Fuel: Planks / Logs"
+    OutputBlocked(recipe) => "\{smelting_label(recipe)} · Take output first"
+    NeedsFuel(recipe) => "\{smelting_label(recipe)} · Add planks / logs"
+    Smelting(recipe) => "\{smelting_label(recipe)} · Smelting"
+  }
+}
+
+///|
 fn ContainerView::new(contents : @player.ContainerInventory) -> ContainerView {
   let title = @i18n.item_display_name(contents.kind().name())
   match contents {
@@ -109,6 +135,7 @@ fn ContainerView::new(contents : @player.ContainerInventory) -> ContainerView {
       title,
       slots: slot_views(furnace.slots()),
       furnace: Some({
+        label: furnace_label(furnace.status()),
         progress: furnace.progress(),
         burn_seconds: furnace.burn_seconds(),
       }),

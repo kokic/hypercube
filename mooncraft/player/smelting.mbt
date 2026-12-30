@@ -1,0 +1,89 @@
+///|
+#derive(Debug)
+pub struct SmeltingRecipe {
+  material : InventoryStack
+  product : InventoryStack
+}
+
+///|
+fn SmeltingRecipe::new(
+  material : String,
+  product : String,
+  count~ : Int32 = 1,
+) -> SmeltingRecipe {
+  {
+    material: InventoryStack::new(material, Block),
+    product: InventoryStack::new(product, Block, count~),
+  }
+}
+
+///|
+pub let smelting_recipes : ReadOnlyArray[SmeltingRecipe] = [
+  SmeltingRecipe::new("sand", "glass"),
+  SmeltingRecipe::new("clay", "bricks", count=2),
+]
+
+///|
+#derive(Debug)
+priv struct FurnaceInput {
+  recipe : SmeltingRecipe
+  count : Int32
+  work_ticks : Int32
+}
+
+///|
+fn FurnaceInput::stack(self : FurnaceInput) -> InventoryStack {
+  { ..self.recipe.material, count: self.count, }
+}
+
+///|
+fn FurnaceInput::parse(
+  stack : InventoryStack,
+  previous : FurnaceInput?,
+) -> FurnaceInput? {
+  if previous is Some(input) && stack.same_item(input.recipe.material) {
+    return Some({ ..input, count: stack.count, })
+  }
+  smelting_recipes
+  .iter()
+  .find_first(recipe => stack.same_item(recipe.material))
+  .map(recipe => { recipe, count: stack.count, work_ticks: 0, })
+}
+
+///|
+priv struct SmeltingBatch {
+  input : FurnaceInput
+  output : InventoryStack
+}
+
+///|
+/// Reserve room for the entire yield before lighting fuel or advancing work.
+fn FurnaceInventory::batch(self : FurnaceInventory) -> SmeltingBatch? {
+  guard self.input is Some(input) else { None }
+  let product = input.recipe.product
+  guard self.output is Some(stack) else {
+    return Some({ input, output: product, })
+  }
+  let count = stack.count + product.count
+  guard stack.same_item(product) && count <= product.stack_limit() else { None }
+  Some({ input, output: { ..product, count, }, })
+}
+
+///|
+pub(all) enum SmeltingStatus {
+  Idle
+  OutputBlocked(SmeltingRecipe)
+  NeedsFuel(SmeltingRecipe)
+  Smelting(SmeltingRecipe)
+}
+
+///|
+pub fn FurnaceInventory::status(self : FurnaceInventory) -> SmeltingStatus {
+  guard self.input is Some(input) else { Idle }
+  guard self.batch() is Some(_) else { OutputBlocked(input.recipe) }
+  if !self.is_lit() && self.fuel is None {
+    NeedsFuel(input.recipe)
+  } else {
+    Smelting(input.recipe)
+  }
+}

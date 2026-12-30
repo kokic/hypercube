@@ -300,14 +300,14 @@ function createInventoryUI({
       <div class="slots">
         <strong class="section-label">Barrel</strong>
         <div class="furnace">
-          <strong>Sand → Glass · Fuel: Planks / Logs</strong>
+          <strong></strong>
           <div class="furnace-cell">Input</div>
           <div class="furnace-cell">Fuel</div>
           <div class="smelting">
             Burn left: <span></span>
             <div><progress aria-label="Smelting progress" value="0"></progress>→</div>
           </div>
-          <div class="furnace-cell" title="Select an empty slot or a glass stack. Right-click to take half.">Take only</div>
+          <div class="furnace-cell" title="Select an empty slot or a matching stack. Right-click to take half.">Take only</div>
         </div>
         <strong class="section-label">Inventory</strong>
       </div>
@@ -329,6 +329,7 @@ function createInventoryUI({
   const containerTitle = host.querySelector(".container-title");
   const [barrelLabel, inventoryLabel] = grid.querySelectorAll(".section-label");
   const furnacePanel = grid.querySelector(".furnace");
+  const furnaceLabel = furnacePanel.querySelector("strong");
   const furnaceCells = furnacePanel.querySelectorAll(".furnace-cell");
   const progress = furnacePanel.querySelector("progress");
   const burnTime = furnacePanel.querySelector(".smelting span");
@@ -512,6 +513,7 @@ function createInventoryUI({
     }
     const furnace = snapshot.container?.furnace;
     if (furnace) {
+      if (furnaceLabel.textContent !== furnace.label) furnaceLabel.textContent = furnace.label;
       if (progress.value !== furnace.progress) progress.value = furnace.progress;
       const remaining = `${Math.ceil(furnace.burn_seconds)}s`;
       if (burnTime.textContent !== remaining) burnTime.textContent = remaining;
