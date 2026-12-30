@@ -3,7 +3,10 @@ priv struct SectionMeshes {
   mut mesh_min_y : Int32
   mut mesh_max_y : Int32
   dirty_sections : @hashmap.HashMap[String, ChunkSection]
-  rendered_sections : @hashmap.HashMap[String, ChunkSection]
+  rendered_by_chunk : @hashmap.HashMap[
+    String,
+    @hashmap.HashMap[String, ChunkSection],
+  ]
   dirty_colors : @hashmap.HashMap[String, ChunkSection]
 }
 
@@ -27,12 +30,12 @@ fn ChunkRuntime::remove_chunk_sections(
   self : ChunkRuntime,
   chunk_key : String,
 ) -> Unit {
+  self.meshes.rendered_by_chunk.remove(chunk_key)
   for sx in 0..<self.sections_per_axis {
     for sy in 0..<self.sections_per_axis {
       for sz in 0..<self.sections_per_axis {
         let key = section_key(chunk_key, sx, sy, sz)
         self.meshes.dirty_sections.remove(key)
-        self.meshes.rendered_sections.remove(key)
         self.meshes.dirty_colors.remove(key)
       }
     }
@@ -52,8 +55,7 @@ fn ChunkRuntime::mark_section_by_world(
   let sx = address.x / self.section_size
   let sy = address.y / self.section_size
   let sz = address.z / self.section_size
-  let section = ChunkSection::{ chunk_key, x: sx, y: sy, z: sz, }
-  self.meshes.dirty_sections[section_key(chunk_key, sx, sy, sz)] = section
+  self.mark_section_dirty(chunk_key, sx, sy, sz)
 }
 
 ///|
@@ -88,14 +90,26 @@ fn ChunkRuntime::mark_section_dirty(
   sy : Int32,
   sz : Int32,
 ) -> Unit {
-  let section = ChunkSection::{ chunk_key, x: sx, y: sy, z: sz, }
-  guard self.section_in_mesh_window(section) else { return }
   let key = section_key(chunk_key, sx, sy, sz)
-  guard self.section_has_non_air(section) ||
-    self.meshes.rendered_sections.contains(key) else {
-    return
+  guard !self.meshes.dirty_sections.contains(key) else { return }
+  let section = ChunkSection::{ chunk_key, x: sx, y: sy, z: sz, }
+  if self.meshes.is_rendered(chunk_key, key) ||
+    (self.section_in_mesh_window(section) && self.section_has_non_air(section)) {
+    self.meshes.dirty_sections[key] = section
   }
-  self.meshes.dirty_sections[key] = section
+}
+
+///|
+/// The height window limits first uploads. Published geometry stays drawable
+/// until column eviction, even when the replacement section is entirely air.
+fn SectionMeshes::is_rendered(
+  self : SectionMeshes,
+  chunk_key : String,
+  key : String,
+) -> Bool {
+  self.rendered_by_chunk
+  .get(chunk_key)
+  .map_or(false, sections => sections.contains(key))
 }
 
 ///|
@@ -144,7 +158,8 @@ fn ChunkRuntime::refresh_mesh_window(
   }
   for key in self.meshes.dirty_sections.keys().to_array() {
     guard self.meshes.dirty_sections.get(key) is Some(section) else { continue }
-    if !self.section_in_mesh_window(section) {
+    if !self.meshes.is_rendered(section.chunk_key, key) &&
+      !self.section_in_mesh_window(section) {
       self.meshes.dirty_sections.remove(key)
     }
   }
@@ -228,11 +243,10 @@ fn ChunkRuntime::mark_column_chunks_dirty(
 /// Mark every resident section dirty and re-light loaded columns. Used after a
 /// wholesale region rewrite where per-voxel notifications are impractical.
 pub fn ChunkRuntime::invalidate_loaded_sections(self : ChunkRuntime) -> Unit {
-  for key in self.meshes.rendered_sections.keys().to_array() {
-    guard self.meshes.rendered_sections.get(key) is Some(section) else {
-      continue
+  for sections in self.meshes.rendered_by_chunk.values() {
+    for key, section in sections {
+      self.meshes.dirty_sections[key] = section
     }
-    self.meshes.dirty_sections[key] = section
   }
   for column_key in self.streaming.loaded_columns.keys() {
     let (x, z) = @level.chunk_xz_by_chunk_column_key(column_key)
@@ -248,7 +262,7 @@ fn SectionMeshes::new(min_y : Int32, max_y : Int32) -> SectionMeshes {
     mesh_min_y: min_y,
     mesh_max_y: max_y,
     dirty_sections: @hashmap.HashMap([]),
-    rendered_sections: @hashmap.HashMap([]),
+    rendered_by_chunk: @hashmap.HashMap([]),
     dirty_colors: @hashmap.HashMap([]),
   }
 }

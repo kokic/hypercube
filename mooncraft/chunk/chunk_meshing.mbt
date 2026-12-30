@@ -94,12 +94,10 @@ fn ChunkRuntime::build_mesh_command(
 ) -> ChunkMeshCommand {
   let entry = self.section_entry(section)
   let half = self.section_size.to_double() * 0.5
-  self.meshes.rendered_sections[section_key(
-    section.chunk_key,
-    section.x,
-    section.y,
-    section.z,
-  )] = section
+  let sections = self.meshes.rendered_by_chunk.get_or_init(section.chunk_key, () => {
+    @hashmap.HashMap([])
+  })
+  sections[section_key(section.chunk_key, section.x, section.y, section.z)] = section
   {
     chunk_key: section.chunk_key,
     x: section.x,
@@ -119,15 +117,12 @@ fn ChunkRuntime::build_recolor_commands(
   relit_chunks : Array[String],
   mesh_updates : Array[ChunkMeshCommand],
 ) -> Array[ChunkRecolorCommand] {
-  let relit : @hashmap.HashMap[String, Bool] = @hashmap.HashMap([])
-  for key in relit_chunks {
-    relit[key] = true
-  }
-  if relit.length() > 0 {
-    for key, section in self.meshes.rendered_sections {
-      if relit.contains(section.chunk_key) {
-        self.meshes.dirty_colors[key] = section
-      }
+  for chunk_key in relit_chunks {
+    guard self.meshes.rendered_by_chunk.get(chunk_key) is Some(sections) else {
+      continue
+    }
+    for key, section in sections {
+      self.meshes.dirty_colors[key] = section
     }
   }
   for command in mesh_updates {

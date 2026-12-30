@@ -70,8 +70,11 @@ fn ChunkRuntime::refresh_lights(self : ChunkRuntime) -> Array[String] {
         continue
       }
       let (x, y, z) = @level.chunk_xyz_by_chunk_key(key)
-      if y * self.chunk_size > self.meshes.mesh_max_y ||
-        (y + 1) * self.chunk_size <= self.meshes.mesh_min_y {
+      if !self.meshes.rendered_by_chunk.contains(key) &&
+        (
+          y * self.chunk_size > self.meshes.mesh_max_y ||
+          (y + 1) * self.chunk_size <= self.meshes.mesh_min_y
+        ) {
         self.lighting.pending_light_chunks.remove(key)
         continue
       }

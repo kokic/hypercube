@@ -57,7 +57,6 @@ fn ChunkRuntime::take_dirty_sections(
             continue
           }
           self.meshes.dirty_sections.remove(key)
-          guard self.section_in_mesh_window(section) else { continue }
           sections.push(section)
           remaining = remaining - 1
         }

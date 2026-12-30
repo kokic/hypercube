@@ -24,6 +24,6 @@ pub const CHUNK_MESH_BUDGET : Int32 = 8
 const LIGHT_WORK_BUDGET : Int32 = 262144
 
 ///|
-/// Vertical block radius kept mesh-resident around the player. Terrain data
-/// remains in `chunk_map`; sections outside this window are built on demand.
+/// Vertical radius for first mesh uploads. Already published sections stay
+/// resident and receive edits until their column is evicted.
 pub const VERTICAL_MESH_RADIUS : Int32 = 48
