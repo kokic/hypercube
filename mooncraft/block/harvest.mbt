@@ -5,6 +5,22 @@ pub struct HarvestItem {
 }
 
 ///|
+pub struct BerryPick {
+  shoot : @schema.InternalID
+  berries : @item.Item
+}
+
+///|
+pub fn pick_berries(id : @schema.InternalID) -> BerryPick? {
+  guard lookup_by_internal_id(id) is Some(block) &&
+    block.shape is Plant(RipeBerryBush) else { None }
+  Some({
+    shoot: block.internal_id(state=0),
+    berries: @item.lookup_by_name("sweet_berries").unwrap(),
+  })
+}
+
+///|
 priv struct Harvestable {
   placed : Block
   base : Block

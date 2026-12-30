@@ -153,6 +153,19 @@ fn GameRuntime::apply_use_action(
 }
 
 ///|
+fn GameRuntime::change_block(
+  self : GameRuntime,
+  interaction : @level.BlockInteraction,
+  pos : @schema.BlockPos,
+  id : @schema.InternalID,
+) -> Bool {
+  guard interaction.set_block_id(pos, id) is Some(keys) &&
+    !keys.is_empty() else { false }
+  self.chunk_runtime.mark_block_changed(pos.x, pos.y, pos.z)
+  true
+}
+
+///|
 fn GameRuntime::apply_use_on_action(
   self : GameRuntime,
   action : @item.UseOnAction,
@@ -164,10 +177,7 @@ fn GameRuntime::apply_use_on_action(
     if @block.door_pair(id) is Some(door) {
       return self.chunk_runtime.edit_door(pos, door, Install(interaction))
     }
-    guard interaction.set_block_id(pos, id) is Some(keys) &&
-      !keys.is_empty() else { false }
-    self.chunk_runtime.mark_block_changed(pos.x, pos.y, pos.z)
-    true
+    self.change_block(interaction, pos, id)
   })
   for i, change in changes {
     let pos = change.position
@@ -184,13 +194,6 @@ fn GameRuntime::apply_use_on_action(
         Bucket
       }
       Replaced(held_item=None) => Tool
-      Picked(item) => {
-        if inventory.game_mode == "survival" {
-          let stack = @player.InventoryStack::new(item.name, item.category)
-          self.spawn_drop(stack, pos.x, pos.y, pos.z)
-        }
-        Tool
-      }
     }
     if i == 0 {
       self.start_hand_action(kind, inventory)
@@ -257,6 +260,15 @@ fn GameRuntime::interact(self : GameRuntime, secondary : Bool) -> Unit {
       if self.chunk_runtime.set_block(pos.x, pos.y, pos.z, id) {
         self.start_hand_action(Tool, inventory)
       }
+      return
+    }
+    if @block.pick_berries(hit.internal_id) is Some({ shoot, berries }) {
+      guard self.change_block(self.player_interaction(), pos, shoot) else { return }
+      if inventory.game_mode == "survival" {
+        let stack = @player.InventoryStack::new(berries.name, berries.category)
+        self.spawn_drop(stack, pos.x, pos.y, pos.z)
+      }
+      self.start_hand_action(Tool, inventory)
       return
     }
   }

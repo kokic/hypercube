@@ -8,7 +8,6 @@ pub enum UseOnResult {
   /// The added shape may be just one half of a merged voxel.
   Placed(added~ : @schema.InternalID, face~ : @geometry.FaceName)
   Replaced(held_item~ : @item.Item?)
-  Picked(@item.Item)
 }
 
 ///|
@@ -47,10 +46,6 @@ pub fn BlockInteraction::apply_use_on_action(
     @item.UseOnAction::EmptyHand(pos, face) => {
       guard self.block_at(pos).bind(@block.lookup_by_internal_id) is Some(block) else {
         []
-      }
-      if block.shape is Plant(RipeBerryBush) {
-        let berries = @item.lookup_by_name("sweet_berries").unwrap()
-        return commit(pos, block.internal_id(state=0), Picked(berries))
       }
       guard block.reoriented(face, pos, self.player_pos) is Some(id) else { [] }
       commit(pos, id, Replaced(held_item=None))
