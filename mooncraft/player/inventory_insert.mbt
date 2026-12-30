@@ -8,6 +8,23 @@ fn InventoryStack::same_item(
 }
 
 ///|
+/// Return only the portion that must remain in the world.
+pub fn PlayerRuntime::pick_up(
+  self : PlayerRuntime,
+  stack : InventoryStack,
+) -> InventoryStack? {
+  let snapshot = self.inventory.snapshot
+  guard in_survival_mode(snapshot.game_mode) && !self.vitals.dead else {
+    return Some(stack)
+  }
+  let slots = snapshot.slots.copy()
+  let left = insert_into_slots(slots, stack, stack.count)
+  guard left < stack.count else { return Some(stack) }
+  self.inventory.snapshot = { ..snapshot, slots, }
+  if left == 0 { None } else { Some({ ..stack, count: left, }) }
+}
+
+///|
 /// Merge across the entire inventory before filling holes, hotbar first.
 fn insert_into_slots(
   slots : FixedArray[InventoryStack?],

@@ -15,6 +15,7 @@ fn GameRuntime::save_snapshot(self : GameRuntime, saved_at : Double) -> String {
     self.player_runtime.inventory_snapshot(),
     self.chunk_runtime.block_deltas(),
     self.mob_runtime.save_entities(),
+    self.dropped_items,
   ).encode()
 }
 
@@ -42,4 +43,5 @@ fn GameRuntime::load_save(
     player.position[0], player.position[2], player.entity_radius,
   )
   self.mob_runtime.restore_entities(payload.entities())
+  self.dropped_items = payload.dropped_items()
 }

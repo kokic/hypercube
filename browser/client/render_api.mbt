@@ -58,6 +58,12 @@ fn register_render_api(game : GameRuntime) -> Unit {
     draw_arm,
     draw_item,
   ) => hand.frame(game, scene, delta, aspect, draw_arm, draw_item))
+  @ffi.cast_global_set("mcRenderDroppedItems", (
+    camera,
+    fog_far,
+    sample_light,
+    draw,
+  ) => game.render_dropped_items(hand, camera, fog_far, sample_light, draw))
   @ffi.cast_global_set("mcMeshFloats", (values : Array[Float]) => {
     let buffer = @ffi.Float32Array::new(values.length())
     let data = buffer.as_array()

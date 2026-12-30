@@ -58,6 +58,7 @@ pub struct SavePayload {
   inventory : @player.PlayerInventorySnapshot
   block_deltas : Array[@level.BlockDelta]
   entities : Array[@entity.EntitySave]
+  dropped_items : Array[@player.DroppedItem]?
 }
 
 ///|
@@ -84,6 +85,7 @@ pub fn SavePayload::new(
   inventory : @player.PlayerInventorySnapshot,
   block_deltas : Array[@level.BlockDelta],
   entities : Array[@entity.EntitySave],
+  dropped_items : Array[@player.DroppedItem],
 ) -> SavePayload {
   let position = if position.length() >= 3 {
     [position[0], position[1], position[2]]
@@ -98,6 +100,11 @@ pub fn SavePayload::new(
     inventory,
     block_deltas,
     entities,
+    dropped_items: if dropped_items.is_empty() {
+      None
+    } else {
+      Some(dropped_items.copy())
+    },
   }
 }
 
@@ -165,6 +172,13 @@ pub fn SavePayload::block_deltas(
 ///|
 pub fn SavePayload::entities(self : SavePayload) -> Array[@entity.EntitySave] {
   self.entities
+}
+
+///|
+pub fn SavePayload::dropped_items(
+  self : SavePayload,
+) -> Array[@player.DroppedItem] {
+  self.dropped_items.map_or([], items => items.copy())
 }
 
 ///|

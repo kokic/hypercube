@@ -18,11 +18,9 @@ fn GameRuntime::apply_use_action(
       let map = self.chunk_runtime.chunk_map()
       let size = self.chunk_runtime.chunk_size
       guard @level.get_block_id(map, size, wx, wy, wz) is Some(id) else { [] }
-      let inventory = self.player_runtime.inventory
-      let snapshot = inventory.snapshot()
-      let harvest = if snapshot.game_mode == "survival" {
-        guard snapshot.with_harvest(id) is Some(next) else { return [] }
-        Some(next)
+      let drop = if self.player_runtime.inventory_snapshot().game_mode == "survival" {
+        guard @block.harvest(id) is Some((item, count)) else { return [] }
+        Some(@player.InventoryStack::new(item.name, item.category, count~))
       } else {
         None
       }
@@ -30,8 +28,8 @@ fn GameRuntime::apply_use_action(
         self.chunk_runtime.world, map, size, action,
       )
       guard !keys.is_empty() else { [] }
-      if harvest is Some(next) {
-        inventory.restore(next)
+      if drop is Some(stack) {
+        self.spawn_drop(stack, wx, wy, wz)
       }
       self.emit_block_debris(id, wx, wy, wz)
       keys

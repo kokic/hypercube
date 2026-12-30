@@ -37,6 +37,7 @@ fn GameRuntime::new(
     world,
     chunk_runtime,
     player_runtime,
+    dropped_items: [],
     gait: PlayerGait::standing(),
     hand_action: None,
     ground_dust: @player.GroundDustTrail::new(),

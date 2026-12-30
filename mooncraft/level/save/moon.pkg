@@ -1,6 +1,7 @@
 import {
   "kokic/mooncraft/level",
   "moonbitlang/core/json",
+  "moonbitlang/core/int",
   "moonbitlang/core/hashset",
   "kokic/mooncraft/block",
   "kokic/mooncraft/player",

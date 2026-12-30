@@ -1,4 +1,10 @@
 ///|
+/// Collision queries floor world coordinates to signed block indices.
+fn is_block_coordinate(value : Double) -> Bool {
+  value >= @int.MIN_VALUE.to_double() && value < @int.MAX_VALUE.to_double() + 1.0
+}
+
+///|
 /// Unsupported records remain in storage but cannot start a play session.
 pub fn decode_save_payload(text : String) -> SavePayload? {
   try {
@@ -15,6 +21,14 @@ pub fn decode_save_payload(text : String) -> SavePayload? {
     // Restoring an unknown block state would silently replace it with air.
     for delta in payload.block_deltas {
       guard @block.lookup_by_name(delta.id) is Some(_) else { return None }
+    }
+    if payload.dropped_items is Some(items) {
+      for drop in items {
+        guard is_block_coordinate(drop.x) && is_block_coordinate(drop.y) &&
+          is_block_coordinate(drop.z) && drop.has_valid_motion() else {
+          return None
+        }
+      }
     }
     // EntityRuntime restores by ID, so duplicates would overwrite one another.
     let ids = @hashset.from_iter(payload.entities.iter().map(entity => entity.id))

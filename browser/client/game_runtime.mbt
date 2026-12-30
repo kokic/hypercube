@@ -14,6 +14,11 @@ fn GameRuntime::tick(
   }
   let fall_speed = -self.player_runtime.velocity_y()
   let player = self.player_runtime.tick(delta)
+  if delta > 0.0 && !self.dropped_items.is_empty() {
+    self.dropped_items = self.dropped_items.filter_map(drop => {
+      drop.tick(self.player_runtime, delta)
+    })
+  }
   self.gait = self.gait.advance(before, player, delta)
   if self.hand_action is Some(action) {
     self.hand_action = action.advance(self.player_runtime, delta)

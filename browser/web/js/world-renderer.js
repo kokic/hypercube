@@ -122,10 +122,11 @@ async function renderTestChunk({
     : DEFAULT_MESH_SECTION_SIZE;
   const blockAtlas = createBlockAtlasTexture(gpu, textures);
   const worldItemBuffers = new WeakMap();
+  const sampleLight = (x, y, z) => window.mcSampleWorldLight(x, y, z, currentGameFrame.sunlight.intensity);
   const scene = window.mcCreateGltfRenderer(
     gpu,
     Array.isArray(window.mcGltfEntities) ? window.mcGltfEntities : [],
-    (x, y, z) => window.mcSampleWorldLight(x, y, z, currentGameFrame.sunlight.intensity),
+    sampleLight,
   );
   const firstPerson = createFirstPersonRenderer(gpu, scene, textures, blockAtlas);
   const gltfEntityRenderer = scene.entities;
@@ -507,6 +508,7 @@ async function renderTestChunk({
     visibility.collect(chunkMeshes, camera, fov, renderDistance, size, meshSectionSize);
     for (const part of normalMeshes) drawMeshPart(gpu, "world", part, worldUniforms, blockAtlas);
     for (const part of leafMeshes) drawMeshPart(gpu, "leaf", part, leafUniforms, blockAtlas, biomeTints.leafTexture);
+    window.mcRenderDroppedItems(camera, fogFar, sampleLight, drawWorldItem);
     window.mcRenderGltfRenderer(
       scene,
       view.showLocalPlayer,

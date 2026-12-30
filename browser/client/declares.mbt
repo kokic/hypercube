@@ -20,6 +20,7 @@ pub struct GameRuntime {
   world : @level.World
   chunk_runtime : @chunk.ChunkRuntime
   player_runtime : @player.PlayerRuntime
+  priv mut dropped_items : Array[@player.DroppedItem]
   priv mut gait : PlayerGait
   priv mut hand_action : HandAction?
   priv ground_dust : @player.GroundDustTrail
