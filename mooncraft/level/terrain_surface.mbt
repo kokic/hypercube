@@ -86,7 +86,7 @@ pub fn surface_height(world : World, wx : Int32, wz : Int32) -> Int32 {
     WorldType::Design => design_surface_height()
     WorldType::Infinite | WorldType::Finite => {
       let terrain = terrain_column(world, wx, wz)
-      let top = highest_solid_y(world, sample_column_densities(world, terrain))
+      let top = carved_surface_y(world, terrain)
       if terrain.surface_biome is @biome.FrozenRiver && top < world.sea_level() {
         world.sea_level()
       } else {

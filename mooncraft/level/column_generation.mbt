@@ -18,6 +18,7 @@ pub struct ChunkColumnGeneration {
 ///|
 priv struct ChunkColumnGenerationState {
   world : World
+  tunnels : TunnelField
   chunk_x : Int32
   chunk_z : Int32
   chunks : Array[Chunk]
@@ -43,6 +44,7 @@ pub fn World::begin_chunk_column_generation(
   let generates_terrain = world.is_column_generated(chunk_x, chunk_z)
   let state = ChunkColumnGenerationState::{
     world,
+    tunnels: TunnelField::new(world),
     chunk_x,
     chunk_z,
     chunks,
@@ -77,7 +79,7 @@ fn ChunkColumnGenerationState::sample_next_column(
   let rz = self.next_index % CHUNK_Z_SIZE
   self.columns.push(
     prepare_terrain_column(
-      self.world,
+      self.tunnels,
       self.chunk_x * CHUNK_X_SIZE + rx,
       self.chunk_z * CHUNK_Z_SIZE + rz,
     ),

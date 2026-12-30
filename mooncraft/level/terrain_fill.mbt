@@ -80,7 +80,7 @@ fn TerrainBlockPalette::new() -> TerrainBlockPalette {
 }
 
 ///|
-fn sample_column_densities(
+fn sample_chamber_densities(
   world : World,
   terrain : TerrainColumn,
 ) -> Array[Double] {
@@ -98,19 +98,16 @@ fn sample_column_densities(
     let span = (upper_y - lower_y).to_double()
     for wy in lower_y..<upper_y {
       let t = (wy - lower_y).to_double() / span
-      let base_density = lower_density + (upper_density - lower_density) * t
-      // Interpolate the continuous base field, then carve at block resolution.
-      // Interpolating a -1 cave marker against deep positive rock closes tunnels.
-      densities[wy - min_y] = carve_terrain_density(
-        world, terrain, wy, base_density,
-      )
+      densities[wy - min_y] = lower_density + (upper_density - lower_density) * t
     }
     lower_y = upper_y
     lower_density = upper_density
   }
-  densities[max_y - min_y] = carve_terrain_density(
-    world, terrain, max_y, lower_density,
-  )
+  densities[max_y - min_y] = lower_density
+  densities[0] = 1.0
+  densities[1] = 1.0
+  let rock_top = highest_solid_y(world, densities)
+  carve_chambers(world, terrain, rock_top, densities)
   densities
 }
 
@@ -121,6 +118,17 @@ fn highest_solid_y(world : World, densities : Array[Double]) -> Int32 {
     return wy
   }
   world.min_y()
+}
+
+///|
+/// Height-only queries need the tunnel geometry only where a broad chamber
+/// has already removed the rock that normally protects the column top.
+fn carved_surface_y(world : World, column : TerrainColumn) -> Int32 {
+  let densities = sample_chamber_densities(world, column)
+  let top = highest_solid_y(world, densities)
+  guard top <= tunnel_roof_at(world, column) else { top }
+  TunnelField::new(world).carve(column, densities)
+  highest_solid_y(world, densities)
 }
 
 ///|
@@ -165,12 +173,14 @@ fn is_terrain_bedrock(
 /// Prepare all terrain state shared by the vertical chunks at one XZ block
 /// coordinate. This is the canonical noise/density cache for column generation.
 fn prepare_terrain_column(
-  world : World,
+  tunnels : TunnelField,
   wx : Int32,
   wz : Int32,
 ) -> TerrainColumnSample {
+  let world = tunnels.world
   let terrain = terrain_column(world, wx, wz)
-  let densities = sample_column_densities(world, terrain)
+  let densities = sample_chamber_densities(world, terrain)
+  tunnels.carve(terrain, densities)
   let min_y = world.min_y()
   let max_y = world.max_y()
   let top_solid_wy = highest_solid_y(world, densities)
@@ -394,10 +404,11 @@ fn place_biome_trees_in_generated_chunk(
 fn fill_terrain(world : World, chunk : Chunk) -> Chunk {
   let palette = TerrainBlockPalette::new()
   let columns : Array[TerrainColumnSample] = []
+  let tunnels = TunnelField::new(world)
   for rx in 0..<CHUNK_X_SIZE {
     for rz in 0..<CHUNK_Z_SIZE {
       let (wx, _, wz) = chunk.block_rxyz_to_block_xyz(rx, 0, rz)
-      let column = prepare_terrain_column(world, wx, wz)
+      let column = prepare_terrain_column(tunnels, wx, wz)
       columns.push(column)
       for ry in 0..<CHUNK_Y_SIZE {
         fill_terrain_block(world, chunk, rx, ry, rz, column, palette)
