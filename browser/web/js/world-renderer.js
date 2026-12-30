@@ -24,40 +24,6 @@ import {
 
 const DEFAULT_MESH_SECTION_SIZE = 8;
 
-function createOutlineBuffer(gpu, bounds = { min: [0, 0, 0], max: [1, 1, 1] }, pad = {
-  sx: 0,
-  sy: 0,
-  sz: 0,
-  ex: 0,
-  ey: 0,
-  ez: 0,
-}) {
-  const sX = bounds.min[0] - pad.sx;
-  const sY = bounds.min[1] - pad.sy;
-  const sZ = bounds.min[2] - pad.sz;
-  const eX = bounds.max[0] + pad.ex;
-  const eY = bounds.max[1] + pad.ey;
-  const eZ = bounds.max[2] + pad.ez;
-  const lines = new Float32Array([
-    sX, sY, sZ, eX, sY, sZ,
-    eX, sY, sZ, eX, sY, eZ,
-    eX, sY, eZ, sX, sY, eZ,
-    sX, sY, eZ, sX, sY, sZ,
-
-    sX, eY, sZ, eX, eY, sZ,
-    eX, eY, sZ, eX, eY, eZ,
-    eX, eY, eZ, sX, eY, eZ,
-    sX, eY, eZ, sX, eY, sZ,
-
-    sX, sY, sZ, sX, eY, sZ,
-    eX, sY, sZ, eX, eY, sZ,
-    eX, sY, eZ, eX, eY, eZ,
-    sX, sY, eZ, sX, eY, eZ,
-  ]);
-  const buffer = gpu.buffer(lines);
-  return { buffer, count: lines.length / 3 };
-}
-
 function createCanvas() {
   const canvas = document.createElement("canvas");
   canvas.tabIndex = 0;
@@ -102,14 +68,6 @@ async function renderTestChunk({
     gpu?.dispose(); canvas.remove(); throw error;
   }
   const outlineCache = new Map();
-  const getOutlineBuffer = (bounds) => {
-    const key = `${bounds.min.join(",")}|${bounds.max.join(",")}`;
-    const cached = outlineCache.get(key);
-    if (cached) return cached;
-    const buffer = createOutlineBuffer(gpu, bounds);
-    outlineCache.set(key, buffer);
-    return buffer;
-  };
   if (typeof onSaveAndQuit !== "function") {
     throw new Error("Save and quit callback is unavailable");
   }
@@ -469,12 +427,16 @@ async function renderTestChunk({
 
   function drawOutline(outlineBlock, camera) {
     if (!outlineBlock) return;
-    const boxes = window.mcGetBlockOutlineDesc(outlineBlock.internalId, ...outlineBlock.pos)?.boxes;
-    const offset = outlineBlock.pos.map((value, index) => value - camera.direction[index] * 0.006);
-    for (const box of Array.isArray(boxes) ? boxes : []) {
-      const outline = getOutlineBuffer(box);
-      gpu.draw("outline", [outline.buffer], outline.count, { mvp: mvpMatrix, offset, color: [0, 0, 0, 1] });
+    const lines = window.mcGetBlockOutlineLines(outlineBlock.internalId, ...outlineBlock.pos);
+    if (!lines) return;
+    let outline = outlineCache.get(lines);
+    if (!outline) {
+      const vertices = window.mcMeshFloats(lines);
+      outline = { buffer: gpu.buffer(vertices), count: vertices.length / 3 };
+      outlineCache.set(lines, outline);
     }
+    const offset = outlineBlock.pos.map((value, index) => value - camera.direction[index] * 0.006);
+    gpu.draw("outline", [outline.buffer], outline.count, { mvp: mvpMatrix, offset, color: [0, 0, 0, 1] });
   }
 
   function updateDebugHud(renderDistance) {

@@ -47,8 +47,13 @@ fn register_gameplay_api(game : GameRuntime) -> Unit {
   @ffi.cast_global_set("mcGetBlockShapeDesc", (id : UInt32, x : Int32, y : Int32, z : Int32) => {
     bounds(id, x, y, z).map(b => block_bounds_view(b.collision_boxes()))
   })
-  @ffi.cast_global_set("mcGetBlockOutlineDesc", (id : UInt32, x : Int32, y : Int32, z : Int32) => {
-    bounds(id, x, y, z).map(b => block_bounds_view(b.outline_boxes()))
+  // Neighbours can change the shape without changing the target's ID or position.
+  let outlines : Map[Array[@shape.Box], Array[Float]] = Map([])
+  @ffi.cast_global_set("mcGetBlockOutlineLines", (id : UInt32, x : Int32, y : Int32, z : Int32) => {
+    guard bounds(id, x, y, z) is Some(target) else { None }
+    let boxes = target.outline_boxes()
+    guard !boxes.is_empty() else { None }
+    Some(outlines.get_or_init(boxes, () => outline_lines(boxes)))
   })
   @ffi.cast_global_set("mcGetItemDisplayName", @i18n.item_display_name)
   @ffi.cast_global_set("mcGetBiomeName", (wx : Int32, wz : Int32) => {
