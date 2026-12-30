@@ -54,7 +54,8 @@ fn GameRuntime::raycast(
 ///|
 priv enum Perspective {
   FirstPerson
-  Following(Double)
+  RearView(Double)
+  FrontView(Double)
 }
 
 ///|
@@ -63,32 +64,49 @@ fn GameRuntime::toggle_perspective(self : GameRuntime) -> Unit {
     return
   }
   self.perspective = match self.perspective {
-    FirstPerson => Following(1.0)
-    Following(_) => FirstPerson
+    FirstPerson => RearView(1.0)
+    RearView(_) => FrontView(1.0)
+    FrontView(_) => FirstPerson
   }
 }
 
 ///|
-/// Only move the render camera. Aim and interaction reach stay at the eyes.
+/// Only the render camera orbits. Movement, selection and reach use the eyes.
 fn GameRuntime::follow_player(
   self : GameRuntime,
   eye : @camera.Camera,
   target : @level.RaycastResult?,
-  extension : Double,
+  delta : Double,
   clearance : Double,
 ) -> (@camera.Camera, Bool) {
+  let (front, previous) = match self.perspective {
+    FirstPerson => return (eye, false)
+    RearView(travel) => (false, travel)
+    FrontView(travel) => (true, travel)
+  }
   let player = self.player_runtime
-  let aim = target.map_or(INTERACTION_DISTANCE, hit => hit.distance)
-  // Leave ground behind the heels in frame, above the bottom hotbar.
-  let back = player.entity_height * 3.5
-  let forward = eye.direction
   let origin = eye.position
+  let yaw = player.yaw()
+  let x = @math.cos(yaw)
+  let z = @math.sin(yaw)
   let cos_pitch = @math.cos(player.pitch())
-  fn place(lift : Double) -> (@camera.Camera, Double, Double) {
+  let sin_pitch = eye.direction[1]
+  let height = player.entity_height
+  let reach = if front { height * 2.25 } else { height * 3.25 }
+  let vertical = if front { sin_pitch * reach } else { -sin_pitch * reach }
+  // A downward boom must pass outside the legs before it reaches the floor.
+  let horizontal = (cos_pitch * reach).max(
+    -vertical * player.entity_radius * 2.0 / @player.PLAYER_EYE_HEIGHT,
+  )
+  fn place(
+    along : Double,
+    dy : Double,
+    side : Double,
+  ) -> (FixedArray[Double], Double) {
     let offset : FixedArray[Double] = [
-      -forward[0] * back,
-      lift - forward[1] * back,
-      -forward[2] * back,
+      x * along - z * side,
+      dy,
+      z * along + x * side,
     ]
     let travel = @level.camera_travel(
       self.chunk_runtime.chunk_map(),
@@ -96,48 +114,109 @@ fn GameRuntime::follow_player(
       origin,
       offset,
       clearance,
-    ).min(extension)
-    guard travel > 0.0 else { return (eye, 0.0, aim) }
+    )
     let position : FixedArray[Double] = [
       origin[0] + offset[0] * travel,
       origin[1] + offset[1] * travel,
       origin[2] + offset[2] * travel,
     ]
-    // The raised camera looks at the exact eye-ray hit, not the block centre.
-    let along = aim + back * travel
-    let horizontal = along * cos_pitch
-    let vertical = along * forward[1] - lift * travel
-    let pitch = @math.atan2(vertical, horizontal)
-    let camera = @camera.camera_from_yaw_pitch(position, player.yaw(), pitch)
-    (camera, travel, (horizontal * horizontal + vertical * vertical).sqrt())
+    (position, travel)
   }
 
-  // Raise the boom progressively when looking down toward nearby ground.
-  let down = (-forward[1]).max(0.0)
-  let lift = player.entity_height * (1.0 / 3.0 + down * down)
-  let (raised, fraction, distance) = place(lift)
-  // A low overhang can block the raised sightline but not the player's ray.
-  let (camera, travel) = if fraction > 0.0 &&
-    self.raycast(raised, distance=distance - 0.0001) is Some(_) {
-    let (aligned, travel, _) = place(0.0)
-    (aligned, travel)
-  } else {
-    (raised, fraction)
+  // Test near-plane clearance against the body, not the reticle ray.
+  fn clears_body(position : FixedArray[Double]) -> Bool {
+    let dx = position[0] - origin[0]
+    let dz = position[2] - origin[2]
+    let y = position[1] - origin[1] + @player.PLAYER_EYE_HEIGHT
+    let margin = player.entity_radius + clearance
+    dx * dx + dz * dz > margin * margin ||
+    y > height + clearance ||
+    y < -clearance
   }
-  self.perspective = Following(travel)
-  let radius = player.entity_radius
-  let margin = radius * 2.0 + clearance
-  let behind = back * travel * cos_pitch
-  let above = camera.position[1] - origin[1] + @player.PLAYER_EYE_HEIGHT -
-    player.entity_height
-  guard behind > margin || above > margin else { return (camera, false) }
-  guard target is Some(_) else { return (camera, true) }
-  // In the shared yaw plane, keep the sightline above the player's rounded
-  // head. An eye-aligned camera behind the player would aim through it.
-  let dy = camera.direction[1]
-  let horizontal = (1.0 - dy * dy).sqrt()
-  let head_clearance = (above + radius) * horizontal + behind * dy
-  (camera, head_clearance > radius)
+
+  fn rear_camera(position : FixedArray[Double]) -> (@camera.Camera, Double) {
+    let aim = target.map_or(INTERACTION_DISTANCE, hit => hit.distance)
+    let dx = origin[0] - position[0] + eye.direction[0] * aim
+    let dy = origin[1] - position[1] + sin_pitch * aim
+    let dz = origin[2] - position[2] + eye.direction[2] * aim
+    let lateral_sq = dx * dx + dz * dz
+    let distance = (lateral_sq + dy * dy).sqrt()
+    guard distance > 0.0 else { return (eye, 0.0) }
+    let camera = @camera.camera_from_yaw_pitch(
+      position,
+      @math.atan2(dz, dx),
+      @math.atan2(dy, lateral_sq.sqrt()),
+    )
+    (camera, distance)
+  }
+
+  fn shoulder() -> (FixedArray[Double], Double) {
+    let side = height * cos_pitch
+    let lift = height * 0.45
+    let wide = place(-horizontal, vertical + lift, side)
+    let (_, fraction) = wide
+    guard fraction * reach < height else { return wide }
+    // In a corridor, retain the available shoulder clearance at half reach
+    // rather than centring the reticle on the back of the head.
+    let limit = 0.5
+    let (narrow, swept) = place(
+      -horizontal * limit,
+      vertical * limit + lift * fraction,
+      side * fraction,
+    )
+    let travel = swept * limit
+    if travel > fraction && (clears_body(narrow) || !clears_body(wide.0)) {
+      (narrow, travel)
+    } else {
+      wide
+    }
+  }
+
+  fn rear_boom() -> (FixedArray[Double], Double) {
+    let (position, travel) = shoulder()
+    guard target is Some(_) else { return (position, travel) }
+    let (camera, distance) = rear_camera(position)
+    guard self.raycast(camera, distance=distance - 0.0001) is Some(_) else {
+      return (position, travel)
+    }
+    // An overhang can block the shoulder's sightline but not the eye ray.
+    let (center, fraction) = place(-cos_pitch * reach, vertical, 0.0)
+    if clears_body(center) || !clears_body(position) {
+      (center, fraction)
+    } else {
+      (position, travel)
+    }
+  }
+
+  // Choose the route at its collision limit, independently of the previous
+  // frame. Otherwise extending the shoulder can repeatedly switch routes.
+  let (end, maximum) = if front {
+    place(horizontal, vertical, 0.0)
+  } else {
+    rear_boom()
+  }
+  let travel = maximum.min(previous + delta * 4.0)
+  let position : FixedArray[Double] = if travel < maximum {
+    let scale = travel / maximum
+    [
+      origin[0] + (end[0] - origin[0]) * scale,
+      origin[1] + (end[1] - origin[1]) * scale,
+      origin[2] + (end[2] - origin[2]) * scale,
+    ]
+  } else {
+    end
+  }
+  let camera = if front {
+    // Frame the body midpoint at full extension. As the boom retracts,
+    // the focus moves back toward the eyes without flipping the camera.
+    let drop = @player.PLAYER_EYE_HEIGHT - height * 0.5
+    let pitch = @math.atan2(-vertical - drop, horizontal)
+    @camera.camera_from_yaw_pitch(position, yaw + @math.PI, pitch)
+  } else {
+    rear_camera(position).0
+  }
+  self.perspective = if front { FrontView(travel) } else { RearView(travel) }
+  (camera, clears_body(camera.position))
 }
 
 ///|
@@ -149,13 +228,10 @@ fn GameRuntime::player_view(
   let eye = self.player_camera()
   let inventory = self.player_runtime.inventory_snapshot()
   let target = self.raycast(eye, held=inventory.held_item())
-  let (camera, show_local_player) = match self.perspective {
-    Following(previous) if inventory.game_mode != "spectator" => {
-      // Obstructions pull in immediately; ease back out over a quarter second.
-      let extension = previous + delta * 4.0
-      self.follow_player(eye, target, extension, clearance)
-    }
-    _ => (eye, false)
+  let (camera, show_local_player) = if inventory.game_mode == "spectator" {
+    (eye, false)
+  } else {
+    self.follow_player(eye, target, delta, clearance)
   }
   {
     camera,
