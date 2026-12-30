@@ -192,11 +192,11 @@ let cactus_profile : BlockProfile = {
 }
 
 ///|
-let sapling_profile : BlockProfile = {
-  model: @genus.sapling_model,
+let plant_profile : BlockProfile = {
+  model: @genus.plant_model,
   collision_boxes: no_boxes,
-  raycast_boxes: @genus.sapling_boxes,
-  outline_boxes: @genus.sapling_boxes,
+  raycast_boxes: @genus.plant_boxes,
+  outline_boxes: @genus.plant_boxes,
   selectable: true,
   raycast_mode: RaycastMode::Bounds,
   placement_state: default_placement_state,
@@ -303,7 +303,13 @@ fn profile_by_block(block : Block) -> BlockProfile {
     Shape::VerticalSlab => vertical_slab_profile
     Shape::Liquid => liquid_profile
     Shape::Cactus => cactus_profile
-    Shape::Sapling => sapling_profile
+    Shape::Plant(BerryShoot) =>
+      {
+        ..plant_profile,
+        raycast_boxes: @genus.shoot_boxes,
+        outline_boxes: @genus.shoot_boxes,
+      }
+    Shape::Plant(_) => plant_profile
     Shape::Torch => torch_profile(@genus.torch_model)
     Shape::RedstoneTorch => torch_profile(@genus.redstone_torch_model)
     Shape::RedstoneTorchClassic =>

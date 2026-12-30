@@ -27,7 +27,7 @@ fn GameRuntime::tick(
     self.hand_action = action.advance(self.player_runtime, delta)
   }
   self.mining = self.advance_mining(delta)
-  self.chunk_runtime.grow_saplings(
+  self.chunk_runtime.grow_plants(
     previous_tick,
     player.position,
     player.entity_height,

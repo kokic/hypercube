@@ -28,7 +28,7 @@ pub fn use_item_on(
             require_air=true,
             click~,
           )
-        None => ReorientBlock(wx=block[0], wy=block[1], wz=block[2], face~)
+        None => EmptyHand(wx=block[0], wy=block[1], wz=block[2], face~)
       }
   }
 }

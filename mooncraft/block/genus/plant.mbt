@@ -1,19 +1,24 @@
 ///|
-const SAPLING_INSET : Float = 0.125F
+const PLANT_INSET : Float = 0.125F
 
 ///|
-pub fn sapling_boxes(_state : UInt32) -> Array[@shape.Box] {
-  let end = 1.0F - SAPLING_INSET
+pub fn shoot_boxes(_state : UInt32) -> Array[@shape.Box] {
+  [@shape.Box::{ min: [0.25F, 0.0F, 0.25F], max: [0.75F, 0.5F, 0.75F], }]
+}
+
+///|
+pub fn plant_boxes(_state : UInt32) -> Array[@shape.Box] {
+  let end = 1.0F - PLANT_INSET
   [
     @shape.Box::{
-      min: [SAPLING_INSET, 0.0F, SAPLING_INSET],
+      min: [PLANT_INSET, 0.0F, PLANT_INSET],
       max: [end, 15.0F / 16, end],
     },
   ]
 }
 
 ///|
-fn emit_sapling_mesh(
+fn emit_plant_mesh(
   info : @shape.FaceSource,
   bx : Float,
   by : Float,
@@ -23,10 +28,10 @@ fn emit_sapling_mesh(
 ) -> Bool {
   let layer = Float::from_int(info.faces.pos_x)
   let uv = uv_rect_default(info, PosX)
-  let x0 = bx + SAPLING_INSET
-  let x1 = bx + 1.0F - SAPLING_INSET
-  let z0 = bz + SAPLING_INSET
-  let z1 = bz + 1.0F - SAPLING_INSET
+  let x0 = bx + PLANT_INSET
+  let x1 = bx + 1.0F - PLANT_INSET
+  let z0 = bz + PLANT_INSET
+  let z1 = bz + 1.0F - PLANT_INSET
   fn plane(left : Float, right : Float, nx : Int32) -> Unit {
     let a = (x0, by, left)
     let b = (x1, by, right)
@@ -42,7 +47,7 @@ fn emit_sapling_mesh(
 }
 
 ///|
-fn emit_sapling_colors(
+fn emit_plant_colors(
   _info : @shape.FaceSource,
   push_color : @shape.ColorEmitter,
 ) -> Bool {
@@ -52,8 +57,8 @@ fn emit_sapling_colors(
 }
 
 ///|
-pub let sapling_model : @shape.Model = {
+pub let plant_model : @shape.Model = {
   ..default_model,
-  emit_mesh: emit_sapling_mesh,
-  emit_colors: emit_sapling_colors,
+  emit_mesh: emit_plant_mesh,
+  emit_colors: emit_plant_colors,
 }

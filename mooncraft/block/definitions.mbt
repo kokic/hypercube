@@ -220,12 +220,13 @@ pub let blocks : Array[Block] = [
   Block::create(
     "oak_sapling",
     ["oak_sapling"],
-    shape=Shape::Sapling,
+    shape=Plant(OakSapling),
     occlusion_cull=false,
     same_block_cull=false,
     opacity=0,
     alpha_mode=AlphaMode::Cutout,
   ),
+  ..create_berry_bush_group(),
 
   // glTF model block (demo): geometry is baked from ./assets/models/zombie.gltf
   // into the chunk mesh. "zombie" packs at its native 64x32 resolution in the
@@ -345,6 +346,38 @@ fn create_facing_group(
       ]
     Facing::None => [create_facing(base, 0, faces, facing, id, shape~)]
   }
+}
+
+///|
+fn create_berry_bush_group() -> Array[Block] {
+  let shoot = Block::create(
+    "berry_shoot",
+    ["sweet_berry_bush_stage0"],
+    shape=Plant(BerryShoot),
+    occlusion_cull=false,
+    same_block_cull=false,
+    opacity=0,
+    alpha_mode=Cutout,
+  )
+  [
+    shoot,
+    {
+      ..shoot,
+      name: "berry_bush",
+      state: 1,
+      category: @item.None,
+      shape: Plant(BerryBush),
+      faces: TextureNames::isotropic("sweet_berry_bush_stage1"),
+    },
+    {
+      ..shoot,
+      name: "ripe_berry_bush",
+      state: 2,
+      category: @item.None,
+      shape: Plant(RipeBerryBush),
+      faces: TextureNames::isotropic("sweet_berry_bush_stage3"),
+    },
+  ]
 }
 
 ///|

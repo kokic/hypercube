@@ -2,6 +2,7 @@
 pub(all) enum CraftMaterial {
   Exact(InventoryStack)
   AnyLog
+  AnyGrass
 }
 
 ///|
@@ -9,6 +10,7 @@ pub fn CraftMaterial::name(self : CraftMaterial) -> String {
   match self {
     Exact(stack) => stack.target.name()
     AnyLog => "any_log"
+    AnyGrass => "any_grass"
   }
 }
 
@@ -17,6 +19,7 @@ pub fn CraftMaterial::count(self : CraftMaterial) -> Int32 {
   match self {
     Exact(stack) => stack.count
     AnyLog => 1
+    AnyGrass => 2
   }
 }
 
@@ -24,11 +27,8 @@ pub fn CraftMaterial::count(self : CraftMaterial) -> Int32 {
 fn CraftMaterial::matches(self : CraftMaterial, stack : InventoryStack) -> Bool {
   match self {
     Exact(material) => stack.same_item(material)
-    AnyLog =>
-      match stack.target {
-        KnownBlock(name) => @block.is_log(name)
-        KnownItem(_) => false
-      }
+    AnyLog => stack.target is KnownBlock(name) && @block.is_log(name)
+    AnyGrass => stack.target is KnownBlock(name) && @block.is_grass(name)
   }
 }
 

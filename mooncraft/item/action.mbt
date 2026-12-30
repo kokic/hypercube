@@ -23,7 +23,7 @@ pub fn BlockSelector::matches(
 ///|
 pub enum UseOnAction {
   None
-  ReorientBlock(wx~ : Int32, wy~ : Int32, wz~ : Int32, face~ : @shape.FaceName)
+  EmptyHand(wx~ : Int32, wy~ : Int32, wz~ : Int32, face~ : @shape.FaceName)
   ReplaceBlock(
     wx~ : Int32,
     wy~ : Int32,

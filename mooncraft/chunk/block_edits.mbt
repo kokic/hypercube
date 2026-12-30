@@ -3,14 +3,20 @@
 /// delta; generation reads only the overrides belonging to its chunk.
 priv struct BlockEdits {
   chunks : @hashmap.HashMap[String, @hashmap.HashMap[String, @level.BlockDelta]]
-  saplings : FixedArray[Map[String, @schema.BlockPos]]
+  growing : FixedArray[Map[String, GrowingPlant]]
+}
+
+///|
+priv enum GrowingPlant {
+  Oak(@schema.BlockPos)
+  Berry(@schema.BlockPos, @block.Block)
 }
 
 ///|
 fn BlockEdits::new() -> BlockEdits {
   {
     chunks: @hashmap.HashMap([]),
-    saplings: FixedArray::makei(30, _ => Map([])),
+    growing: FixedArray::makei(30, _ => Map([])),
   }
 }
 
@@ -24,11 +30,13 @@ fn BlockEdits::record(
   let block_key = "\{delta.x},\{delta.y},\{delta.z}"
   // Replaying the same edits restores each root to the same growth phase.
   let offset = delta.x * 7 + delta.z * 11 + delta.y
-  let phase = (offset % self.saplings.length()).abs()
-  if delta.id == "oak_sapling" {
-    self.saplings[phase][block_key] = @schema.BlockPos(delta.x, delta.y, delta.z)
-  } else {
-    self.saplings[phase].remove(block_key)
+  let due = self.growing[(offset % self.growing.length()).abs()]
+  match @block.lookup_by_name(delta.id) {
+    Some({ shape: Plant(OakSapling), .. }) =>
+      due[block_key] = Oak(@schema.BlockPos(delta.x, delta.y, delta.z))
+    Some(block) if block.shape is (Plant(BerryShoot) | Plant(BerryBush)) =>
+      due[block_key] = Berry(@schema.BlockPos(delta.x, delta.y, delta.z), block)
+    _ => due.remove(block_key)
   }
   if self.chunks.get(chunk_key) is Some(changes) {
     changes[block_key] = delta

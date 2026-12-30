@@ -33,11 +33,13 @@ fn GameRuntime::apply_use_action(
       }
       self.emit_block_debris(id, wx, wy, wz)
       if @level.get_block_id(map, size, wx, wy + 1, wz) is Some(above) &&
-        @block.lookup_by_internal_id(above) is Some(sapling) &&
-        sapling.shape is Sapling && sapling.can_place_on(id, PosY) {
+        @block.lookup_by_internal_id(above) is Some(plant) &&
+        plant.shape is Plant(_) && plant.can_place_on(id, PosY) {
         let detached = self.chunk_runtime.set_block(wx, wy + 1, wz, @schema.AIR_ID)
-        if detached && drop is Some(_) {
-          let stack = @player.InventoryStack::new(sapling.name, sapling.category)
+        if detached &&
+          drop is Some(_) &&
+          @block.harvest(above) is Some((item, count)) {
+          let stack = @player.InventoryStack::new(item.name, item.category, count~)
           self.spawn_drop(stack, wx, wy + 1, wz)
         }
       }
@@ -84,6 +86,13 @@ fn GameRuntime::apply_use_on_action(
         Bucket
       }
       Replaced(held_item=None) => Tool
+      Picked(item) => {
+        if inventory.game_mode == "survival" {
+          let stack = @player.InventoryStack::new(item.name, item.category)
+          self.spawn_drop(stack, pos.x, pos.y, pos.z)
+        }
+        Tool
+      }
     }
     if i == 0 {
       self.start_hand_action(kind, inventory)

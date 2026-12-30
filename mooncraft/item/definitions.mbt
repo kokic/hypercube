@@ -3,4 +3,13 @@ pub let items : Array[Item] = [
   Item::create("iron_shovel", "item/iron_shovel", profile=shovel_profile),
   ..bucket_items(),
   Item::create("apple", "item/apple", profile=apple_profile, stackable=true),
+  Item::create(
+    "sweet_berries",
+    "item/sweet_berries",
+    profile={
+      ..generic_profile,
+      food: Some({ nutrition: 2.0, saturation: 1.0, }),
+    },
+    stackable=true,
+  ),
 ]

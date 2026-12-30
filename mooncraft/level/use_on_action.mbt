@@ -8,6 +8,7 @@ pub enum UseOnResult {
   /// The added shape may be just one half of a merged voxel.
   Placed(added~ : @schema.InternalID, face~ : @geometry.FaceName)
   Replaced(held_item~ : @item.Item?)
+  Picked(@item.Item)
 }
 
 ///|
@@ -65,10 +66,22 @@ fn BlockInteraction::apply_use_on_action(
       }
       changes
     }
-    @item.UseOnAction::ReorientBlock(wx~, wy~, wz~, face~) => {
+    @item.UseOnAction::EmptyHand(wx~, wy~, wz~, face~) => {
       guard self.block_at(wx, wy, wz).bind(@block.lookup_by_internal_id)
-        is Some(block) &&
-        block.reoriented(face, wx, wz, self.player_pos) is Some(id) else {
+        is Some(block) else {
+        []
+      }
+      if block.shape is Plant(RipeBerryBush) {
+        let berries = @item.lookup_by_name("sweet_berries").unwrap()
+        return self.commit_use_on(
+          wx,
+          wy,
+          wz,
+          block.internal_id(state=0),
+          Picked(berries),
+        )
+      }
+      guard block.reoriented(face, wx, wz, self.player_pos) is Some(id) else {
         []
       }
       self.commit_use_on(wx, wy, wz, id, Replaced(held_item=None))
@@ -125,7 +138,7 @@ fn BlockInteraction::apply_use_on_action(
         guard self.block_at(place_wx, place_wy, place_wz) is Some(existing) else {
           return []
         }
-        guard !(base.shape is Sapling) || existing == @schema.AIR_ID else {
+        guard !(base.shape is Plant(_)) || existing == @schema.AIR_ID else {
           return []
         }
         let placement_state = @block.compute_placement_state(

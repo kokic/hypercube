@@ -13,7 +13,15 @@ pub enum Shape {
   RedstoneTorchClassic
   /// Render shape whose geometry comes from a baked glTF model.
   Gltf
-  Sapling
+  Plant(Plant)
+}
+
+///|
+pub enum Plant {
+  OakSapling
+  BerryShoot
+  BerryBush
+  RipeBerryBush
 }
 
 ///|
