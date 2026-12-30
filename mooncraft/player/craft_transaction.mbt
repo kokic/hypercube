@@ -15,18 +15,38 @@ pub fn CraftBatches::parse(token : StringView?) -> CraftBatches raise {
 }
 
 ///|
+pub struct CraftRecipe {
+  materials : ReadOnlyArray[CraftMaterial]
+  product : InventoryStack
+}
+
+///|
+pub fn CraftRecipe::new(
+  materials : ReadOnlyArray[CraftMaterial],
+  product : InventoryStack,
+) -> CraftRecipe {
+  guard !materials.is_empty() else { abort("Crafting requires materials") }
+  { materials, product, }
+}
+
+///|
 pub enum CraftFailure {
   SurvivalOnly
   MustRespawn
-  MissingMaterial(Int32)
+  MissingMaterial(CraftMaterial, Int32)
   NotEnoughSpace(Int32)
 }
 
 ///|
-pub struct CraftPreview {
+pub struct CraftMaterialPreview {
   material : CraftMaterial
-  product : InventoryStack
   available : Int32
+}
+
+///|
+pub struct CraftPreview {
+  product : InventoryStack
+  materials : FixedArray[CraftMaterialPreview]
   blocked : CraftFailure?
 }
 
@@ -38,59 +58,74 @@ priv struct CraftDraft {
 
 ///|
 priv struct CraftPlan {
-  available : Int32
+  materials : FixedArray[CraftMaterialPreview]
   result : Result[CraftDraft, CraftFailure]
 }
 
 ///|
 fn PlayerRuntime::plan_craft(
   self : PlayerRuntime,
-  material : CraftMaterial,
-  product : InventoryStack,
+  recipe : CraftRecipe,
   batches : CraftBatches,
 ) -> CraftPlan {
   let snapshot = self.inventory.snapshot
-  let supply = material.supply(snapshot.slots)
-  fn draft() -> Result[CraftDraft, CraftFailure] {
-    guard in_survival_mode(snapshot.game_mode) else { Err(SurvivalOnly) }
-    guard !self.vitals.dead else { Err(MustRespawn) }
-    let required = material.count() * batches.count
-    guard supply.available >= required else {
-      Err(MissingMaterial(required - supply.available))
-    }
-    let slots = snapshot.slots.copy()
-    supply.take(slots, required)
-    let amount = product.count * batches.count
-    guard insert_into_slots(slots, product, amount) == 0 else {
-      Err(NotEnoughSpace(amount))
-    }
-    Ok({ slots, amount, })
+  let slots = snapshot.slots.copy()
+  let mut blocked : CraftFailure? = if !in_survival_mode(snapshot.game_mode) {
+    Some(SurvivalOnly)
+  } else if self.vitals.dead {
+    Some(MustRespawn)
+  } else {
+    None
   }
-  { available: supply.available, result: draft(), }
+  // Read the draft so two ingredients cannot spend the same stack twice.
+  // Even after a shortage the preview needs the remaining ingredients.
+  let materials : FixedArray[CraftMaterialPreview] = FixedArray::makei(
+    recipe.materials.length(),
+    i => {
+      let material = recipe.materials[i]
+      let supply = material.supply(slots)
+      if blocked is None {
+        let required = material.count() * batches.count
+        if supply.available < required {
+          blocked = Some(MissingMaterial(material, required - supply.available))
+        } else {
+          supply.take(slots, required)
+        }
+      }
+      { material, available: supply.available, }
+    },
+  )
+  if blocked is Some(reason) {
+    return { materials, result: Err(reason), }
+  }
+  let amount = recipe.product.count * batches.count
+  let remaining = insert_into_slots(slots, recipe.product, amount)
+  guard remaining == 0 else {
+    return { materials, result: Err(NotEnoughSpace(amount)), }
+  }
+  { materials, result: Ok({ slots, amount, }), }
 }
 
 ///|
 pub fn PlayerRuntime::preview_craft(
   self : PlayerRuntime,
-  material : CraftMaterial,
-  product : InventoryStack,
+  recipe : CraftRecipe,
 ) -> CraftPreview {
-  let plan = self.plan_craft(material, product, single_batch)
+  let plan = self.plan_craft(recipe, single_batch)
   let blocked = match plan.result {
     Ok(_) => None
     Err(reason) => Some(reason)
   }
-  { material, product, available: plan.available, blocked, }
+  { product: recipe.product, materials: plan.materials, blocked, }
 }
 
 ///|
 pub fn PlayerRuntime::craft(
   self : PlayerRuntime,
-  material : CraftMaterial,
-  product : InventoryStack,
+  recipe : CraftRecipe,
   batches~ : CraftBatches = single_batch,
 ) -> Result[Int32, CraftFailure] {
-  match self.plan_craft(material, product, batches).result {
+  match self.plan_craft(recipe, batches).result {
     Err(reason) => Err(reason)
     Ok({ slots, amount, }) => {
       self.inventory.snapshot = { ..self.inventory.snapshot, slots, }

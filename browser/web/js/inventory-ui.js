@@ -13,29 +13,40 @@ const CRAFT_LABELS = {
   dead: "Respawn first",
 };
 
-function createRecipeRow({ product, material }, textures, onCraft) {
+function createRecipeRow({ product, materials }, textures, onCraft) {
   const row = document.createElement("div");
   row.className = "recipe";
   const icon = itemCanvas();
   drawItemIcon(icon.getContext("2d"), textures, product);
   const output = document.createElement("span");
   output.textContent = `${itemDisplayName(product)} ×${product.count}`;
-  const ingredient = document.createElement("span");
-  ingredient.textContent = itemDisplayName(material);
-  const amount = document.createElement("strong");
-  ingredient.appendChild(amount);
+  const ingredients = document.createElement("div");
+  ingredients.className = "materials";
+  const lines = materials.map((material) => {
+    const line = document.createElement("div");
+    const name = itemDisplayName(material);
+    const amount = document.createElement("strong");
+    line.append(name, amount);
+    ingredients.appendChild(line);
+    return { line, name, amount };
+  });
   const action = document.createElement("button");
   action.type = "button";
   const craft = () => onCraft(product.name);
-  row.append(icon, output, ingredient, action);
+  row.append(icon, output, ingredients, action);
   return {
     row,
-    sync({ available, status }) {
-      amount.textContent = `${available} / ${material.count}`;
+    sync({ materials, status }) {
+      const details = materials.map(({ available, required, missing }, index) => {
+        const { line, name, amount } = lines[index];
+        line.classList.toggle("missing", missing);
+        amount.textContent = `${available} / ${required}`;
+        return `${name}: ${available} available, ${required} required${missing ? ", missing" : ""}`;
+      });
       action.textContent = CRAFT_LABELS[status];
       action.onclick = status === "ready" ? craft : null;
       action.setAttribute("aria-disabled", String(status !== "ready"));
-      action.setAttribute("aria-label", `${action.textContent}: ${output.textContent}`);
+      action.setAttribute("aria-label", `${action.textContent}: ${output.textContent}. ${details.join("; ")}`);
     },
   };
 }
@@ -196,7 +207,7 @@ function createInventoryUI({
       }
       .mc-inventory .recipe {
         display: grid;
-        grid-template-columns: min(38px, var(--size)) 1.15fr 1fr 10ch;
+        grid-template-columns: min(38px, var(--size)) 1fr 1.2fr 10ch;
         align-items: center;
         gap: var(--gap);
         padding: 4px;
@@ -205,7 +216,14 @@ function createInventoryUI({
       }
       .mc-inventory .recipe canvas { height: auto; }
       .mc-inventory .recipe + .recipe { margin-top: var(--gap); }
-      .mc-inventory .recipe strong { display: block; }
+      .mc-inventory .recipe .materials { display: grid; gap: var(--gap); }
+      .mc-inventory .recipe .materials > div {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        column-gap: var(--gap);
+      }
+      .mc-inventory .recipe .missing { color: #ffcab5; }
       .mc-inventory .recipe button {
         width: 100%;
         height: auto;

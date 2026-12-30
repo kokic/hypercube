@@ -1,14 +1,15 @@
 ///|
 pub struct CraftMaterialView {
   name : String
-  count : Int32
+  available : Int32
+  required : Int32
+  missing : Bool
 }
 
 ///|
 pub struct CraftRecipeView {
   product : InventorySlotView
-  material : CraftMaterialView
-  available : Int32
+  materials : FixedArray[CraftMaterialView]
   status : String
 }
 
@@ -16,18 +17,22 @@ pub struct CraftRecipeView {
 fn craft_recipe_view(preview : @player.CraftPreview) -> CraftRecipeView? {
   let status = match preview.blocked {
     None => "ready"
-    Some(MissingMaterial(_)) => "missing"
+    Some(MissingMaterial(_, _)) => "missing"
     Some(NotEnoughSpace(_)) => "full"
     Some(MustRespawn) => "dead"
     Some(SurvivalOnly) => return None
   }
   Some({
     product: inventory_slot_view(preview.product),
-    material: {
-      name: preview.material.name(),
-      count: preview.material.count(),
-    },
-    available: preview.available,
+    materials: preview.materials.map(entry => {
+      let required = entry.material.count()
+      {
+        name: entry.material.name(),
+        available: entry.available,
+        required,
+        missing: entry.available < required,
+      }
+    }),
     status,
   })
 }

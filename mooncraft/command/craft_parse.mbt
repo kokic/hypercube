@@ -1,6 +1,6 @@
 ///|
 priv struct CraftOrder {
-  recipe : CraftRecipe
+  recipe : @player.CraftRecipe
   batches : @player.CraftBatches
 }
 
