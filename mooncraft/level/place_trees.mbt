@@ -157,20 +157,14 @@ fn tree_profile_for_biome(
 fn can_place_tree_on_biome_surface(
   biome : @biome.Biome,
   base : UInt32,
-  grass : UInt32,
-  dirt : UInt32,
-  sand : UInt32,
-  snow : UInt32,
+  palette : TerrainBlockPalette,
 ) -> Bool {
   match biome {
-    @biome.Desert => base == sand
-    @biome.DesertLakes => base == sand
-    @biome.Beach => false
-    @biome.Ocean => false
-    @biome.DeepOcean => false
-    @biome.Mountains => base == grass || base == snow || base == dirt
-    @biome.WindsweptHills => base == grass || base == snow || base == dirt
-    _ => base == grass || base == dirt
+    @biome.Desert | @biome.DesertLakes => base == palette.sand
+    @biome.Beach | @biome.Ocean | @biome.DeepOcean => false
+    @biome.Mountains | @biome.WindsweptHills =>
+      base == palette.grass || base == palette.snow || base == palette.dirt
+    _ => base == palette.grass || base == palette.dirt
   }
 }
 
@@ -242,21 +236,28 @@ pub fn place_oak_trees_in_chunk(
 }
 
 ///|
-fn place_biome_trees_in_chunk_with_biome(
+priv struct TreeBlock {
+  x : Int32
+  y : Int32
+  z : Int32
+  id : UInt32
+}
+
+///|
+fn place_biome_trees_in_generated_chunk(
   world : World,
   chunk : Chunk,
-  surface_biome_at : (Int32, Int32) -> @biome.Biome,
-  is_grass : (UInt32) -> Bool,
+  columns : Array[TerrainColumnSample],
+  palette : TerrainBlockPalette,
 ) -> Unit {
-  world.apply_pending_to_chunk(chunk)
+  let min_y = chunk.y * CHUNK_Y_SIZE
+  guard min_y < TREE_LINE && chunk_has_terrain_surface(chunk, columns) else {
+    world.apply_pending_to_chunk(chunk)
+    return
+  }
+  let world_top = world.max_y()
   let region = ChunkRegion::new(world, chunk)
-
-  // blocks
-  let air = @schema.AIR_ID
-  let grass_id = @block.lookup_by_name("grass").unwrap().internal_id()
-  let dirt_id = @block.lookup_by_name("dirt").unwrap().internal_id()
-  let sand_id = @block.lookup_by_name("sand").unwrap().internal_id()
-  let snow_id = @block.lookup_by_name("classic.snow").unwrap().internal_id()
+  let canopy : Array[TreeBlock] = []
   let oak_log = @block.lookup_by_name("classic.oak_log").unwrap()
   let birch_log = @block.lookup_by_name("classic.birch_log").unwrap()
   let spruce_log = @block.lookup_by_name("classic.spruce_log").unwrap()
@@ -264,16 +265,24 @@ fn place_biome_trees_in_chunk_with_biome(
   let jungle_log = @block.lookup_by_name("classic.jungle_log").unwrap()
   let leaves_id = @block.lookup_by_name("oak_leaves").unwrap().internal_id()
 
-  // placement
-  for rx in 0..<CHUNK_X_SIZE {
-    for rz in 0..<CHUNK_Z_SIZE {
-      let (wx, _, wz) = chunk.block_rxyz_to_block_xyz(rx, 0, rz)
-      let biome = surface_biome_at(wx, wz)
+  for rx in 2..<(CHUNK_X_SIZE - 2) {
+    for rz in 2..<(CHUNK_Z_SIZE - 2) {
+      let column = columns[rx * CHUNK_Z_SIZE + rz]
+      let surface = column.top_solid_wy
+      let ry = surface - min_y
+      guard ry >= 0 && ry < CHUNK_Y_SIZE && column.above_ground is Exposed else {
+        continue
+      }
+      let { wx, wz, surface_biome, .. } = column.terrain
+      let base = chunk.get_tile(rx, ry, rz)
+      guard can_place_tree_on_biome_surface(surface_biome, base, palette) else {
+        continue
+      }
       guard tree_profile_for_biome(
           world.noise,
           wx,
           wz,
-          biome,
+          surface_biome,
           oak_log,
           birch_log,
           spruce_log,
@@ -283,55 +292,33 @@ fn place_biome_trees_in_chunk_with_biome(
         is Some((params, log_block)) else {
         continue
       }
-      if should_place_oak(world.noise, wx, wz, params) &&
-        rx >= 2 &&
-        rx <= CHUNK_X_SIZE - 3 &&
-        rz >= 2 &&
-        rz <= CHUNK_Z_SIZE - 3 {
-        guard find_tree_base_ry(chunk, rx, rz, air) is Some(base_ry) else {
-          continue
-        }
-        let base = chunk.get_tile(rx, base_ry, rz)
-        if can_place_tree_on_biome_surface(
-            biome, base, grass_id, dirt_id, sand_id, snow_id,
-          ) &&
-          (
-            is_grass(base) ||
-            base == dirt_id ||
-            base == sand_id ||
-            base == snow_id
-          ) {
-          let (_, surface, _) = chunk.block_rxyz_to_block_xyz(rx, base_ry, rz)
-          @feature.place_oak_tree_genus(
-            (x, y, z, id) => region.set_block(x, y, z, id),
-            wx,
-            surface,
-            wz,
-            filler_log=log_block,
-            filler_leaves=leaves_id,
-            fruiting=log_block.internal_id() == oak_log.internal_id(),
-            seed=world.seed(),
-          )
+      guard should_place_oak(world.noise, wx, wz, params) else { continue }
+      let log_id = log_block.internal_id()
+      let tree : Array[TreeBlock] = []
+      @feature.place_oak_tree_genus(
+        (x, y, z, id) => tree.push({ x, y, z, id, }),
+        wx,
+        surface,
+        wz,
+        filler_log=log_block,
+        filler_leaves=leaves_id,
+        fruiting=log_id == oak_log.internal_id(),
+        seed=world.seed(),
+      )
+      guard !tree.any(block => block.y > world_top) else { continue }
+      // Exposed guarantees air above this root across vertical chunk boundaries.
+      // Reserve every trunk before either local or incoming leaves can occupy it.
+      for block in tree {
+        if block.id == log_id {
+          region.set_block(block.x, block.y, block.z, block.id)
+        } else {
+          canopy.push(block)
         }
       }
     }
   }
-}
-
-///|
-/// Biome-aware tree placement for Infinite world.
-/// Uses oak tree feature geometry with species-specific log/leaves fillers.
-pub fn place_biome_trees_in_chunk(
-  world : World,
-  chunk : Chunk,
-  is_grass~ : (UInt32) -> Bool = internal_id => {
-    internal_id == @block.lookup_by_name("grass").unwrap().internal_id()
-  },
-) -> Unit {
-  place_biome_trees_in_chunk_with_biome(
-    world,
-    chunk,
-    (wx, wz) => terrain_column(world, wx, wz).surface_biome,
-    is_grass,
-  )
+  world.apply_pending_to_chunk(chunk)
+  for leaf in canopy {
+    region.set_block(leaf.x, leaf.y, leaf.z, leaf.id)
+  }
 }

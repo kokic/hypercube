@@ -119,7 +119,7 @@ fn ChunkColumnGenerationState::place_trees(
       self.world,
       chunk,
       self.columns,
-      self.palette.grass,
+      self.palette,
     )
   }
   place_terrain_structures(self.world, self.chunks)

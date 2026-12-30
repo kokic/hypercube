@@ -397,32 +397,6 @@ fn chunk_has_terrain_surface(
 }
 
 ///|
-fn place_biome_trees_in_generated_chunk(
-  world : World,
-  chunk : Chunk,
-  columns : Array[TerrainColumnSample],
-  grass : UInt32,
-) -> Unit {
-  guard chunk.y * CHUNK_Y_SIZE < TREE_LINE &&
-    chunk_has_terrain_surface(chunk, columns) else {
-    world.apply_pending_to_chunk(chunk)
-    return
-  }
-  let base_x = chunk.x * CHUNK_X_SIZE
-  let base_z = chunk.z * CHUNK_Z_SIZE
-  place_biome_trees_in_chunk_with_biome(
-    world,
-    chunk,
-    (wx, wz) => {
-      let rx = wx - base_x
-      let rz = wz - base_z
-      columns[rx * CHUNK_Z_SIZE + rz].terrain.surface_biome
-    },
-    internal_id => internal_id == grass,
-  )
-}
-
-///|
 /// Shared terrain generation (biomes, soil, caves, aquifers) for Infinite and
 /// Finite worlds. Finite only differs by its field compression and chunk bounds.
 fn fill_terrain(world : World, chunk : Chunk) -> Chunk {
@@ -439,6 +413,6 @@ fn fill_terrain(world : World, chunk : Chunk) -> Chunk {
       }
     }
   }
-  place_biome_trees_in_generated_chunk(world, chunk, columns, palette.grass)
+  place_biome_trees_in_generated_chunk(world, chunk, columns, palette)
   chunk
 }
