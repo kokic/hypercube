@@ -21,27 +21,52 @@ fn harvestable(id : @schema.InternalID) -> Harvestable? {
 }
 
 ///|
+priv enum MiningTime {
+  Fixed(Double)
+  Loose
+  Rock(Double)
+}
+
+///|
+fn mining_time(name : @schema.UniqueID, shape : Shape) -> MiningTime {
+  match name {
+    "dirt" | "grass" | "pre-classic.grass" | "grass_snow" | "classic.grass_snow" |
+    "grass_path" | "sand" | "classic.gravel" | "classic.snow" | "clay" => Loose
+    "oak_leaves" | "classic.oak_leaves" | "glass" => Fixed(0.24)
+    "obsidian" | "classic.obsidian" | "crying_obsidian" | "glowing_obsidian" =>
+      Rock(2.4)
+    "classic.coal_ore" | "classic.iron_ore" | "classic.gold_ore" |
+    "classic.diamond_ore" | "classic.lapis_ore" | "classic.redstone_ore" |
+    "classic.emerald_ore" | "stone" | "deepslate" | "cobblestone" |
+    "pre-classic.cobblestone" | "bricks" | "netherrack" | "sandstone" |
+    "sandstone_smooth" | "sandstone_carved" | "stone_slab" | "deepslate_slab" |
+    "cobblestone_slab" | "brick_slab" | "sandstone_slab" | "smooth_sandstone_slab" |
+    "cut_sandstone_slab" | "stone_vertical_slab" | "deepslate_vertical_slab" |
+    "cobblestone_vertical_slab" | "brick_vertical_slab" | "sandstone_vertical_slab" |
+    "smooth_sandstone_vertical_slab" | "cut_sandstone_vertical_slab" => Rock(1.2)
+    _ =>
+      match shape {
+        Plant(_) | Torch | RedstoneTorch | RedstoneTorchClassic => Fixed(0.16)
+        Cactus => Fixed(0.4)
+        _ => Fixed(1.2)
+      }
+  }
+}
+
+///|
 pub fn mining_seconds(
   id : @schema.InternalID,
   held : @item.UseTarget?,
 ) -> Double? {
   guard harvestable(id) is Some({ base, .. }) else { None }
-  match base.name {
-    "dirt" | "grass" | "pre-classic.grass" | "grass_snow" | "classic.grass_snow" |
-    "grass_path" | "sand" | "classic.gravel" | "classic.snow" | "clay" =>
-      match held {
-        Some(KnownItem(item)) if item.profile.digs_loose_blocks => Some(0.16)
-        _ => Some(0.56)
-      }
-    "oak_leaves" | "classic.oak_leaves" | "glass" => Some(0.24)
-    "obsidian" | "classic.obsidian" | "crying_obsidian" | "glowing_obsidian" =>
-      Some(2.4)
-    _ =>
-      match base.shape {
-        Plant(_) | Torch | RedstoneTorch | RedstoneTorchClassic => Some(0.16)
-        Cactus => Some(0.4)
-        _ => Some(1.2)
-      }
+  let tool = match held {
+    Some(KnownItem(item)) => item.profile.mining_tool
+    Some(KnownBlock(_)) | None => None
+  }
+  match base.mining {
+    Fixed(seconds) => Some(seconds)
+    Loose => Some(if tool is Some(Shovel) { 0.16 } else { 0.56 })
+    Rock(seconds) => Some(if tool is Some(Pickaxe) { seconds / 3.0 } else { seconds })
   }
 }
 

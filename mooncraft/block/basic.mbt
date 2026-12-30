@@ -4,6 +4,7 @@
 pub struct Block {
   name : @schema.UniqueID
   priv id : BlockId
+  priv mining : MiningTime
   state : UInt32
   occlusion_cull : Bool
   /// Eliminate coplanarity between adjacent blocks
@@ -98,6 +99,7 @@ fn Block::unsafe_create_with_specified_id(
   Block::{
     name,
     id,
+    mining: mining_time(name, shape),
     state,
     occlusion_cull,
     inter_cull: same_block_cull,

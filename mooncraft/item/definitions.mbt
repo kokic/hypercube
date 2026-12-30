@@ -12,4 +12,5 @@ pub let items : Array[Item] = [
     },
     stackable=true,
   ),
+  Item::create("iron_pickaxe", "item/iron_pickaxe", profile=pickaxe_profile),
 ]

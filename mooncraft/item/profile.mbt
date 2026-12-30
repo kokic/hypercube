@@ -1,7 +1,13 @@
 ///|
+pub(all) enum MiningTool {
+  Shovel
+  Pickaxe
+}
+
+///|
 pub(all) struct ItemProfile {
   food : Food?
-  digs_loose_blocks : Bool
+  mining_tool : MiningTool?
   use_action : (ItemStack, Array[Int32]) -> UseAction
   use_on_action : (
     ItemStack,
@@ -45,7 +51,7 @@ fn generic_use_on_action(
 ///|
 let generic_profile : ItemProfile = {
   food: None,
-  digs_loose_blocks: false,
+  mining_tool: None,
   use_action: generic_use_action,
   use_on_action: generic_use_on_action,
   include_liquid: false,
@@ -54,8 +60,14 @@ let generic_profile : ItemProfile = {
 ///|
 let shovel_profile : ItemProfile = {
   ..generic_profile,
-  digs_loose_blocks: true,
+  mining_tool: Some(Shovel),
   use_on_action: shovel_use_on,
+}
+
+///|
+let pickaxe_profile : ItemProfile = {
+  ..generic_profile,
+  mining_tool: Some(Pickaxe),
 }
 
 ///|

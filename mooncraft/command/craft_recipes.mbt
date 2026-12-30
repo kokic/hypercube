@@ -27,6 +27,10 @@ let craft_recipes : Map[String, CraftRecipe] = {
   )
   add(
     ingredient("classic.iron_ore", 2),
+    @player.InventoryStack::new("iron_pickaxe", @item.Item),
+  )
+  add(
+    ingredient("classic.iron_ore", 2),
     @player.InventoryStack::new("bucket", @item.Item),
   )
   add(AnyGrass, block("berry_shoot", 1))
