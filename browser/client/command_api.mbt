@@ -14,6 +14,14 @@ fn register_command_api(game : GameRuntime) -> Unit {
   @ffi.cast_global_set("mcCompleteCommand", (input : String) => {
     FixedArray::from_array(@command.complete_command(game.mob_runtime, input))
   })
+  @ffi.cast_global_set("mcPlayerCraftRecipes", () => {
+    let recipes = @command.inventory_crafts(game.player_runtime)
+    FixedArray::from_iter(recipes.filter_map(craft_recipe_view))
+  })
+  @ffi.cast_global_set("mcCraftPlayerItem", (output : String) => {
+    @command.craft_from_inventory(game.player_runtime, output)
+    game.inventory_view()
+  })
   @ffi.cast_global_set("mcTickEntityRuntime", (
     renderer : @gltf.GltfRenderer,
     delta : Double,

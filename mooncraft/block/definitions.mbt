@@ -1,4 +1,22 @@
 ///|
+let log_species : Array[String] = [
+  "oak", "dark_oak", "birch", "acacia", "jungle", "spruce",
+]
+
+///|
+fn log_name(species : String) -> String {
+  "classic.\{species}_log"
+}
+
+///|
+let log_names : Array[String] = log_species.map(log_name)
+
+///|
+pub fn is_log(name : @schema.UniqueID) -> Bool {
+  log_names.contains(name)
+}
+
+///|
 let deepslate_faces : FixedArray[String] = ["deepslate_top", "deepslate"]
 
 ///|
@@ -122,10 +140,10 @@ pub let blocks : Array[Block] = [
   Block::create("tnt", ["tnt_top", "tnt_bottom", "tnt_side"]),
 
   // Trees
-  ..["oak", "dark_oak", "birch", "acacia", "jungle", "spruce"]
+  ..log_species
   .map(v => {
     create_facing_group(
-      "classic.\{v}_log",
+      log_name(v),
       ["classic/\{v}_log_top", "classic/\{v}_log"],
       facing=Facing::Axis,
     )

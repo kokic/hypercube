@@ -1,4 +1,44 @@
-import { drawItemSlot, ICON_DEFAULT_CANVAS_SIZE, itemDisplayName, sameStack } from "./item-icons.js";
+import { drawItemIcon, drawItemSlot, ICON_DEFAULT_CANVAS_SIZE, itemDisplayName, sameStack } from "./item-icons.js";
+
+function itemCanvas() {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = ICON_DEFAULT_CANVAS_SIZE;
+  return canvas;
+}
+
+const CRAFT_LABELS = {
+  ready: "Craft",
+  missing: "Missing",
+  full: "No space",
+  dead: "Respawn first",
+};
+
+function createRecipeRow({ product, material }, textures, onCraft) {
+  const row = document.createElement("div");
+  row.className = "recipe";
+  const icon = itemCanvas();
+  drawItemIcon(icon.getContext("2d"), textures, product);
+  const output = document.createElement("span");
+  output.textContent = `${itemDisplayName(product)} ×${product.count}`;
+  const ingredient = document.createElement("span");
+  ingredient.textContent = itemDisplayName(material);
+  const amount = document.createElement("strong");
+  ingredient.appendChild(amount);
+  const action = document.createElement("button");
+  action.type = "button";
+  const craft = () => onCraft(product.name);
+  row.append(icon, output, ingredient, action);
+  return {
+    row,
+    sync({ available, status }) {
+      amount.textContent = `${available} / ${material.count}`;
+      action.textContent = CRAFT_LABELS[status];
+      action.onclick = status === "ready" ? craft : null;
+      action.setAttribute("aria-disabled", String(status !== "ready"));
+      action.setAttribute("aria-label", `${action.textContent}: ${output.textContent}`);
+    },
+  };
+}
 
 function createInventoryUI({
   parent = document.body,
@@ -10,12 +50,15 @@ function createInventoryUI({
   getInventorySnapshot,
   onSelectHotbar,
   interactStorage,
+  getCraftRecipes,
+  onCraft,
   onPickItem,
   onToggle,
   canToggle,
 }) {
   const host = document.createElement("div");
   host.className = "mc-inventory";
+  host.tabIndex = -1;
   host.hidden = true;
   host.innerHTML = `
     <style>
@@ -31,11 +74,18 @@ function createInventoryUI({
         user-select: none;
         --gap: 6px;
         --hint-height: 0px;
+        --side-columns: 2;
         --size: min(52px,
-          (100vw - 50px) / (var(--columns) + 2) - var(--gap),
-          (100vh - 80px - var(--hint-height)) / var(--rows) - var(--gap));
+          (100vw - 50px) / (var(--columns) + var(--side-columns)) - var(--gap),
+          max(var(--min-size, 0px), (100vh - 80px - var(--hint-height)) / var(--rows) - var(--gap)));
       }
-      .mc-inventory.survival { --hint-height: 3lh; }
+      .mc-inventory.survival {
+        --side-columns: 0;
+        --min-size: 18px;
+        --hint-height: calc(3lh + 40px);
+        align-items: safe center;
+        overflow-y: auto;
+      }
       .mc-inventory[hidden] { display: none; }
       .mc-inventory .panel {
         position: relative;
@@ -46,13 +96,17 @@ function createInventoryUI({
         border-radius: 4px;
         box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
       }
+      .mc-inventory.survival .panel {
+        width: min(100vw - 50px, var(--columns) * (52px + var(--gap)) - var(--gap));
+      }
       .mc-inventory .slots {
         display: grid;
+        justify-content: center;
         grid-template-columns: repeat(var(--columns), var(--size));
         grid-auto-rows: var(--size);
         gap: var(--gap);
       }
-      .mc-inventory.survival .slots {
+      .mc-inventory.survival:not(.crafting) .slots {
         grid-template-rows: calc(var(--size) + 2 * var(--gap));
       }
       .mc-inventory .slot, .mc-inventory button {
@@ -67,12 +121,71 @@ function createInventoryUI({
         cursor: pointer;
       }
       .mc-inventory button {
+        color: inherit;
+        font: inherit;
+      }
+      .mc-inventory .close {
         position: absolute;
         top: 18px;
         left: calc(100% + 2 * var(--gap));
-        color: inherit;
-        font: 16px monospace;
+        font-size: 16px;
       }
+      .mc-inventory.survival .close {
+        left: auto;
+        right: 18px;
+        width: 28px;
+        height: 28px;
+      }
+      .mc-inventory .pages, .mc-inventory .recipes { display: none; }
+      .mc-inventory.survival .pages {
+        display: flex;
+        gap: var(--gap);
+        margin: 0 34px 12px 0;
+      }
+      .mc-inventory .pages button {
+        flex: 1;
+        height: 28px;
+      }
+      .mc-inventory .pages [aria-pressed=true] {
+        background: #454545;
+        border-color: #fff;
+      }
+      .mc-inventory.crafting .slot:not([data-key]) { display: none; }
+      .mc-inventory.crafting .recipes {
+        display: block;
+        height: calc((var(--rows) - 1) * (var(--size) + var(--gap)) - var(--gap));
+        margin-bottom: calc(3 * var(--gap));
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: thin;
+      }
+      .mc-inventory .recipe {
+        display: grid;
+        grid-template-columns: min(38px, var(--size)) 1.15fr 1fr 10ch;
+        align-items: center;
+        gap: var(--gap);
+        padding: 4px;
+        background: rgba(20, 20, 20, 0.8);
+        overflow-wrap: anywhere;
+      }
+      .mc-inventory .recipe canvas { height: auto; }
+      .mc-inventory .recipe + .recipe { margin-top: var(--gap); }
+      .mc-inventory .recipe strong { display: block; }
+      .mc-inventory .recipe button {
+        width: 100%;
+        height: auto;
+        min-height: 30px;
+        background: #454545;
+        border-color: #aaa;
+      }
+      .mc-inventory .recipe [aria-disabled=true] {
+        background: transparent;
+        color: #ffcab5;
+        border-color: transparent;
+        cursor: default;
+      }
+      .mc-inventory button:not([aria-disabled=true]):hover,
+      .mc-inventory button:focus-visible { outline: 2px solid #fff; }
       .mc-inventory canvas {
         display: block;
         width: 100%;
@@ -96,12 +209,20 @@ function createInventoryUI({
         border-color: rgba(255, 255, 255, 0.7);
         box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.25);
       }
-      .mc-inventory .hint {
-        display: none;
+      .mc-inventory .hints { display: none; }
+      .mc-inventory.survival .hints {
+        display: grid;
+        place-items: center;
         margin-top: 12px;
         text-align: center;
       }
-      .mc-inventory.survival .hint { display: block; }
+      .mc-inventory .hints span { grid-area: 1 / 1; }
+      @media (max-height: 260px) {
+        .mc-inventory.survival { --hint-height: 40px; }
+        .mc-inventory.survival .hints { display: none; }
+      }
+      .mc-inventory.crafting .storage-hint,
+      .mc-inventory:not(.crafting) .craft-hint { visibility: hidden; }
       .mc-inventory .name {
         position: absolute;
         bottom: calc(100% + 6px);
@@ -117,18 +238,32 @@ function createInventoryUI({
     </style>
     <div class="panel">
       <div class="name"></div>
-      <div class="slots"></div>
-      <div class="hint">
-        Select a hotbar slot. Left-click below to move or swap.<br>
-        Matching stacks merge into storage. Shift+left-click: take one.<br>
-        Right-click: store one. Empty hotbar slot? Take half (rounded up).
+      <div class="pages" role="group" aria-label="Inventory pages">
+        <button type="button" class="storage">Inventory</button>
+        <button type="button" class="craft">Crafting</button>
       </div>
-      <button type="button" aria-label="Close inventory">X</button>
+      <div class="recipes"></div>
+      <div class="slots"></div>
+      <div class="hints">
+        <span class="storage-hint">
+          Select a hotbar slot. Left-click below to move or swap.<br>
+          Matching stacks merge into storage. Shift+left-click: take one.<br>
+          Right-click: store one. Empty hotbar slot? Take half (rounded up).
+        </span>
+        <span class="craft-hint">
+          Materials: available / required. Each craft makes one batch.<br>
+          Use ↑ and ↓ to browse, Enter to craft.
+        </span>
+      </div>
+      <button type="button" class="close" aria-label="Close inventory">X</button>
     </div>
   `;
   const grid = host.querySelector(".slots");
   const nameLabel = host.querySelector(".name");
-  const closeButton = host.querySelector("button");
+  const storageButton = host.querySelector(".storage");
+  const craftButton = host.querySelector(".craft");
+  const recipeList = host.querySelector(".recipes");
+  const closeButton = host.querySelector(".close");
   closeButton.addEventListener("click", onToggle);
   parent.appendChild(host);
 
@@ -147,6 +282,48 @@ function createInventoryUI({
     nameLabel.textContent = itemDisplayName(itemsFor(getInventorySnapshot())[cursor]);
     nameLabel.style.left = `${cell.offsetLeft + cell.offsetWidth / 2}px`;
   };
+
+  // Keep the buttons and scroll position stable as batches change the inventory.
+  const recipes = [];
+  const syncRecipes = () => {
+    getCraftRecipes().forEach((recipe, index) => {
+      if (!recipes[index]) {
+        const view = createRecipeRow(recipe, textures, onCraft);
+        recipes.push(view);
+        recipeList.appendChild(view.row);
+      }
+      recipes[index].sync(recipe);
+    });
+  };
+
+  let crafting = false;
+  const showCrafting = (show) => {
+    crafting = show;
+    host.classList.toggle("crafting", show);
+    storageButton.setAttribute("aria-pressed", String(!show));
+    craftButton.setAttribute("aria-pressed", String(show));
+    if (show) {
+      syncRecipes();
+      moveCursor(getInventorySnapshot().selected_hotbar_index);
+    }
+  };
+  storageButton.addEventListener("click", () => {
+    showCrafting(false);
+    host.focus();
+  });
+  craftButton.addEventListener("click", () => showCrafting(true));
+  // Wheel input in the recipe list scrolls it instead of cycling the hotbar.
+  recipeList.addEventListener("wheel", (event) => event.stopPropagation(), { passive: true });
+  recipeList.addEventListener("scroll", () => {
+    const focused = document.activeElement;
+    if (!recipeList.contains(focused)) return;
+    const button = focused.getBoundingClientRect();
+    const list = recipeList.getBoundingClientRect();
+    // Enter must not spend materials on a recipe scrolled out of view.
+    if (button.bottom <= list.top || button.top >= list.bottom) {
+      craftButton.focus({ preventScroll: true });
+    }
+  });
 
   const activate = (index, action) => {
     const snapshot = getInventorySnapshot();
@@ -177,8 +354,7 @@ function createInventoryUI({
       const cell = document.createElement("div");
       cell.className = "slot";
       if (index < hotbarSize) cell.dataset.key = String(index + 1);
-      const canvas = document.createElement("canvas");
-      canvas.width = canvas.height = ICON_DEFAULT_CANVAS_SIZE;
+      const canvas = itemCanvas();
       cell.appendChild(canvas);
       cell.addEventListener("click", (event) => {
         if (event.button !== 0) return;
@@ -205,7 +381,7 @@ function createInventoryUI({
     });
   };
 
-  const sync = (previous) => {
+  const sync = (previous, deathChanged) => {
     const snapshot = getInventorySnapshot();
     if (!snapshot.inventory_open) {
       if (previous?.inventory_open) host.hidden = true;
@@ -217,13 +393,18 @@ function createInventoryUI({
     const items = itemsFor(snapshot);
     const count = creative ? columns * rows : items.length;
     if (opening) {
+      showCrafting(false);
       layout(snapshot, count);
       host.hidden = false;
+      host.focus();
     }
+    let stacksChanged = false;
     for (let i = 0; i < count; i += 1) {
       if (!opening && sameStack(items[i], previous.inventory_slots[i])) continue;
+      stacksChanged = true;
       drawItemSlot(slots[i].canvas, textures, items[i], { alpha: false });
     }
+    if (crafting && (stacksChanged || deathChanged)) syncRecipes();
     const selected = snapshot.selected_hotbar_index;
     if (creative) {
       moveCursor(cursor < items.length ? cursor : 0);
@@ -242,23 +423,48 @@ function createInventoryUI({
     const column = cursor % width + dx;
     if (column < 0 || column >= width) return;
     const next = cursor + dx + dy * width;
-    if (next >= 0 && next < itemsFor(snapshot).length) moveCursor(next);
+    if (next >= 0 && next < (crafting ? hotbarSize : itemsFor(snapshot).length)) moveCursor(next);
   };
 
   const onKeyDown = (event) => {
+    const { code, target } = event;
     const open = getInventorySnapshot().inventory_open;
-    if (event.code !== "Escape") {
-      if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-      const target = event.target;
-      if (target?.isContentEditable || target?.matches?.("input, textarea, select, button")) return;
+    // Native buttons repeat Enter even when a modifier is held.
+    if (event.repeat && event.key === "Enter" && host.contains(target)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
     }
-    if (event.code === "KeyE") {
+    if (code !== "Escape") {
+      if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (!host.contains(target) &&
+        (target.isContentEditable || target.matches("input, textarea, select, button"))) return;
+    }
+    if (code === "KeyE") {
       if (event.repeat || !canToggle()) return;
       onToggle();
+    } else if (!open) {
+      return;
+    } else if (code === "Escape") {
+      onToggle();
+    } else if (crafting && code === "ArrowDown") {
+      const row = target.closest(".recipe");
+      const next = row ? row.nextElementSibling : recipeList.firstElementChild;
+      next?.querySelector("button").focus();
+    } else if (crafting && code === "ArrowUp") {
+      const previous = target.closest(".recipe")?.previousElementSibling;
+      (previous?.querySelector("button") ?? craftButton).focus();
+    } else if (target === storageButton || target === craftButton) {
+      if (code === "ArrowLeft" || code === "ArrowRight") {
+        showCrafting(code === "ArrowRight");
+        (crafting ? craftButton : storageButton).focus();
+      } else if (code === "ArrowDown") {
+        host.focus();
+      } else return;
+    } else if (target.matches("button")) {
+      return;
     } else {
-      if (!open) return;
-      switch (event.code) {
-        case "Escape": onToggle(); break;
+      switch (code) {
         case "ArrowLeft": step(-1, 0); break;
         case "ArrowRight": step(1, 0); break;
         case "ArrowUp": step(0, -1); break;

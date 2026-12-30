@@ -215,10 +215,11 @@ async function renderTestChunk({
       throw new Error("MoonBit game runtime emitted an invalid frame");
     }
     const previous = getInventorySnapshot();
+    const deathChanged = currentGameFrame.player.dead !== frame.player.dead;
     currentGameFrame = frame;
     player.sync(frame.player);
     hotbar.syncVitals(frame.player);
-    renderInventory(previous);
+    renderInventory(previous, deathChanged);
     const cx = Math.floor(player.state.position[0] / size);
     const cz = Math.floor(player.state.position[2] / size);
     const renderDistance = getRenderDistance();
@@ -321,6 +322,8 @@ async function renderTestChunk({
     getInventorySnapshot,
     onSelectHotbar: selectHotbarIndex,
     interactStorage: (index, action) => syncInventorySnapshot(window.mcInteractPlayerStorage(index, action)),
+    getCraftRecipes: window.mcPlayerCraftRecipes,
+    onCraft: (name) => syncInventorySnapshot(window.mcCraftPlayerItem(name)),
     onPickItem: (item) => syncInventorySnapshot(window.mcSetPlayerHotbarSlot(
       getInventorySnapshot().selected_hotbar_index, item.name, item.category,
     )),
@@ -335,10 +338,10 @@ async function renderTestChunk({
     renderInventory(previous);
   }
 
-  function renderInventory(previous) {
+  function renderInventory(previous, deathChanged = false) {
     const snapshot = getInventorySnapshot();
     hotbar.sync(previous);
-    inventory.sync(previous);
+    inventory.sync(previous, deathChanged);
     if (previous?.inventory_open !== snapshot.inventory_open) {
       crosshair.style.display = snapshot.inventory_open || chat.isOpen() ? "none" : "block";
       if (snapshot.inventory_open) {
