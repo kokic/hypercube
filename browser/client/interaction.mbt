@@ -13,18 +13,21 @@ fn GameRuntime::in_backpack(self : GameRuntime) -> Bool {
 
 ///|
 fn GameRuntime::open_inventory(self : GameRuntime, panel : InventoryPanel) -> Unit {
-  guard self.player_runtime.set_inventory_open(true).inventory_open else {
+  // Editable storage could displace the skiff while swimming input is disabled.
+  guard panel is FieldMap(_) || !self.player_runtime.is_boating() else {
     self.interaction_hint = Some("Right-click to pack the skiff first")
     return
   }
+  self.player_runtime.set_inventory_open(true)
   self.inventory_panel = panel
+  self.mining = Released
   self.fishing = None
 }
 
 ///|
 fn GameRuntime::close_inventory(self : GameRuntime) -> Unit {
   self.inventory_panel = Backpack
-  ignore(self.player_runtime.set_inventory_open(false))
+  self.player_runtime.set_inventory_open(false)
 }
 
 ///|
@@ -335,14 +338,24 @@ fn GameRuntime::advance_placement(self : GameRuntime, delta : Double) -> Unit {
 }
 
 ///|
+fn GameRuntime::can_interact(
+  self : GameRuntime,
+  inventory : @player.PlayerInventorySnapshot,
+) -> Bool {
+  !self.player_runtime.vitals().dead && !inventory.inventory_open &&
+  inventory.game_mode != "spectator"
+}
+
+///|
+fn GameRuntime::open_field_map(self : GameRuntime) -> Unit {
+  self.open_inventory(FieldMap(self.field_map()))
+}
+
+///|
 fn GameRuntime::interact(self : GameRuntime, secondary : Bool) -> Unit {
   self.player_runtime.release_secondary()
   let inventory = self.player_runtime.inventory_snapshot()
-  guard !self.player_runtime.vitals().dead &&
-    !inventory.inventory_open &&
-    inventory.game_mode != "spectator" else {
-    return
-  }
+  guard self.can_interact(inventory) else { return }
   if self.player_runtime.is_boating() {
     if secondary {
       self.player_runtime.pack_skiff()
@@ -371,7 +384,7 @@ fn GameRuntime::interact(self : GameRuntime, secondary : Bool) -> Unit {
     return
   }
   if selected is Some(item) && item.is_field_map() {
-    self.open_inventory(FieldMap(self.field_map()))
+    self.open_field_map()
     return
   }
   if self.player_runtime.start_guard() {
@@ -382,7 +395,11 @@ fn GameRuntime::interact(self : GameRuntime, secondary : Bool) -> Unit {
     self.interaction_hint = Some(match result {
       Boarded => {
         self.hand_action = None
-        "WASD to paddle. Right-click to pack"
+        if !(self.world.world_type() is Design) && inventory.carries_field_map() {
+          "WASD to paddle. M for map. Right-click to pack"
+        } else {
+          "WASD to paddle. Right-click to pack"
+        }
       }
       InFlight => "Double-tap Space to stop flying first"
       NoLaunchSite => "Aim at a nearby open water surface"

@@ -17,6 +17,9 @@ priv struct Skiff {
 }
 
 ///|
+let moored_skiff : Skiff = { vx: 0.0, vz: 0.0, }
+
+///|
 let skiff_barrier : Array[@shape.Box] = [
   @shape.Box::{ min: [0.0F, 0.0F, 0.0F], max: [1.0F, 1.0F, 1.0F], },
 ]
@@ -180,8 +183,8 @@ fn PlayerRuntime::can_reach_skiff(
 ///|
 fn PlayerRuntime::can_use_skiff(self : PlayerRuntime) -> Bool {
   let inventory = self.inventory.snapshot
-  !self.vitals.dead && !inventory.inventory_open &&
-  inventory.game_mode != "spectator" &&
+  !self.vitals.dead && inventory.game_mode != "spectator" &&
+  (!inventory.inventory_open || self.is_boating()) &&
   inventory.held_item() is Some(item) && item.is_skiff()
 }
 
@@ -232,7 +235,7 @@ fn PlayerRuntime::sit_in_skiff(self : PlayerRuntime) -> Unit {
   self.fall_start_y = None
   self.on_ground = false
   self.pace = Idle
-  self.held_use = Boating({ vx: 0.0, vz: 0.0, })
+  self.held_use = Boating(moored_skiff)
   self.refresh_posture()
 }
 
@@ -261,7 +264,7 @@ fn Skiff::steer(
   let vx = self.vx + ((forward * x - right * z) * speed - self.vx) * blend
   let vz = self.vz + ((forward * z + right * x) * speed - self.vz) * blend
   if !driving && vx * vx + vz * vz < 0.0001 {
-    { vx: 0.0, vz: 0.0, }
+    moored_skiff
   } else {
     { vx, vz, }
   }
@@ -276,6 +279,9 @@ fn PlayerRuntime::skiff_motion(
   let hull = self.skiff_collider()
   let pos = self.position
   guard hull.skiff_berth(pos) is Clear else { return None }
+  if self.inventory.snapshot.inventory_open {
+    return Some(resting_motion(pos))
+  }
   let speed = skiff.steer(self.move_intent, self.yaw, delta)
   let water_y = pos[1].floor().to_int()
   let dx = speed.vx * delta

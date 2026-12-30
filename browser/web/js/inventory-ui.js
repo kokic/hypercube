@@ -149,6 +149,7 @@ function createInventoryUI({
   getCraftRecipes,
   onCraft,
   onPickItem,
+  onOpenFieldMap,
   onToggle,
   canUseItems,
 }) {
@@ -974,7 +975,7 @@ function createInventoryUI({
       return;
     }
     if (code !== "Escape") {
-      if (snapshot.field_map) return;
+      if (snapshot.field_map && code !== "KeyM") return;
       if (event.isComposing || event.keyCode === 229 || event.altKey || event.metaKey) return;
       if (event.ctrlKey && !(open && target === host && inBarrel(snapshot) &&
         (code === "Enter" || code === "NumpadEnter"))) return;
@@ -993,6 +994,10 @@ function createInventoryUI({
       pressHotbarKey(snapshot, digit - 1);
     } else if (code !== "Escape" && event.shiftKey) {
       return;
+    } else if (code === "KeyM") {
+      if (event.repeat || event.defaultPrevented || designer) return;
+      if (snapshot.field_map) onToggle();
+      else if (open || !onOpenFieldMap(target)) return;
     } else if (code === "KeyE") {
       if (event.repeat || !canUseItems() || (!open && snapshot.game_mode === "spectator")) return;
       onToggle();

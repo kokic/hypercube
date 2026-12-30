@@ -58,6 +58,11 @@ pub fn PlayerInventorySnapshot::held_item(
 }
 
 ///|
+pub fn PlayerInventorySnapshot::carries_field_map(self : PlayerInventorySnapshot) -> Bool {
+  self.slots().any(slot => slot is Some(stack) && stack.target.is_field_map())
+}
+
+///|
 fn PlayerInventorySnapshot::selected_slot(
   self : PlayerInventorySnapshot,
 ) -> InventoryStack? {
@@ -135,15 +140,6 @@ fn PlayerInventoryRuntime::set_game_mode(
 ) -> PlayerInventorySnapshot {
   guard game_modes.contains(game_mode) else { self.snapshot }
   self.snapshot = { ..self.snapshot, game_mode, }
-  self.snapshot
-}
-
-///|
-fn PlayerInventoryRuntime::set_inventory_open(
-  self : PlayerInventoryRuntime,
-  open : Bool,
-) -> PlayerInventorySnapshot {
-  self.snapshot = { ..self.snapshot, inventory_open: open, }
   self.snapshot
 }
 

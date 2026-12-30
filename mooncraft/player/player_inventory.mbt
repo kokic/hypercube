@@ -290,11 +290,11 @@ fn PlayerRuntime::storage_transfer(
 pub fn PlayerRuntime::set_inventory_open(
   self : PlayerRuntime,
   open : Bool,
-) -> PlayerInventorySnapshot {
-  // Opening the panel takes away swimming input. Never pack the skiff under it.
-  guard !open || !self.is_boating() else { return self.inventory.snapshot }
+) -> Unit {
   if open {
-    self.release_secondary()
+    self.clear_input()
+    self.held_use = if self.is_boating() { Boating(moored_skiff) } else { Inactive }
+    self.refresh_posture()
   }
-  self.inventory.set_inventory_open(open)
+  self.inventory.snapshot = { ..self.inventory.snapshot, inventory_open: open, }
 }

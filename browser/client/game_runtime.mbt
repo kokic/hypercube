@@ -48,6 +48,9 @@ fn GameRuntime::tick(
   )
   let player = self.player_runtime.snapshot()
   if was_boating && !self.player_runtime.is_boating() && !player.dead {
+    if self.inventory_panel is FieldMap(_) {
+      self.close_inventory()
+    }
     self.interaction_hint = Some("Skiff packed: no open water here")
   }
   if delta > 0.0 && !self.dropped_items.is_empty() {

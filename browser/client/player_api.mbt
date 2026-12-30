@@ -126,12 +126,18 @@ fn register_player_api(game : GameRuntime) -> Unit {
       @player.InventoryStack::parse(name, kind) is Some(stack) else { None }
     game.pick(CreativeCatalog(stack.target))
   })
-  @ffi.cast_global_set("mcSetPlayerInventoryOpen", (open : Bool) => {
+  @ffi.cast_global_set("mcOpenFieldMap", () => {
     let inventory = game.player_runtime.inventory_snapshot()
+    guard !designer && game.can_interact(inventory) && inventory.carries_field_map() else {
+      return None
+    }
+    game.open_field_map()
+    Some(game.inventory_view())
+  })
+  @ffi.cast_global_set("mcSetPlayerInventoryOpen", (open : Bool) => {
     if !open {
       game.close_inventory()
-    } else if !inventory.inventory_open && !game.player_runtime.vitals().dead &&
-      inventory.game_mode != "spectator" {
+    } else if game.can_interact(game.player_runtime.inventory_snapshot()) {
       game.open_inventory(Backpack)
     }
     game.inventory_view()

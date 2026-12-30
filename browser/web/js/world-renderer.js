@@ -301,6 +301,14 @@ async function renderTestChunk({
     getCraftRecipes: window.mcPlayerCraftRecipes,
     onCraft: (name, maximum) => syncInventorySnapshot(window.mcCraftPlayerItem(name, maximum)),
     onPickItem: (item) => syncPick(window.mcPickCreativeItem(item.name, item.category)),
+    onOpenFieldMap: (target) => {
+      if (!canControl() || document.pointerLockElement !== canvas ||
+        (target !== canvas && target !== document.body)) return false;
+      const snapshot = window.mcOpenFieldMap();
+      if (!snapshot) return false;
+      syncInventorySnapshot(snapshot);
+      return true;
+    },
     onToggle: () => syncInventorySnapshot(window.mcSetPlayerInventoryOpen(!isInventoryOpen())),
     canUseItems,
   });
