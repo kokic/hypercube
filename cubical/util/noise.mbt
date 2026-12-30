@@ -118,6 +118,17 @@ pub fn Noise::new(seed~ : UInt32 = @env.now().to_uint()) -> Noise {
 }
 
 ///|
+const PERMUTATION_PERIOD : Int32 = 256
+
+///|
+/// Only the lookup wraps. Reduce the floored origin before narrowing to Int32,
+/// using floor division so negative cells wrap into the same period.
+fn Noise::permutation_index(origin : Double) -> Int32 {
+  let period = PERMUTATION_PERIOD.to_double()
+  (origin - (origin / period).floor() * period).to_int()
+}
+
+///|
 /// Fisher–Yates shuffling of [0..255] into an array of length 512.
 ///
 /// Algorithm:
@@ -133,17 +144,17 @@ pub fn Noise::new(seed~ : UInt32 = @env.now().to_uint()) -> Noise {
 /// makes the double-width table safe for the gradient-selection
 /// pattern in `PerlinNoise::gen2d` / `gen3d`.
 fn Noise::build_permutations(random : LCG) -> Array[Int32] {
-  let perm = Array::make(512, 0)
-  for i in 0..<=255 {
+  let perm = Array::make(2 * PERMUTATION_PERIOD, 0)
+  for i in 0..<PERMUTATION_PERIOD {
     perm[i] = i
   }
-  for i in 0..<=255 {
-    let modulus = (256 - i).reinterpret_as_uint()
+  for i in 0..<PERMUTATION_PERIOD {
+    let modulus = (PERMUTATION_PERIOD - i).reinterpret_as_uint()
     let j = i + random.next(modulus~).reinterpret_as_int()
     let t = perm[i]
     let v = perm[j]
     perm[i] = v
-    perm[i + 256] = v
+    perm[i + PERMUTATION_PERIOD] = v
     perm[j] = t
   }
   perm

@@ -94,8 +94,8 @@ fn gradient_dot(
 ///      cell `(fx, fy)..(fx+1, fy+1)`. Compute the in-cell offset
 ///      `rx = x - fx`, `ry = y - fy` (both in [0, 1)).
 ///
-///   2. Permute: mask `fx, fy` to 8 bits (`ix, iy`) and hash through
-///      the permutation table to select four distinct gradients.
+///   2. Wrap `fx, fy` to permutation indices `ix, iy` and hash through
+///      the table to select the four corner gradients.
 ///
 ///   3. Corner dot products:
 ///        n00 = grad[ix + perm[iy]]     · (rx,     ry,     0)
@@ -113,12 +113,12 @@ fn gradient_dot(
 ///   fade2'(0) = fade2'(1) = 0, the derivative also matches (C¹), and
 ///   fade2''(0) = fade2''(1) = 0 gives C² — no visible grid lines.
 pub fn PerlinNoise::gen2d(self : PerlinNoise, x : Double, y : Double) -> Double {
-  let fx = x.floor().to_int()
-  let fy = y.floor().to_int()
-  let rx = x - fx.to_double()
-  let ry = y - fy.to_double()
-  let ix = fx & 255
-  let iy = fy & 255
+  let fx = x.floor()
+  let fy = y.floor()
+  let rx = x - fx
+  let ry = y - fy
+  let ix = Noise::permutation_index(fx)
+  let iy = Noise::permutation_index(fy)
   let perm = self.base.permutations
   let grad_p = self.grad_p
   let n00 = gradient_dot(grad_p[ix + perm[iy]], rx, ry, 0.0)
@@ -152,15 +152,15 @@ pub fn PerlinNoise::gen3d(
   y : Double,
   z : Double,
 ) -> Double {
-  let fx = x.floor().to_int()
-  let fy = y.floor().to_int()
-  let fz = z.floor().to_int()
-  let rx = x - fx.to_double()
-  let ry = y - fy.to_double()
-  let rz = z - fz.to_double()
-  let ix = fx & 255
-  let iy = fy & 255
-  let iz = fz & 255
+  let fx = x.floor()
+  let fy = y.floor()
+  let fz = z.floor()
+  let rx = x - fx
+  let ry = y - fy
+  let rz = z - fz
+  let ix = Noise::permutation_index(fx)
+  let iy = Noise::permutation_index(fy)
+  let iz = Noise::permutation_index(fz)
   let perm = self.base.permutations
   let grad_p = self.grad_p
   let n000 = gradient_dot(grad_p[ix + perm[iy + perm[iz]]], rx, ry, rz)
