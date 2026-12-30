@@ -139,45 +139,50 @@ pub fn LightCache::begin(
 }
 
 ///|
-fn WorldLightJob::neighbors(
-  self : WorldLightJob,
+fn light_neighbors(
+  dim_x : Int32,
+  dim_z : Int32,
+  total : Int32,
   index : Int32,
   visit : (Int32, Bool) -> Unit,
 ) -> Unit {
-  let x = index % self.dim_x
-  let z = index / self.dim_x % self.dim_z
-  let plane = self.dim_x * self.dim_z
+  let x = index % dim_x
+  let z = index / dim_x % dim_z
+  let plane = dim_x * dim_z
   if x > 0 {
     visit(index - 1, false)
   }
-  if x + 1 < self.dim_x {
+  if x + 1 < dim_x {
     visit(index + 1, false)
   }
   if z > 0 {
-    visit(index - self.dim_x, false)
+    visit(index - dim_x, false)
   }
-  if z + 1 < self.dim_z {
-    visit(index + self.dim_x, false)
+  if z + 1 < dim_z {
+    visit(index + dim_x, false)
   }
   if index >= plane {
     visit(index - plane, true)
   }
-  if index + plane < self.opacity.length() {
+  if index + plane < total {
     visit(index + plane, false)
   }
 }
 
 ///|
-fn WorldLightJob::spread(
-  self : WorldLightJob,
+fn spread_light(
+  dim_x : Int32,
+  dim_z : Int32,
+  opacities : FixedArray[Byte],
+  light : FixedArray[Byte],
+  queue : Array[Int32],
   index : Int32,
-  skylight : Bool,
+  skylight~ : Bool,
 ) -> Unit {
-  let light = if skylight { self.sky } else { self.torch }
-  let queue = if skylight { self.sky_queue } else { self.torch_queue }
   let current = light[index].to_int()
-  self.neighbors(index, (next_index, down) => {
-    let opacity = self.opacity[next_index].to_int()
+  guard current > 1 else { return }
+  light_neighbors(dim_x, dim_z, opacities.length(), index, (next_index, down) => {
+    let opacity = opacities[next_index].to_int()
     guard opacity < MAX_LIGHT else { return }
     let next = if skylight && down && current == MAX_LIGHT && opacity == 0 {
       MAX_LIGHT
@@ -281,7 +286,10 @@ pub fn WorldLightJob::advance(self : WorldLightJob, budget : Int32) -> Bool {
           self.cursor = 0
           continue
         }
-        self.spread(self.sky_queue[head], true)
+        spread_light(
+          self.dim_x, self.dim_z, self.opacity, self.sky, self.sky_queue,
+          self.sky_queue[head], skylight=true,
+        )
         self.phase = FloodSky
         self.cursor = head + 1
       }
@@ -292,7 +300,10 @@ pub fn WorldLightJob::advance(self : WorldLightJob, budget : Int32) -> Bool {
           self.cursor = 0
           continue
         }
-        self.spread(self.torch_queue[head], false)
+        spread_light(
+          self.dim_x, self.dim_z, self.opacity, self.torch, self.torch_queue,
+          self.torch_queue[head], skylight=false,
+        )
         self.phase = FloodTorch
         self.cursor = head + 1
       }
@@ -320,7 +331,7 @@ pub fn WorldLightJob::advance(self : WorldLightJob, budget : Int32) -> Bool {
           let mut sky = self.sky[index].to_int()
           let mut torch = self.torch[index].to_int()
           let mut count = 1
-          self.neighbors(index, (neighbor, _) => {
+          light_neighbors(self.dim_x, self.dim_z, total, index, (neighbor, _) => {
             sky = sky + self.sky[neighbor].to_int()
             torch = torch + self.torch[neighbor].to_int()
             count = count + 1

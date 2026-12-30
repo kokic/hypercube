@@ -22,8 +22,6 @@ import {
   mcMat4Mul as mat4Mul,
 } from "../cubical/camera/camera.js";
 
-const DEFAULT_MESH_SECTION_SIZE = 8;
-
 function createCanvas() {
   const canvas = document.createElement("canvas");
   canvas.tabIndex = 0;
@@ -48,7 +46,7 @@ function resizeCanvas(gpu, canvas) {
 
 function drawMeshPart(gpu, kind, part, uniforms, atlas, tint, blend = false) {
   gpu.draw(kind, [part.positionBuffer, part.colorBuffer, part.uvBuffer], part.count,
-    uniforms, atlas, tint, { blend });
+    uniforms, atlas, tint, { blend, sectionOrigin: part.sectionOrigin });
 }
 
 async function renderTestChunk({
@@ -72,12 +70,9 @@ async function renderTestChunk({
     throw new Error("Save and quit callback is unavailable");
   }
   const size = chunkSize ?? 16;
-  const meshStore = createChunkMeshes(gpu, textures);
+  const meshSectionSize = window.mcChunkSectionSize;
+  const meshStore = createChunkMeshes(gpu, textures, meshSectionSize);
   const chunkMeshes = meshStore.meshes;
-  const meshSectionRaw = Number(window.mcChunkSectionSize ?? DEFAULT_MESH_SECTION_SIZE);
-  const meshSectionSize = Number.isFinite(meshSectionRaw)
-    ? Math.max(1, Math.floor(meshSectionRaw))
-    : DEFAULT_MESH_SECTION_SIZE;
   const blockAtlas = createBlockAtlasTexture(gpu, textures);
   const worldItemBuffers = new WeakMap();
   const sampleLight = (x, y, z) => window.mcSampleWorldLight(x, y, z, currentGameFrame.sunlight.intensity);
@@ -183,6 +178,7 @@ async function renderTestChunk({
     const renderDistance = getRenderDistance();
     biomeTints.update(cx, cz, renderDistance);
     meshStore.applyUpdates(frame.chunk);
+    gpu.setHeldLight(frame.held_light);
   };
 
   const tickGame = (delta, active) => {

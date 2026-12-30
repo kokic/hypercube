@@ -2,13 +2,13 @@
 /// Merge baked glTF geometry (route A) into the same chunk mesh buffers that
 /// procedural block faces use. Positions are model-space [0,1] and get the
 /// block offset added. Each triangle carries the light of its host voxel.
-pub fn emit_gltf_block_into(
+fn emit_gltf_block_into(
   model : @gltf.GltfBakedModel,
   ox : Float,
   oy : Float,
   oz : Float,
   layer_f : Float,
-  light : Byte,
+  light : LightSample,
   positions : Array[Float],
   uvs : Array[Float],
   layers : Array[Float],
@@ -33,9 +33,9 @@ pub fn emit_gltf_block_into(
 ///|
 /// Recompute only per-vertex colors for baked glTF geometry, in the same
 /// vertex order as `emit_gltf_block_into`.
-pub fn emit_gltf_colors_into(
+fn emit_gltf_colors_into(
   model : @gltf.GltfBakedModel,
-  light : Byte,
+  light : LightSample,
   colors : Array[Float],
 ) -> Unit {
   for primitive in model.primitives {

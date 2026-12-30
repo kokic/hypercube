@@ -2,7 +2,7 @@
 priv struct FaceLighting {
   shade : Float
   alpha_scale : Float
-  light : Byte
+  light : LightSample
 }
 
 ///|
@@ -46,12 +46,11 @@ fn face_lighting(
 
 ///|
 /// Custom model faces sit inside the block, not on a shared voxel boundary.
-fn model_lighting(shade : Float, light : Byte) -> FaceLighting {
+fn model_lighting(shade : Float, light : LightSample) -> FaceLighting {
   { shade, alpha_scale: 1.0F, light, }
 }
 
 ///|
-/// Keep sky and block light independent so changing daylight needs no remesh.
 fn FaceLighting::push_colors(
   self : FaceLighting,
   target : Array[Float],
@@ -63,14 +62,14 @@ fn FaceLighting::push_colors(
   let g = self.shade * tg
   let b = self.shade * tb
   let a = ta * self.alpha_scale
-  let sky = @util.light_level_scale(@util.sky_light(self.light))
-  let torch = @util.light_level_scale(@util.block_light(self.light))
+  let levels = Float::from_int(self.light.levels.to_int())
+  let cell = Float::from_int(self.light.cell)
   for _ in 0..<count {
     target.push(r)
     target.push(g)
     target.push(b)
     target.push(a)
-    target.push(sky)
-    target.push(torch)
+    target.push(levels)
+    target.push(cell)
   }
 }

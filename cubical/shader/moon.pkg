@@ -1,1 +1,5 @@
+import {
+  "kokic/cubical/util",
+}
+
 pkgtype(kind: "foreign_library")

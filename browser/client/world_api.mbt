@@ -7,14 +7,14 @@ fn register_world_api(game : GameRuntime) -> Unit {
     z : Double,
     sky_scale : Float,
   ) => {
-    let light = game.chunk_runtime.light_at(
-      x.floor().to_int(),
-      y.floor().to_int(),
-      z.floor().to_int(),
-    )
+    let wx = x.floor().to_int()
+    let wy = y.floor().to_int()
+    let wz = z.floor().to_int()
+    let light = game.chunk_runtime.light_at(wx, wy, wz)
+    let held = game.chunk_runtime.held_light_at(wx, wy, wz)
     let sky = @util.light_level_scale(@util.sky_light(light)) * sky_scale
-    let block = @util.light_level_scale(@util.block_light(light))
-    if sky > block { sky } else { block }
+    let block = @util.light_level_scale(@util.block_light(light).max(held))
+    sky.max(block)
   })
   @ffi.cast_global_set("mcSetDebrisPalette", (name, rgba, first, stride, w, h) => {
     game.set_debris_palette(name, rgba, first, stride, w, h)

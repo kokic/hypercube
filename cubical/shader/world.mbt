@@ -11,6 +11,17 @@ let block_surface_source : String =
 
 ///|
 let world_vertex_source : String =
+  #| @group(2) @binding(0) var heldLight: texture_3d<u32>;
+  #| fn heldLightLevel(sampleCell: f32) -> u32 {
+  #|   let size = i32(u.offset.w);
+  #|   if (size == 0) { return 0u; }
+  #|   let bits = u32(sampleCell);
+  #|   let cell = vec3i(vec3u(bits, bits >> 8u, bits >> 16u) & vec3u(255u)) - vec3i(1);
+  #|   let p = cell + vec3i(u.offset.xyz);
+  #|   if (any(p < vec3i(0)) || any(p >= vec3i(size))) { return 0u; }
+  #|   // Volume rows run along X, with Z rows per Y slice.
+  #|   return textureLoad(heldLight, p.xzy, 0).r;
+  #| }
   #| struct VertexOut {
   #|   @builtin(position) @invariant position: vec4f,
   #|   @location(0) color: vec4f, @location(1) uv: vec2f,
@@ -20,7 +31,10 @@ let world_vertex_source : String =
   #|   var out: VertexOut;
   #|   let world = worldPoint(position);
   #|   out.position = clipPosition(u.mvp * world);
-  #|   let brightness = max(light.x * u.sun.w, light.y);
+  #|   let levels = u32(light.x);
+  #|   let sky = lightScale[levels & 15u] * u.sun.w;
+  #|   let torch = max(levels >> 4u, heldLightLevel(light.y));
+  #|   let brightness = max(sky, lightScale[torch]);
   #|   out.color = vec4f(color.rgb * brightness, color.a); out.uv = uv; out.worldXZ = world.xz;
   #|   out.fogDistance = distance(world.xyz, u.camera.xyz);
   #|   return out;

@@ -56,6 +56,7 @@ fn ChunkRuntime::publish_generated_column(
   }
   self.streaming.loaded_columns[key] = true
   self.lighting.light_cache.update_column(self.chunk_map, x, z)
+  self.invalidate_held_light_column(x, z)
   // The terrain cache starts cold, even if fuel kept burning while evicted.
   for furnace in self.edits.lit_furnaces() {
     if @util.floor_div(furnace.pos.x, self.chunk_size) == x &&
@@ -176,6 +177,7 @@ fn ChunkRuntime::evict_undesired(
     self.mark_loaded_neighbor_boundaries_dirty(x, z)
     self.streaming.loaded_columns.remove(key)
     self.lighting.light_cache.remove_column(x, z)
+    self.invalidate_held_light_column(x, z)
     for y in self.chunk_min_y..<=self.chunk_max_y {
       let chunk_key = @level.chunk_key_by_chunk_xyz(x, y, z)
       self.remove_chunk_sections(chunk_key)

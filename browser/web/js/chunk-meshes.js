@@ -3,7 +3,8 @@ import { createBlockBuffers } from "./block-textures.js";
 const MESH_KINDS = ["normal", "leaf", "water", "translucent"];
 
 // Owns GPU buffers for each chunk section.
-export function createChunkMeshes(gpu, textures) {
+export function createChunkMeshes(gpu, textures, sectionSize) {
+  const half = sectionSize * 0.5;
   const chunkMeshes = new Map();
   const deleteMeshBuffers = (buffers) => {
     if (!buffers) return;
@@ -25,7 +26,7 @@ export function createChunkMeshes(gpu, textures) {
     }
     deleteSectionBuffers(mesh);
   };
-  const toBuffers = (mesh) => {
+  const toBuffers = (mesh, sectionOrigin) => {
     if (mesh.count === 0) {
       return {
         count: 0,
@@ -37,6 +38,7 @@ export function createChunkMeshes(gpu, textures) {
     const [positionBuffer, colorBuffer, uvBuffer] = createBlockBuffers(gpu, textures, mesh);
     return {
       count: mesh.count,
+      sectionOrigin,
       positionBuffer,
       colorBuffer,
       uvBuffer,
@@ -67,14 +69,14 @@ export function createChunkMeshes(gpu, textures) {
     if (prevSection) {
       deleteSectionBuffers(prevSection);
     }
+    const { center_x: centerX, center_y: centerY, center_z: centerZ } = command;
+    const origin = [centerX - half, centerY - half, centerZ - half];
     chunkMesh.sections.set(id, {
-      centerX: Number(command.center_x),
-      centerY: Number(command.center_y),
-      centerZ: Number(command.center_z),
-      normal: toBuffers(mesh.normal),
-      leaf: toBuffers(mesh.leaf),
-      water: toBuffers(mesh.water),
-      translucent: toBuffers(mesh.translucent),
+      centerX, centerY, centerZ,
+      normal: toBuffers(mesh.normal, origin),
+      leaf: toBuffers(mesh.leaf, origin),
+      water: toBuffers(mesh.water, origin),
+      translucent: toBuffers(mesh.translucent, origin),
     });
   };
   const uploadColors = (part, colors) => {

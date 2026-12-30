@@ -4,6 +4,8 @@ priv struct ChunkLighting {
   pending_light_chunks : @hashmap.HashMap[String, Bool]
   mut active_light : (String, @level.WorldLightJob)?
   light_cache : @level.LightCache
+  held_solver : @level.HeldLightSolver
+  mut held_light : HeldLightSample?
   mut light_center_y : Int32
   lights : @hashmap.HashMap[String, Bytes]
   fixed_section_light : Bytes
@@ -153,6 +155,8 @@ fn ChunkLighting::new(
     pending_light_chunks: @hashmap.HashMap([]),
     active_light: None,
     light_cache,
+    held_solver: @level.HeldLightSolver::new(),
+    held_light: None,
     light_center_y: 0,
     lights: @hashmap.HashMap([]),
     fixed_section_light: Bytes::make(

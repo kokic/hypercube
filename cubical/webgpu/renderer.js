@@ -33,7 +33,7 @@ function vertexBuffer(size, shaderLocation) {
   return { arrayStride: size * 4, attributes: [{ shaderLocation, offset: 0, format: `float32x${size}` }] };
 }
 
-// MeshData.colors interleaves RGBA and the two light scales for single-buffer relighting.
+// MeshData.colors interleaves RGBA, a sky/torch byte and a packed sample cell.
 const blockLayout = [vertexBuffer(3, 0), {
   arrayStride: 6 * 4,
   attributes: [
@@ -53,6 +53,10 @@ const LAYOUTS = { world: blockLayout, leaf: blockLayout, water: blockLayout, par
   crack: [...blockLayout, vertexBuffer(2, 3)],
   item: [...blockLayout, vertexBuffer(3, 3)], gltf: [3, 3, 2].map(vertexBuffer),
   solid: [3, 3, 3].map(vertexBuffer), "solid-shadow": [3].map(vertexBuffer), outline: [3].map(vertexBuffer), sky: [] };
+
+function usesVoxelLight(kind) {
+  return kind === "world" || kind === "leaf" || kind === "water";
+}
 
 export async function createGpuRenderer(canvas, shaderSource, kinds, { alpha = false } = {}) {
   const device = await requestDevice();
@@ -101,6 +105,11 @@ class GpuRenderer {
       { binding: 3, visibility: GPUShaderStage.FRAGMENT, sampler: {} },
     ] });
     this.pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [this.uniformLayout, this.textureLayout] });
+    this.lightLayout = device.createBindGroupLayout({ entries: [
+      { binding: 0, visibility: GPUShaderStage.VERTEX, texture: { viewDimension: "3d", sampleType: "uint" } },
+    ] });
+    this.blockPipelineLayout = device.createPipelineLayout({
+      bindGroupLayouts: [this.uniformLayout, this.textureLayout, this.lightLayout] });
     this.shadowLayout = device.createBindGroupLayout({ entries: [
       { binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: "depth" } },
       { binding: 1, visibility: GPUShaderStage.FRAGMENT, sampler: { type: "comparison" } },
@@ -132,7 +141,8 @@ class GpuRenderer {
       alpha: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha", operation: "add" },
     };
     const pipeline = this.device.createRenderPipeline({ label: key,
-      layout: shadow ? this.shadowPipelineLayout : kind === "solid" ? this.solidPipelineLayout : this.pipelineLayout,
+      layout: shadow ? this.shadowPipelineLayout : kind === "solid" ? this.solidPipelineLayout :
+        usesVoxelLight(kind) ? this.blockPipelineLayout : this.pipelineLayout,
       vertex: { module, entryPoint: "vs", buffers: LAYOUTS[kind] },
       fragment: shadow ? undefined : { module, entryPoint: "fs", targets: [target] },
       primitive: { topology: kind === "outline" ? "line-list" : "triangle-list", frontFace, cullMode },
@@ -175,6 +185,26 @@ class GpuRenderer {
     const result = this.texture(width, height, { magFilter: filter, minFilter: filter });
     this.device.queue.writeTexture({ texture: result.texture }, pixels, { bytesPerRow: width * 4 }, [width, height]);
     return result;
+  }
+
+  resizeLightTexture(size) {
+    this.release(this.lightTexture);
+    this.lightTexture = this.device.createTexture({ size: [size, size, size], dimension: "3d", format: "r8uint",
+      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
+    this.resources.add(this.lightTexture);
+    this.lightGroup = this.device.createBindGroup({ layout: this.lightLayout,
+      entries: [{ binding: 0, resource: this.lightTexture.createView() }] });
+  }
+
+  setHeldLight(volume) {
+    if (this.disposed) throw new Error("Renderer has been disposed.");
+    if (volume === this.heldLight) return;
+    this.heldLight = volume;
+    if (!volume) return;
+    const { size, levels } = volume;
+    if (this.lightTexture?.width !== size) this.resizeLightTexture(size);
+    this.device.queue.writeTexture({ texture: this.lightTexture }, levels,
+      { bytesPerRow: size, rowsPerImage: size }, [size, size, size]);
   }
 
   createShadowMap(size = 2048) {
@@ -263,7 +293,7 @@ class GpuRenderer {
 
   // Each draw keeps its own aligned slice until submission; queue writes to one
   // shared slot would make every draw observe the final object's uniforms.
-  uniforms(values) {
+  uniforms(values, sectionOrigin) {
     const pageIndex = Math.floor(this.drawCount / DRAWS_PER_PAGE);
     const slot = this.drawCount++ % DRAWS_PER_PAGE;
     if (!this.pages[pageIndex]) {
@@ -277,6 +307,16 @@ class GpuRenderer {
     const base = offset / 4;
     page.data.fill(0, base, base + UNIFORM_BYTES / 4);
     for (const [name, value] of Object.entries(values)) page.data.set(value, base + OFFSETS[name]);
+    // Block shaders use offset.xyz for section-to-volume translation. Without a
+    // section or a light, the zero-sized volume excludes even the origin cell.
+    if (sectionOrigin && this.heldLight) {
+      const { origin, size } = this.heldLight;
+      const start = base + OFFSETS.offset;
+      page.data[start] = sectionOrigin[0] - origin.x;
+      page.data[start + 1] = sectionOrigin[1] - origin.y;
+      page.data[start + 2] = sectionOrigin[2] - origin.z;
+      page.data[start + 3] = size;
+    }
     page.used = offset + UNIFORM_BYTES;
     this.pass.setBindGroup(0, page.group, [offset]);
   }
@@ -284,7 +324,7 @@ class GpuRenderer {
   draw(kind, buffers, count, values, texture = this.white, tint = this.white, options = {}) {
     if (!count) return;
     this.pass.setPipeline(this.pipeline(kind, options));
-    this.uniforms(values);
+    this.uniforms(values, options.sectionOrigin);
     if (kind !== "solid-shadow") {
       let group = texture.groups.get(tint);
       if (!group) {
@@ -297,6 +337,11 @@ class GpuRenderer {
       this.pass.setBindGroup(1, group);
     }
     if (kind === "solid") this.pass.setBindGroup(2, options.shadow.group);
+    if (usesVoxelLight(kind)) {
+      // WebGPU requires a binding even for unlit draws such as leaf icons.
+      if (!this.lightGroup) this.resizeLightTexture(1);
+      this.pass.setBindGroup(2, this.lightGroup);
+    }
     buffers.forEach((buffer, slot) => this.pass.setVertexBuffer(slot, buffer));
     if (options.index) {
       this.pass.setIndexBuffer(options.index, options.indexFormat);
@@ -352,6 +397,7 @@ class GpuRenderer {
     activeRenderers.get(this.device).delete(this);
     for (const resource of this.resources) resource.destroy();
     this.resources.clear(); this.pages.length = 0; this.pipelines.clear();
+    this.heldLight = this.lightGroup = this.lightTexture = null;
     this.depth?.destroy(); this.color?.destroy(); this.context.unconfigure();
   }
 }

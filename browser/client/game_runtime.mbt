@@ -1,4 +1,26 @@
 ///|
+fn GameRuntime::held_light_source(self : GameRuntime) -> @level.HeldLightSource? {
+  let player = self.player_runtime
+  let inventory = player.inventory_snapshot()
+  // A placement stroke can still display the last lantern after it was used.
+  guard !player.vitals().dead && !player.is_boating() &&
+    inventory.game_mode != "spectator" &&
+    inventory.held_item() is Some(KnownBlock(name)) else { None }
+  guard @block.lookup_by_name(name) is Some({ shape: Lantern, luminance, .. }) else {
+    None
+  }
+  let eye = self.player_eye()
+  Some({
+    pos: @schema.BlockPos(
+      eye[0].floor().to_int(),
+      eye[1].floor().to_int(),
+      eye[2].floor().to_int(),
+    ),
+    intensity: luminance,
+  })
+}
+
+///|
 /// Advance the whole runtime one frame.
 fn GameRuntime::tick(
   self : GameRuntime,
@@ -68,10 +90,12 @@ fn GameRuntime::tick(
   )
   self.advance_fishing(delta)
   let contents = self.refresh_inventory_access()
+  let held_light = self.chunk_runtime.update_held_light(self.held_light_source())
   let interaction_hint = self.interaction_hint
   self.interaction_hint = None
   {
     chunk,
+    held_light,
     player,
     inventory: self.inventory_view(contents~),
     interaction_hint,

@@ -4,6 +4,7 @@
 /// its own.
 pub struct GameFrame {
   chunk : @chunk.ChunkRenderFrame
+  held_light : @level.HeldLightVolume?
   player : @player.PlayerSnapshot
   inventory : InventoryView
   interaction_hint : String?

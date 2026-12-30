@@ -8,7 +8,8 @@ pub(all) struct ChunkEntry {
 }
 
 ///|
-/// Each vertex in `colors` stores shaded RGBA followed by sky and block light scales.
+/// Each vertex in `colors` stores shaded RGBA, the packed light byte and
+/// the section-local sample cell (biased XYZ bytes, X least significant).
 pub(all) struct MeshData {
   positions : Array[Float]
   uvs : Array[Float]

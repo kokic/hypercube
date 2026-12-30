@@ -30,8 +30,8 @@ fn ItemMeshBuilder::quad(
   let shade = @util.face_shade_scale(nx, ny, nz)
   let (r, g, b_tint, alpha) = tint
   let color = [
-    r * shade, g * shade, b_tint * shade, alpha, @util.light_level_scale(15),
-    @util.light_level_scale(0),
+    r * shade, g * shade, b_tint * shade, alpha,
+    Float::from_int(@util.pack_light(15, 0).to_int()), 0.0F,
   ]
   for vertex in [a, b, c, a, c, d] {
     let (x, y, z) = vertex

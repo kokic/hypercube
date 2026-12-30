@@ -76,14 +76,23 @@ fn PaddedChunk::block(
 }
 
 ///|
+priv struct LightSample {
+  levels : Byte
+  cell : Int32
+}
+
+///|
 fn PaddedChunk::light(
   self : PaddedChunk,
   x : Int32,
   y : Int32,
   z : Int32,
-) -> Byte {
-  guard self.sample_index(self.light.length(), x, y, z) is Some(index) else {
-    @util.pack_light(15, 0)
+) -> LightSample {
+  let levels = match self.sample_index(self.light.length(), x, y, z) {
+    Some(index) => self.light[index]
+    None => @util.pack_light(15, 0)
   }
-  self.light[index]
+  // Bias the one-cell halo into three unsigned bytes, exact in a vertex Float.
+  let cell = (x + 1) | ((y + 1) << 8) | ((z + 1) << 16)
+  { levels, cell }
 }
