@@ -114,14 +114,7 @@ fn ChunkColumnGenerationState::fill_next_column(
 fn ChunkColumnGenerationState::place_trees(
   self : ChunkColumnGenerationState,
 ) -> Unit {
-  for chunk in self.chunks {
-    place_biome_trees_in_generated_chunk(
-      self.world,
-      chunk,
-      self.columns,
-      self.palette,
-    )
-  }
+  place_biome_trees(self.world, self.chunks, self.columns, self.palette)
   place_terrain_structures(self.world, self.chunks)
   self.stage = Complete
 }

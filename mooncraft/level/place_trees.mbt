@@ -1,11 +1,11 @@
 ///|
 pub struct PlacementParams {
-  /// Noise frequency controlling density variation scale. 
+  /// Noise frequency controlling density variation scale.
   /// higher => faster changes over space.
   freq : Double
   /// Density threshold; higher => fewer trees.
   threshold : Double
-  /// Minimum spacing between candidate placements (cell size in blocks).
+  /// Side length of a cell containing one jittered candidate.
   min_spacing : Int32
 }
 
@@ -56,17 +56,41 @@ pub let desert_lakes_tree_params : PlacementParams = PlacementParams::{
 }
 
 ///|
-fn sample_vegetation_cell_offset(
+priv struct VegetationAnchor {
+  wx : Int32
+  wz : Int32
+  jitter : Double
+}
+
+///|
+fn VegetationAnchor::new(
   cell_x : Int32,
   cell_z : Int32,
   spacing : Int32,
-) -> (Int32, Int32) {
+) -> VegetationAnchor {
+  guard spacing > 1 else { { wx: cell_x, wz: cell_z, jitter: 0.0, } }
   let ox = @util.Noise::fast(cell_x * 73856093 + cell_z * 19349663 + 9119)
   let oz = @util.Noise::fast(cell_x * 83492791 + cell_z * 297121507 + 2971)
-  let max_offset = spacing - 1
-  let offset_x = ((ox + 1.0) * 0.5 * max_offset.to_double()).round().to_int()
-  let offset_z = ((oz + 1.0) * 0.5 * max_offset.to_double()).round().to_int()
-  (offset_x, offset_z)
+  let max_offset = (spacing - 1).to_double()
+  {
+    wx: cell_x * spacing + ((ox + 1.0) * 0.5 * max_offset).round().to_int(),
+    wz: cell_z * spacing + ((oz + 1.0) * 0.5 * max_offset).round().to_int(),
+    jitter: @util.Noise::fast(cell_x * 961748927 + cell_z * 982451653 + 719) *
+    0.22,
+  }
+}
+
+///|
+fn VegetationAnchor::density(
+  self : VegetationAnchor,
+  noise : @util.PerlinNoise,
+  params : PlacementParams,
+) -> Double {
+  noise.gen2d(
+    self.wx.to_double() * params.freq,
+    self.wz.to_double() * params.freq,
+  ) +
+  self.jitter
 }
 
 ///|
@@ -76,22 +100,14 @@ fn vegetation_density_at_anchor(
   wz : Int32,
   params : PlacementParams,
 ) -> Double? {
-  let spacing = params.min_spacing
-  let jitter = if spacing <= 1 {
-    0.0
-  } else {
-    let cell_x = @util.floor_div(wx, spacing)
-    let cell_z = @util.floor_div(wz, spacing)
-    let (ox, oz) = sample_vegetation_cell_offset(cell_x, cell_z, spacing)
-    guard wx == cell_x * spacing + ox && wz == cell_z * spacing + oz else {
-      return None
-    }
-    @util.Noise::fast(cell_x * 961748927 + cell_z * 982451653 + 719) * 0.22
-  }
-  Some(
-    noise.gen2d(wx.to_double() * params.freq, wz.to_double() * params.freq) +
-    jitter,
+  let spacing = params.min_spacing.max(1)
+  let anchor = VegetationAnchor::new(
+    @util.floor_div(wx, spacing),
+    @util.floor_div(wz, spacing),
+    spacing,
   )
+  guard wx == anchor.wx && wz == anchor.wz else { None }
+  Some(anchor.density(noise, params))
 }
 
 ///|
@@ -107,51 +123,81 @@ pub fn should_place_oak(
 }
 
 ///|
-fn tree_profile_for_biome(
-  noise : @util.PerlinNoise,
-  wx : Int32,
-  wz : Int32,
-  biome : @biome.Biome,
-  oak_log : @block.Block,
-  birch_log : @block.Block,
-  spruce_log : @block.Block,
-  acacia_log : @block.Block,
-  jungle_log : @block.Block,
-) -> (PlacementParams, @block.Block)? {
-  let mix = noise.gen2d(wx.to_double() * 0.013, wz.to_double() * 0.013)
-  match biome {
-    @biome.Plains =>
-      if mix > 0.58 {
-        Some((plains_tree_params, birch_log))
-      } else if mix < -0.62 {
-        Some((plains_tree_params, acacia_log))
-      } else {
-        Some((plains_tree_params, oak_log))
-      }
-    @biome.Forest =>
-      if mix > 0.45 {
-        Some((forest_tree_params, spruce_log))
-      } else if mix > 0.1 {
-        Some((forest_tree_params, birch_log))
-      } else if mix < -0.5 {
-        Some((forest_tree_params, jungle_log))
-      } else {
-        Some((forest_tree_params, oak_log))
-      }
-    @biome.Mountains => Some((mountain_tree_params, spruce_log))
-    @biome.WindsweptHills => Some((mountain_tree_params, spruce_log))
-    @biome.River =>
-      if mix > 0.4 {
-        Some((river_tree_params, jungle_log))
-      } else {
-        Some((river_tree_params, oak_log))
-      }
-    @biome.FrozenRiver => Some((frozen_river_tree_params, spruce_log))
-    @biome.DesertLakes => Some((desert_lakes_tree_params, acacia_log))
-    @biome.Desert => Some((desert_lakes_tree_params, acacia_log))
-    _ => None
-  }
+priv enum TreeSpecies {
+  Oak
+  Birch
+  Spruce
+  Acacia
+  Jungle
 }
+
+///|
+fn TreeSpecies::log(self : TreeSpecies) -> @block.Block {
+  let name = match self {
+    Oak => "classic.oak_log"
+    Birch => "classic.birch_log"
+    Spruce => "classic.spruce_log"
+    Acacia => "classic.acacia_log"
+    Jungle => "classic.jungle_log"
+  }
+  @block.lookup_by_name(name).unwrap()
+}
+
+///|
+priv struct TreeHabitat {
+  biomes : Array[@biome.Biome]
+  params : PlacementParams
+  species : (Double) -> TreeSpecies
+}
+
+///|
+let tree_habitats : Array[TreeHabitat] = [
+  {
+    biomes: [@biome.Plains],
+    params: plains_tree_params,
+    species: mix => {
+      if mix > 0.58 {
+        Birch
+      } else if mix < -0.62 {
+        Acacia
+      } else {
+        Oak
+      }
+    },
+  },
+  {
+    biomes: [@biome.Forest],
+    params: forest_tree_params,
+    species: mix => {
+      match mix {
+        p if p > 0.45 => Spruce
+        p if p > 0.1 => Birch
+        p if p < -0.5 => Jungle
+        _ => Oak
+      }
+    },
+  },
+  {
+    biomes: [@biome.Mountains, @biome.WindsweptHills],
+    params: mountain_tree_params,
+    species: _ => Spruce,
+  },
+  {
+    biomes: [@biome.River],
+    params: river_tree_params,
+    species: mix => if mix > 0.4 { Jungle } else { Oak },
+  },
+  {
+    biomes: [@biome.FrozenRiver],
+    params: frozen_river_tree_params,
+    species: _ => Spruce,
+  },
+  {
+    biomes: [@biome.Desert, @biome.DesertLakes],
+    params: desert_lakes_tree_params,
+    species: _ => Acacia,
+  },
+]
 
 ///|
 fn can_place_tree_on_biome_surface(
@@ -236,6 +282,10 @@ pub fn place_oak_trees_in_chunk(
 }
 
 ///|
+/// Only roots must be below this line in the uncompressed terrain field.
+const TREE_LINE_FIELD_Y : Double = 144.0
+
+///|
 priv struct TreeBlock {
   x : Int32
   y : Int32
@@ -244,81 +294,132 @@ priv struct TreeBlock {
 }
 
 ///|
-fn place_biome_trees_in_generated_chunk(
+fn TreeBlock::place_in(self : TreeBlock, chunks : Array[Chunk]) -> Unit {
+  let origin = chunks[0]
+  let address = BlockAddress::new(CHUNK_X_SIZE, self.x, self.y, self.z)
+  let layer = address.cy - origin.y
+  guard address.cx == origin.x &&
+    address.cz == origin.z &&
+    layer >= 0 &&
+    layer < chunks.length() else {
+    return
+  }
+  let placement = BlockPlacement::{
+    index: address.index(CHUNK_X_SIZE),
+    id: self.id,
+  }
+  placement.apply(chunks[layer])
+}
+
+///|
+fn TreeHabitat::place_at(
+  self : TreeHabitat,
+  anchor : VegetationAnchor,
   world : World,
-  chunk : Chunk,
+  chunks : Array[Chunk],
+  columns : Array[TerrainColumnSample],
+  palette : TerrainBlockPalette,
+  canopy : Array[TreeBlock],
+) -> Unit {
+  let { wx, wz, .. } = anchor
+  let cx = wx >> SHIFT_X
+  let cz = wz >> SHIFT_Z
+  let sample = if cx == chunks[0].x && cz == chunks[0].z {
+    let rx = wx - cx * CHUNK_X_SIZE
+    let rz = wz - cz * CHUNK_Z_SIZE
+    Some(columns[rx * CHUNK_Z_SIZE + rz])
+  } else {
+    guard world.is_column_generated(cx, cz) else { return }
+    None
+  }
+  let terrain = match sample {
+    Some(column) => column.terrain
+    None => terrain_column(world, wx, wz)
+  }
+  guard self.biomes.contains(terrain.surface_biome) else { return }
+  // Outside the destination, only matching anchors need a carved height.
+  let surface = match sample {
+    Some(column) => column.surface
+    None =>
+      TerrainSurface::new(world, terrain, carved_surface_y(world, terrain))
+  }
+  let top = surface.top_solid_wy
+  guard surface.above_ground is Exposed &&
+    world.terrain_field_y(top) < TREE_LINE_FIELD_Y else {
+    return
+  }
+  let base = surface.block(world, terrain, palette)
+  guard can_place_tree_on_biome_surface(terrain.surface_biome, base, palette) else {
+    return
+  }
+  let mix = world.noise.gen2d(wx.to_double() * 0.013, wz.to_double() * 0.013)
+  let species = (self.species)(mix)
+  let log = species.log()
+  let tree : Array[TreeBlock] = []
+  @feature.place_oak_tree_genus(
+    (x, y, z, id) => tree.push({ x, y, z, id, }),
+    wx,
+    top,
+    wz,
+    filler_log=log,
+    fruiting=species is Oak,
+    seed=world.seed(),
+  )
+  // Reject the whole tree only at a physical world boundary, not a chunk edge.
+  let world_top = world.max_y()
+  guard !tree.any(block => {
+    block.y > world_top ||
+    !world.is_column_generated(block.x >> SHIFT_X, block.z >> SHIFT_Z)
+  }) else {
+    return
+  }
+  let log_id = log.internal_id()
+  for block in tree {
+    if block.id == log_id {
+      block.place_in(chunks)
+    } else {
+      canopy.push(block)
+    }
+  }
+}
+
+///|
+/// Each destination independently enumerates every tree that can reach it.
+/// Habitat and global cell order break leaf ties; all trunks precede leaves.
+fn place_biome_trees(
+  world : World,
+  chunks : Array[Chunk],
   columns : Array[TerrainColumnSample],
   palette : TerrainBlockPalette,
 ) -> Unit {
-  let min_y = chunk.y * CHUNK_Y_SIZE
-  guard min_y < TREE_LINE && chunk_has_terrain_surface(chunk, columns) else {
-    world.apply_pending_to_chunk(chunk)
-    return
-  }
-  let world_top = world.max_y()
-  let region = ChunkRegion::new(world, chunk)
+  let radius = @feature.OAK_CANOPY_RADIUS
+  let x0 = chunks[0].x * CHUNK_X_SIZE - radius
+  let z0 = chunks[0].z * CHUNK_Z_SIZE - radius
+  let x1 = x0 + CHUNK_X_SIZE + 2 * radius - 1
+  let z1 = z0 + CHUNK_Z_SIZE + 2 * radius - 1
   let canopy : Array[TreeBlock] = []
-  let oak_log = @block.lookup_by_name("classic.oak_log").unwrap()
-  let birch_log = @block.lookup_by_name("classic.birch_log").unwrap()
-  let spruce_log = @block.lookup_by_name("classic.spruce_log").unwrap()
-  let acacia_log = @block.lookup_by_name("classic.acacia_log").unwrap()
-  let jungle_log = @block.lookup_by_name("classic.jungle_log").unwrap()
-  let leaves_id = @block.lookup_by_name("oak_leaves").unwrap().internal_id()
-
-  for rx in 2..<(CHUNK_X_SIZE - 2) {
-    for rz in 2..<(CHUNK_Z_SIZE - 2) {
-      let column = columns[rx * CHUNK_Z_SIZE + rz]
-      let surface = column.top_solid_wy
-      let ry = surface - min_y
-      guard ry >= 0 && ry < CHUNK_Y_SIZE && column.above_ground is Exposed else {
-        continue
-      }
-      let { wx, wz, surface_biome, .. } = column.terrain
-      let base = chunk.get_tile(rx, ry, rz)
-      guard can_place_tree_on_biome_surface(surface_biome, base, palette) else {
-        continue
-      }
-      guard tree_profile_for_biome(
-          world.noise,
-          wx,
-          wz,
-          surface_biome,
-          oak_log,
-          birch_log,
-          spruce_log,
-          acacia_log,
-          jungle_log,
-        )
-        is Some((params, log_block)) else {
-        continue
-      }
-      guard should_place_oak(world.noise, wx, wz, params) else { continue }
-      let log_id = log_block.internal_id()
-      let tree : Array[TreeBlock] = []
-      @feature.place_oak_tree_genus(
-        (x, y, z, id) => tree.push({ x, y, z, id, }),
-        wx,
-        surface,
-        wz,
-        filler_log=log_block,
-        filler_leaves=leaves_id,
-        fruiting=log_id == oak_log.internal_id(),
-        seed=world.seed(),
-      )
-      guard !tree.any(block => block.y > world_top) else { continue }
-      // Exposed guarantees air above this root across vertical chunk boundaries.
-      // Reserve every trunk before either local or incoming leaves can occupy it.
-      for block in tree {
-        if block.id == log_id {
-          region.set_block(block.x, block.y, block.z, block.id)
-        } else {
-          canopy.push(block)
+  for habitat in tree_habitats {
+    let params = habitat.params
+    let spacing = params.min_spacing
+    let cx0 = @util.floor_div(x0, spacing)
+    let cx1 = @util.floor_div(x1, spacing)
+    let cz0 = @util.floor_div(z0, spacing)
+    let cz1 = @util.floor_div(z1, spacing)
+    for cx in cx0..<=cx1 {
+      for cz in cz0..<=cz1 {
+        let anchor = VegetationAnchor::new(cx, cz, spacing)
+        guard anchor.wx >= x0 &&
+          anchor.wx <= x1 &&
+          anchor.wz >= z0 &&
+          anchor.wz <= z1 &&
+          anchor.density(world.noise, params) > params.threshold else {
+          continue
         }
+        habitat.place_at(anchor, world, chunks, columns, palette, canopy)
       }
     }
   }
-  world.apply_pending_to_chunk(chunk)
   for leaf in canopy {
-    region.set_block(leaf.x, leaf.y, leaf.z, leaf.id)
+    leaf.place_in(chunks)
   }
 }

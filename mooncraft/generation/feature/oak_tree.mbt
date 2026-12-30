@@ -15,6 +15,10 @@ fn feature_noise(
 }
 
 ///|
+/// A destination column must consider roots up to this far beyond its edges.
+pub const OAK_CANOPY_RADIUS : Int32 = 2
+
+///|
 pub fn place_oak_tree_genus(
   set_block : (Int32, Int32, Int32, UInt32) -> Unit,
   center_x : Int32,
@@ -53,8 +57,8 @@ pub fn place_oak_tree_genus(
     for ly in 1..<=6 {
       set_block(center_x, base_y + ly, center_z, filler_log_id)
     }
-    for lx in -2..<=2 {
-      for lz in -2..<=2 {
+    for lx in -OAK_CANOPY_RADIUS..<=OAK_CANOPY_RADIUS {
+      for lz in -OAK_CANOPY_RADIUS..<=OAK_CANOPY_RADIUS {
         guard !(lx == 0 && lz == 0) else { continue }
         set_block(center_x + lx, base_y + 4, center_z + lz, lower_leaf(lx, lz))
         set_block(center_x + lx, base_y + 5, center_z + lz, filler_leaves)
@@ -73,10 +77,12 @@ pub fn place_oak_tree_genus(
     for ly in 1..<=4 {
       set_block(center_x, base_y + ly, center_z, filler_log_id)
     }
-    for lx in -2..<=2 {
-      for lz in -2..<=2 {
+    for lx in -OAK_CANOPY_RADIUS..<=OAK_CANOPY_RADIUS {
+      for lz in -OAK_CANOPY_RADIUS..<=OAK_CANOPY_RADIUS {
         guard !(lx == 0 && lz == 0) else { continue }
-        guard !(lx.abs() == 2 && lz.abs() == 2) else { continue }
+        guard !(lx.abs() == OAK_CANOPY_RADIUS && lz.abs() == OAK_CANOPY_RADIUS) else {
+          continue
+        }
         set_block(center_x + lx, base_y + 2, center_z + lz, lower_leaf(lx, lz))
         set_block(center_x + lx, base_y + 3, center_z + lz, filler_leaves)
         set_block(center_x + lx, base_y + 4, center_z + lz, filler_leaves)
@@ -90,10 +96,9 @@ pub fn place_oak_tree_genus(
     for ly in 1..<=4 {
       set_block(center_x, base_y + ly, center_z, filler_log_id)
     }
-    for lx in -2..<=2 {
-      for lz in -2..<=2 {
+    for lx in -1..<=1 {
+      for lz in -1..<=1 {
         guard !(lx == 0 && lz == 0) else { continue }
-        guard !(lx.abs() == 2 || lz.abs() == 2) else { continue }
         set_block(center_x + lx, base_y + 2, center_z + lz, lower_leaf(lx, lz))
         set_block(center_x + lx, base_y + 3, center_z + lz, filler_leaves)
         set_block(center_x + lx, base_y + 4, center_z + lz, filler_leaves)
