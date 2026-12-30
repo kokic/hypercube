@@ -33,6 +33,10 @@ let craft_recipes : Map[String, CraftRecipe] = {
   )
   add(
     ingredient("classic.iron_ore", 2),
+    @player.InventoryStack::new("iron_axe", @item.Item),
+  )
+  add(
+    ingredient("classic.iron_ore", 2),
     @player.InventoryStack::new("bucket", @item.Item),
   )
   add(AnyGrass, block("berry_shoot", 1))
@@ -42,20 +46,10 @@ let craft_recipes : Map[String, CraftRecipe] = {
   add(ingredient("sand", 3), block("sandstone", 2))
   add(ingredient("sandstone", 1), block("sandstone_smooth", 1))
   add(ingredient("sandstone", 1), block("sandstone_carved", 1))
-  for
-    (source, stem) in [
-      ("stone", "stone"),
-      ("deepslate", "deepslate"),
-      ("oak_planks", "oak"),
-      ("cobblestone", "cobblestone"),
-      ("bricks", "brick"),
-      ("sandstone", "sandstone"),
-      ("sandstone_smooth", "smooth_sandstone"),
-      ("sandstone_carved", "cut_sandstone"),
-    ] {
-    let material = ingredient(source, 1)
-    add(material, block("\{stem}_slab", 2))
-    add(material, block("\{stem}_vertical_slab", 2))
+  for family in @block.slab_families {
+    let material = ingredient(family.source.name, 1)
+    add(material, block(family.horizontal, 2))
+    add(material, block(family.vertical, 2))
   }
   recipes
 }

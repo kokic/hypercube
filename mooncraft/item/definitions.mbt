@@ -12,5 +12,10 @@ pub let items : Array[Item] = [
     },
     stackable=true,
   ),
-  Item::create("iron_pickaxe", "item/iron_pickaxe", profile=pickaxe_profile),
+  Item::create(
+    "iron_pickaxe",
+    "item/iron_pickaxe",
+    profile=mining_profile(Pickaxe),
+  ),
+  Item::create("iron_axe", "item/iron_axe", profile=mining_profile(Axe)),
 ]

@@ -40,6 +40,7 @@ fn harvestable(id : @schema.InternalID) -> Harvestable? {
 priv enum MiningTime {
   Fixed(Double)
   Loose
+  Wood
   Rock(Double)
 }
 
@@ -49,21 +50,20 @@ fn mining_time(name : @schema.UniqueID, shape : Shape) -> MiningTime {
     "dirt" | "grass" | "pre-classic.grass" | "grass_snow" | "classic.grass_snow" |
     "grass_path" | "sand" | "classic.gravel" | "classic.snow" | "clay" => Loose
     "oak_leaves" | "classic.oak_leaves" | "glass" => Fixed(0.24)
+    "oak_planks" => Wood
+    _ if is_log(name) || name == ContainerKind::Barrel.name() => Wood
     "obsidian" | "classic.obsidian" | "crying_obsidian" | "glowing_obsidian" =>
       Rock(2.4)
     "classic.coal_ore" | "classic.iron_ore" | "classic.gold_ore" |
     "classic.diamond_ore" | "classic.lapis_ore" | "classic.redstone_ore" |
     "classic.emerald_ore" | "stone" | "deepslate" | "cobblestone" |
     "pre-classic.cobblestone" | "furnace" | "bricks" | "netherrack" | "sandstone" |
-    "sandstone_smooth" | "sandstone_carved" | "stone_slab" | "deepslate_slab" |
-    "cobblestone_slab" | "brick_slab" | "sandstone_slab" | "smooth_sandstone_slab" |
-    "cut_sandstone_slab" | "stone_vertical_slab" | "deepslate_vertical_slab" |
-    "cobblestone_vertical_slab" | "brick_vertical_slab" | "sandstone_vertical_slab" |
-    "smooth_sandstone_vertical_slab" | "cut_sandstone_vertical_slab" => Rock(1.2)
+    "sandstone_smooth" | "sandstone_carved" => Rock(1.2)
     _ =>
       match shape {
         Plant(_) | Torch | RedstoneTorch | RedstoneTorchClassic => Fixed(0.16)
         Cactus => Fixed(0.4)
+        Door(_) | FenceGate(_) => Wood
         _ => Fixed(1.2)
       }
   }
@@ -82,6 +82,7 @@ pub fn mining_seconds(
   match base.mining {
     Fixed(seconds) => Some(seconds)
     Loose => Some(if tool is Some(Shovel) { 0.16 } else { 0.56 })
+    Wood => Some(if tool is Some(Axe) { 0.4 } else { 1.2 })
     Rock(seconds) => Some(if tool is Some(Pickaxe) { seconds / 3.0 } else { seconds })
   }
 }

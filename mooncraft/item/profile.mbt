@@ -2,6 +2,7 @@
 pub(all) enum MiningTool {
   Shovel
   Pickaxe
+  Axe
 }
 
 ///|
@@ -40,16 +41,14 @@ let generic_profile : ItemProfile = {
 }
 
 ///|
-let shovel_profile : ItemProfile = {
-  ..generic_profile,
-  mining_tool: Some(Shovel),
-  use_on_action: shovel_use_on,
+fn mining_profile(tool : MiningTool) -> ItemProfile {
+  { ..generic_profile, mining_tool: Some(tool), }
 }
 
 ///|
-let pickaxe_profile : ItemProfile = {
-  ..generic_profile,
-  mining_tool: Some(Pickaxe),
+let shovel_profile : ItemProfile = {
+  ..mining_profile(Shovel),
+  use_on_action: shovel_use_on,
 }
 
 ///|

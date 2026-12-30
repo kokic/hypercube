@@ -17,12 +17,9 @@ pub fn is_log(name : @schema.UniqueID) -> Bool {
 }
 
 ///|
-let deepslate_faces : FixedArray[String] = ["deepslate_top", "deepslate"]
-
-///|
 // STATUS: INCOMPLETE - this is not a full Minecraft registry; many categories
 // and block behaviors are data-only or absent.
-pub let blocks : Array[Block] = [
+let base_blocks : Array[Block] = [
   // Basic (id: 0)
   Block::create(
     @schema.AIR_NAME,
@@ -34,7 +31,11 @@ pub let blocks : Array[Block] = [
     category=@item.None,
   ),
   Block::create("stone", ["stone"]),
-  ..create_facing_group("deepslate", deepslate_faces, facing=Facing::Axis),
+  ..create_facing_group(
+    "deepslate",
+    ["deepslate_top", "deepslate"],
+    facing=Facing::Axis,
+  ),
   Block::create("bedrock", ["bedrock"]),
   Block::create("obsidian", ["obsidian"]),
   Block::create("classic.obsidian", ["classic/obsidian"]),
@@ -183,39 +184,42 @@ pub let blocks : Array[Block] = [
     Shape::Torch,
     luminance=14,
   ),
+]
 
-  // Slabs: half blocks reusing their parent block's textures. State 0 is the
-  // bottom half (canonical item variant), state 1 the top half, state 2 double.
-  ..create_slab_group("stone_slab", ["stone"]),
-  ..create_slab_group("deepslate_slab", deepslate_faces),
-  ..create_slab_group("oak_slab", ["classic/oak_planks"]),
-  ..create_slab_group("cobblestone_slab", ["cobblestone"]),
-  ..create_slab_group("brick_slab", ["bricks"]),
-  ..create_slab_group("sandstone_slab", [
-    "sandstone_top", "sandstone_bottom", "sandstone_normal",
-  ]),
-  ..create_slab_group("smooth_sandstone_slab", [
-    "sandstone_top", "sandstone_bottom", "sandstone_smooth",
-  ]),
-  ..create_slab_group("cut_sandstone_slab", [
-    "sandstone_top", "sandstone_bottom", "sandstone_carved",
-  ]),
+///|
+pub struct SlabFamily {
+  source : Block
+  horizontal : String
+  vertical : String
+}
 
-  // Vertical slabs: half blocks split along X or Z instead of Y.
-  ..create_vertical_slab_group("stone_vertical_slab", ["stone"]),
-  ..create_vertical_slab_group("deepslate_vertical_slab", deepslate_faces),
-  ..create_vertical_slab_group("oak_vertical_slab", ["classic/oak_planks"]),
-  ..create_vertical_slab_group("cobblestone_vertical_slab", ["cobblestone"]),
-  ..create_vertical_slab_group("brick_vertical_slab", ["bricks"]),
-  ..create_vertical_slab_group("sandstone_vertical_slab", [
-    "sandstone_top", "sandstone_bottom", "sandstone_normal",
-  ]),
-  ..create_vertical_slab_group("smooth_sandstone_vertical_slab", [
-    "sandstone_top", "sandstone_bottom", "sandstone_smooth",
-  ]),
-  ..create_vertical_slab_group("cut_sandstone_vertical_slab", [
-    "sandstone_top", "sandstone_bottom", "sandstone_carved",
-  ]),
+///|
+fn SlabFamily::new(source : String, stem : String) -> SlabFamily {
+  {
+    source: base_blocks.iter().find_first(b => b.name == source).unwrap(),
+    horizontal: "\{stem}_slab",
+    vertical: "\{stem}_vertical_slab",
+  }
+}
+
+///|
+pub let slab_families : Array[SlabFamily] = [
+  SlabFamily::new("stone", "stone"),
+  SlabFamily::new("deepslate", "deepslate"),
+  SlabFamily::new("oak_planks", "oak"),
+  SlabFamily::new("cobblestone", "cobblestone"),
+  SlabFamily::new("bricks", "brick"),
+  SlabFamily::new("sandstone", "sandstone"),
+  SlabFamily::new("sandstone_smooth", "smooth_sandstone"),
+  SlabFamily::new("sandstone_carved", "cut_sandstone"),
+]
+
+///|
+pub let blocks : Array[Block] = [
+  ..base_blocks,
+  // Keep the existing ID order: all horizontal slabs, then all vertical slabs.
+  ..slab_families.map(create_slab_group).flatten(),
+  ..slab_families.map(create_vertical_slab_group).flatten(),
 
   Block::create(
     "oak_sapling",
@@ -458,14 +462,22 @@ fn create_oak_leaves_group() -> Array[Block] {
 }
 
 ///|
-fn create_slab_group(base : String, faces : FixedArray[String]) -> Array[Block] {
-  let slab = Block::create(
-    base,
-    occlusion_cull=false,
-    opacity=0,
-    shape=Shape::Slab,
-    faces,
-  )
+fn Block::cut_slab(self : Block, name : String, shape : Shape) -> Block {
+  {
+    ..self,
+    name,
+    id: alloc_block_id(),
+    occlusion_cull: false,
+    opacity: 0,
+    shape,
+    facing: None,
+  }
+}
+
+///|
+fn create_slab_group(family : SlabFamily) -> Array[Block] {
+  let base = family.horizontal
+  let slab = family.source.cut_slab(base, Slab)
   [
     slab,
     {
@@ -486,17 +498,9 @@ fn create_slab_group(base : String, faces : FixedArray[String]) -> Array[Block] 
 }
 
 ///|
-fn create_vertical_slab_group(
-  base : String,
-  faces : FixedArray[String],
-) -> Array[Block] {
-  let slab = Block::create(
-    base,
-    occlusion_cull=false,
-    opacity=0,
-    shape=Shape::VerticalSlab,
-    faces,
-  )
+fn create_vertical_slab_group(family : SlabFamily) -> Array[Block] {
+  let base = family.vertical
+  let slab = family.source.cut_slab(base, VerticalSlab)
   [
     slab,
     ..[1U, 2U, 3U].map(state => {
