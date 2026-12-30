@@ -50,6 +50,63 @@ fn PlayerGait::advance(
 }
 
 ///|
+priv struct SwimStroke {
+  phase : Double
+  weight : Double
+  effort : Double
+  rise : Double
+  forward : Double
+}
+
+///|
+fn advance_swim(
+  previous : SwimStroke?,
+  immersion : Double,
+  travel : Double,
+  forward : Double,
+  dy : Double,
+  delta : Double,
+) -> SwimStroke {
+  let last = previous.unwrap_or({
+    phase: 0.0,
+    weight: 0.0,
+    effort: 0.0,
+    rise: 0.0,
+    forward: 0.0,
+  })
+  // Tread slowly at rest. Only resolved travel can accelerate the stroke;
+  // pushing into a wall or a ceiling doesn't count.
+  let ease = 1.0 - @math.exp(-12.0 * delta)
+  let scale = travel + 2.0 * delta
+  let effort = last.effort + (travel / scale - last.effort) * ease
+  let cycle = 2.0 * @math.PI
+  {
+    phase: (last.phase + cycle * (0.42 + 0.87 * effort) * delta) % cycle,
+    weight: (last.weight + (1.0 - last.weight) * ease).min(2.0 * immersion),
+    effort,
+    rise: last.rise + (dy / scale - last.rise) * ease,
+    forward: last.forward + (forward / scale - last.forward) * ease,
+  }
+}
+
+///|
+priv struct ArmPose {
+  pitch : Double
+  turn : Double
+}
+
+///|
+fn SwimStroke::paddle(self : SwimStroke, side : Double) -> ArmPose {
+  // Sweep out on the pull, then recover close to the body. Stagger the
+  // shoulders so one hand can still pull while the other uses an item.
+  let reach = 0.78 + 0.36 * self.rise + 0.22 * self.forward
+  let arc = (0.18 + 0.53 * self.effort).min(reach - 0.14)
+  let pull = arc * side * @math.cos(self.phase)
+  let spread = 0.63 + 0.37 * side * @math.sin(self.phase)
+  { pitch: -self.weight * (reach + pull), turn: self.weight * side * spread }
+}
+
+///|
 pub struct SceneRenderer {
   entities : @gltf.GltfRenderer
   priv mesh : PlayerMesh
@@ -72,10 +129,10 @@ fn SceneRenderer::new(entities : @gltf.GltfRenderer) -> SceneRenderer {
 ///|
 fn third_person_arm(
   action : HandAction?,
-  rest : Double,
+  rest : ArmPose,
   aim : Double,
-) -> (Double, Double) {
-  guard action is Some(active) else { return (rest, 0.0) }
+) -> ArmPose {
+  guard action is Some(active) else { return rest }
   let reach = active.reach()
   let sweep = @math.cos(@math.PI * active.progress)
   // The arm hangs down along -Y. Negative pitch lifts it towards +Z;
@@ -87,7 +144,10 @@ fn third_person_arm(
     Bucket => (1.25 - 0.42 * sweep + 0.4 * aim, 0.14)
     Tool => (1.32 + 0.85 * sweep + 0.45 * aim, 0.22)
   }
-  (rest - (rest + lift) * reach, turn * reach)
+  {
+    pitch: rest.pitch - (rest.pitch + lift) * reach,
+    turn: rest.turn + (turn - rest.turn) * reach,
+  }
 }
 
 ///|
@@ -131,18 +191,38 @@ fn SceneRenderer::prepare_player(
   guard self.skin is Some(texture) else { return [] }
   let player = game.player_runtime
   let seated = player.is_boating()
-  let gait = if seated { PlayerGait::standing() } else { game.gait }
+  let swim = if seated { None } else { game.swim }
+  let gait = if seated {
+    PlayerGait::standing()
+  } else if swim is Some(stroke) {
+    PlayerGait::{
+      phase: stroke.phase,
+      amplitude: stroke.weight * (0.14 + 0.3 * stroke.effort),
+      turn: 0.0,
+    }
+  } else {
+    game.gait
+  }
   let swing = @math.sin(gait.phase) * gait.amplitude
   let scale = player.entity_height / 32.0
   // Lean from the hips, keeping the neck on the eye ray's vertical axis.
   let crouching = player.is_crouching()
-  let lean = if crouching { 0.4 } else { 0.0 }
+  let lean = if crouching {
+    0.4
+  } else if swim is Some(stroke) {
+    stroke.weight * (0.19 * stroke.forward - 0.12 * stroke.rise)
+  } else {
+    0.0
+  }
   let hip_z = -12.0 * @math.sin(lean)
   let neck = 12.0 * @math.cos(lean)
   let hip = if seated {
     player.seated_hip_height() / scale
   } else if crouching {
     crouched_head_height(player) / scale - 4.0 - neck
+  } else if swim is Some(_) {
+    // Move the hips, not the head, as the swimmer leans into the stroke.
+    24.0 - neck
   } else {
     // The supporting foot is the lower edge of a rotated box, not the
     // projection of its centre. Keep that edge on the collision floor.
@@ -208,10 +288,20 @@ fn SceneRenderer::prepare_player(
     draw_equipment(hand.item_mesh(lantern.stack.target), torso, mount)
   }
   let target = game.displayed_item()
-  let rest = if target is Some(_) { 0.4 * swing - 0.3 } else { 0.8 * swing }
+  let left = swim.map_or(ArmPose::{ pitch: -0.8 * swing, turn: 0.0 }, stroke => {
+    stroke.paddle(1.0)
+  })
+  let right = swim.map_or(ArmPose::{ pitch: 0.8 * swing, turn: 0.0 }, stroke => {
+    stroke.paddle(-1.0)
+  })
+  let rest = if target is Some(_) {
+    ArmPose::{ pitch: 0.5 * right.pitch - 0.3, turn: 0.5 * right.turn }
+  } else {
+    right
+  }
   let guarding = player.is_guarding()
-  let (pitch, turn) = if guarding {
-    (-1.42, 0.46)
+  let { pitch, turn } = if guarding {
+    ArmPose::{ pitch: -1.42, turn: 0.46 }
   } else {
     third_person_arm(game.hand_action, rest, player.pitch())
   }
@@ -238,10 +328,19 @@ fn SceneRenderer::prepare_player(
   let parts = [
     torso,
     part(mesh.head, 0.0, neck + 4.0, 0.0, -player.pitch(), gait.turn),
-    part(mesh.left_arm, 6.0, shoulder_y, shoulder_z, -0.8 * swing, 0.0),
+    part(mesh.left_arm, 6.0, shoulder_y, shoulder_z, left.pitch, left.turn),
     arm,
   ]
   fn add_leg(leg : PlayerLeg, x : Double, stride : Double, lift : Double) -> Unit {
+    if swim is Some(stroke) && !crouching {
+      let thigh = -0.38 * stroke.weight + stride
+      let shin = 0.54 * stroke.weight + stride + lift
+      let knee_y = -6.0 * @math.cos(thigh)
+      let knee_z = hip_z - 6.0 * @math.sin(thigh)
+      parts.push(part(leg.thigh, x, 0.0, hip_z, thigh, 0.0))
+      parts.push(part(leg.shin, x, knee_y, knee_z, shin, 0.0))
+      return
+    }
     guard crouching else {
       parts.push(part(leg.straight, x, 0.0, 0.0, stride, 0.0))
       return

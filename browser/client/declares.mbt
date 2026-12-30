@@ -24,6 +24,7 @@ pub struct GameRuntime {
   player_runtime : @player.PlayerRuntime
   priv mut dropped_items : Array[@player.DroppedItem]
   priv mut gait : PlayerGait
+  priv mut swim : SwimStroke?
   priv mut hand_action : HandAction?
   priv mut mining : Mining
   priv mut fishing : FishingLine?

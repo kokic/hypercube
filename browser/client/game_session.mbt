@@ -49,6 +49,7 @@ fn GameRuntime::new(
     player_runtime,
     dropped_items: [],
     gait: PlayerGait::standing(),
+    swim: None,
     hand_action: None,
     mining: Released,
     fishing: None,

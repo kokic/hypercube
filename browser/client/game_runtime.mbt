@@ -73,7 +73,7 @@ fn GameRuntime::tick(
   self.mining = self.advance_mining(delta)
   self.advance_placement(delta)
   self.chunk_runtime.grow_plants(previous_tick, self.player_runtime)
-  self.emit_water_particles(before, fall_speed, player, delta)
+  self.observe_water(before, fall_speed, player, delta)
   let sunlight = Sunlight::at(self.world.day_ticks())
   self.emit_vegetation_particles(player.position, previous_tick, sunlight)
   self.emit_heat_particles(player.position, previous_tick)

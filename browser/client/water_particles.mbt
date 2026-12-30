@@ -104,24 +104,50 @@ fn splash(x : Double, y : Double, z : Double, speed : Double) -> Unit {
 }
 
 ///|
-fn GameRuntime::emit_water_particles(
+fn GameRuntime::observe_water(
   self : GameRuntime,
   before : Array[Double],
   fall_speed : Double,
   player : @player.PlayerSnapshot,
   delta : Double,
 ) -> Unit {
-  guard delta > 0.0 && !player.dead && player.game_mode != "spectator" else {
-    return
-  }
+  guard delta > 0.0 else { return }
   let pos = player.position
   let (dx, dy, dz) = (
     pos[0] - before[0],
     pos[1] - before[1],
     pos[2] - before[2],
   )
-  guard dx != 0.0 || dy != 0.0 || dz != 0.0 else { return }
+  let moving = dx != 0.0 || dy != 0.0 || dz != 0.0
   let horizontal = (dx * dx + dz * dz).sqrt()
+  let travel = (horizontal * horizontal + dy * dy).sqrt()
+  let active = !player.dead && player.game_mode != "spectator"
+  let boating = self.player_runtime.is_boating()
+  let unsupported = !player.on_ground && !player.flying
+  let eye = pos[1] + self.player_runtime.eye_height()
+  let radius = player.entity_radius
+  // A fast fall can finish several cells below the surface in a single step.
+  // Use that same contact for the body even when treading in place.
+  let contact = if active && !boating && (moving || unsupported) {
+    water_contact(
+      self.chunk_runtime,
+      Array::from_fixed_array(pos),
+      radius,
+      eye.max(before[1]),
+    )
+  } else {
+    None
+  }
+  self.swim = if unsupported && contact is Some(hit) {
+    let depth = hit.surface.map_or(player.entity_height, y => y - pos[1])
+    let forward = dx * @math.cos(player.yaw) + dz * @math.sin(player.yaw)
+    Some(
+      advance_swim(self.swim, depth / player.entity_height, travel, forward, dy, delta),
+    )
+  } else {
+    None
+  }
+  guard moving && active else { return }
   fn wake(x : Double, y : Double, z : Double, radius : Double) -> Unit {
     guard horizontal > 0.0 &&
       water_random.double() < (horizontal * 1.5).min(7.0 * delta) else {
@@ -145,22 +171,11 @@ fn GameRuntime::emit_water_particles(
     }
   }
   // The hull rides exactly on the surface, outside the swimmer contact volume.
-  if self.player_runtime.is_boating() {
+  if boating {
     wake(pos[0], pos[1], pos[2], @player.SKIFF_RADIUS * 0.55)
     return
   }
-  // A fast fall can finish several cells below the surface in a single step.
-  let eye = pos[1] + self.player_runtime.eye_height()
-  let radius = player.entity_radius
-  guard water_contact(
-      self.chunk_runtime,
-      Array::from_fixed_array(pos),
-      radius,
-      eye.max(before[1]),
-    )
-    is Some(hit) else {
-    return
-  }
+  guard contact is Some(hit) else { return }
   if hit.surface is Some(y) {
     if (before[1] >= y || eye >= y) &&
       water_contact(self.chunk_runtime, before, radius, before[1]) is None {
@@ -176,7 +191,6 @@ fn GameRuntime::emit_water_particles(
       return
     }
   }
-  let travel = (horizontal * horizontal + dy * dy).sqrt()
   if water_random.double() < (travel * 1.25).min(6.0 * delta) {
     let angle = water_random.double() * 2.0 * @math.PI
     emit_particle(
