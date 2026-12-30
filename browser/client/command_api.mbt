@@ -18,9 +18,14 @@ fn register_command_api(game : GameRuntime) -> Unit {
     let recipes = @command.inventory_crafts(game.player_runtime)
     FixedArray::from_iter(recipes.filter_map(craft_recipe_view))
   })
-  @ffi.cast_global_set("mcCraftPlayerItem", (output : String) => {
+  @ffi.cast_global_set("mcCraftPlayerItem", (output : String, maximum : Bool) => {
     if game.open_container is None {
-      @command.craft_from_inventory(game.player_runtime, output)
+      let quantity : @player.CraftQuantity = if maximum {
+        Maximum
+      } else {
+        Batches(@player.single_batch)
+      }
+      @command.craft_from_inventory(game.player_runtime, output, quantity)
     }
     game.inventory_view()
   })

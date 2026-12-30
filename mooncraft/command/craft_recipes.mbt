@@ -76,10 +76,11 @@ pub fn inventory_crafts(
 pub fn craft_from_inventory(
   player : @player.PlayerRuntime,
   output : String,
+  quantity : @player.CraftQuantity,
 ) -> Unit {
   guard player.inventory_snapshot().inventory_open &&
     craft_recipes.get(output) is Some(recipe) else {
     return
   }
-  ignore(player.craft(recipe))
+  ignore(player.craft(recipe, quantity))
 }

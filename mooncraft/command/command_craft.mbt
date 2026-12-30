@@ -28,7 +28,7 @@ fn craft_command(
     Err(message) => return Err(message)
   }
   let output = order.recipe.product.target.name()
-  match player.craft(order.recipe, batches=order.batches) {
+  match player.craft(order.recipe, Batches(order.batches)) {
     Err(SurvivalOnly) => Err("Crafting requires survival mode")
     Err(MustRespawn) => Err("Respawn before crafting")
     Err(MissingMaterial(material, missing)) =>

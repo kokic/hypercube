@@ -340,7 +340,7 @@ async function renderTestChunk({
     interactStorage: (index, action) => syncInventorySnapshot(window.mcInteractPlayerStorage(index, action)),
     interactContainer: (index, action) => syncInventorySnapshot(window.mcInteractContainer(index, action)),
     getCraftRecipes: window.mcPlayerCraftRecipes,
-    onCraft: (name) => syncInventorySnapshot(window.mcCraftPlayerItem(name)),
+    onCraft: (name, maximum) => syncInventorySnapshot(window.mcCraftPlayerItem(name, maximum)),
     onPickItem: (item) => syncInventorySnapshot(window.mcSetPlayerHotbarSlot(
       getInventorySnapshot().selected_hotbar_index, item.name, item.category,
     )),

@@ -8,6 +8,7 @@ function itemCanvas() {
 
 const CRAFT_LABELS = {
   ready: "Craft",
+  max_only: "Use Shift",
   missing: "Missing",
   full: "No space",
   dead: "Respawn first",
@@ -32,21 +33,33 @@ function createRecipeRow({ product, materials }, textures, onCraft) {
   });
   const action = document.createElement("button");
   action.type = "button";
-  const craft = () => onCraft(product.name);
   row.append(icon, output, ingredients, action);
   return {
     row,
-    sync({ materials, status }) {
+    sync({ materials, status, max_output }) {
       const details = materials.map(({ available, required, missing }, index) => {
         const { line, name, amount } = lines[index];
         line.classList.toggle("missing", missing);
         amount.textContent = `${available} / ${required}`;
         return `${name}: ${available} available, ${required} required${missing ? ", missing" : ""}`;
       });
-      action.textContent = CRAFT_LABELS[status];
-      action.onclick = status === "ready" ? craft : null;
-      action.setAttribute("aria-disabled", String(status !== "ready"));
-      action.setAttribute("aria-label", `${action.textContent}: ${output.textContent}. ${details.join("; ")}`);
+      const enabled = max_output !== undefined;
+      const label = CRAFT_LABELS[status];
+      const shortcut = enabled ? ` Shift+Enter: make ${max_output}.` : "";
+      action.textContent = enabled ? `${label}\nMax: ${max_output}` : label;
+      action.setAttribute("aria-disabled", String(!enabled));
+      action.setAttribute("aria-label", `${label}: ${output.textContent}.${shortcut} ${details.join("; ")}`);
+      const craft = (event) => {
+        if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+        if (status === "ready" || event.shiftKey) onCraft(product.name, event.shiftKey);
+      };
+      action.onclick = enabled ? craft : null;
+      action.onkeydown = (event) => {
+        if (event.key !== "Enter") return;
+        // Native keyboard clicks do not reliably carry Shift.
+        event.preventDefault();
+        if (enabled) craft(event);
+      };
     },
   };
 }
@@ -228,6 +241,7 @@ function createInventoryUI({
         width: 100%;
         height: auto;
         min-height: 30px;
+        white-space: pre-line;
         background: #454545;
         border-color: #aaa;
       }
@@ -318,8 +332,9 @@ function createInventoryUI({
           Right-click: store one. Empty hotbar slot? Take half (rounded up).
         </span>
         <span class="craft-hint">
-          Materials: available / required. Each craft makes one batch.<br>
-          Use ↑ and ↓ to browse, Enter to craft.
+          Materials: available / required per batch. ↑ ↓ to browse.<br>
+          Click or Enter: one batch.<br>
+          Shift+click or Shift+Enter: Max (total items that fit).
         </span>
       </div>
       <button type="button" class="close" aria-label="Close inventory">X</button>

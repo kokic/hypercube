@@ -4,7 +4,13 @@ pub struct CraftBatches {
 }
 
 ///|
-let single_batch : CraftBatches = { count: 1, }
+pub let single_batch : CraftBatches = { count: 1, }
+
+///|
+pub(all) enum CraftQuantity {
+  Batches(CraftBatches)
+  Maximum
+}
 
 ///|
 pub fn CraftBatches::parse(token : StringView?) -> CraftBatches raise {
@@ -44,10 +50,17 @@ pub struct CraftMaterialPreview {
 }
 
 ///|
+pub enum CraftAvailability {
+  Ready(Int32)
+  MaximumOnly(Int32)
+  Blocked(CraftFailure)
+}
+
+///|
 pub struct CraftPreview {
   product : InventoryStack
   materials : FixedArray[CraftMaterialPreview]
-  blocked : CraftFailure?
+  availability : CraftAvailability
 }
 
 ///|
@@ -107,25 +120,54 @@ fn PlayerRuntime::plan_craft(
 }
 
 ///|
+fn PlayerRuntime::plan_maximum(
+  self : PlayerRuntime,
+  recipe : CraftRecipe,
+  single : CraftPlan,
+) -> Result[CraftDraft, CraftFailure] {
+  match single.result {
+    Err(NotEnoughSpace(_)) | Ok(_) => ()
+    Err(_) => return single.result
+  }
+  let limit = single.materials.fold(init=STACK_LIMIT, (limit, entry) => {
+    limit.min(entry.available / entry.material.count())
+  })
+  // Consuming a whole stack frees a slot, so a larger order can fit even
+  // when a smaller one cannot. Only commit the largest complete draft.
+  for count = limit; count > 1; count = count - 1 {
+    let candidate = self.plan_craft(recipe, { count, })
+    if candidate.result is Ok(_) {
+      return candidate.result
+    }
+  }
+  single.result
+}
+
+///|
 pub fn PlayerRuntime::preview_craft(
   self : PlayerRuntime,
   recipe : CraftRecipe,
 ) -> CraftPreview {
-  let plan = self.plan_craft(recipe, single_batch)
-  let blocked = match plan.result {
-    Ok(_) => None
-    Err(reason) => Some(reason)
+  let single = self.plan_craft(recipe, single_batch)
+  let availability : CraftAvailability = match self.plan_maximum(recipe, single) {
+    Ok(draft) if single.result is Ok(_) => Ready(draft.amount)
+    Ok(draft) => MaximumOnly(draft.amount)
+    Err(reason) => Blocked(reason)
   }
-  { product: recipe.product, materials: plan.materials, blocked, }
+  { product: recipe.product, materials: single.materials, availability, }
 }
 
 ///|
 pub fn PlayerRuntime::craft(
   self : PlayerRuntime,
   recipe : CraftRecipe,
-  batches~ : CraftBatches = single_batch,
+  quantity : CraftQuantity,
 ) -> Result[Int32, CraftFailure] {
-  match self.plan_craft(recipe, batches).result {
+  let result = match quantity {
+    Batches(batches) => self.plan_craft(recipe, batches).result
+    Maximum => self.plan_maximum(recipe, self.plan_craft(recipe, single_batch))
+  }
+  match result {
     Err(reason) => Err(reason)
     Ok({ slots, amount, }) => {
       self.inventory.snapshot = { ..self.inventory.snapshot, slots, }
