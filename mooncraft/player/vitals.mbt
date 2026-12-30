@@ -134,9 +134,15 @@ fn in_survival_mode(game_mode : String) -> Bool {
 }
 
 ///|
-fn Vitals::with_health(self : Vitals, health : Double) -> Vitals {
-  let clamped = health.clamp(min=0.0, max=MAX_HEALTH)
-  { ..self, health: clamped, dead: clamped <= 0.0, }
+priv enum DamageCause {
+  Hit
+  Fall
+  Starvation
+  Drowning
+  Lava
+  Cactus
+  Void
+  Kill
 }
 
 ///|
@@ -158,26 +164,25 @@ fn drain_exhaustion(
 }
 
 ///|
-/// Apply a discrete hit, respecting the post-hit invulnerability window.
-fn Vitals::apply_hit(self : Vitals, amount : Double) -> Vitals {
-  guard !self.dead else { self }
-  guard amount > 0.0 else { self }
-  guard self.hurt_timer <= 0.0 else { self }
-  self.with_health(self.health - amount).with_hurt_timer(HURT_INVULNERABILITY)
-}
-
-///|
-fn Vitals::with_hurt_timer(self : Vitals, seconds : Double) -> Vitals {
-  { ..self, hurt_timer: seconds, }
-}
-
-///|
-/// Apply damage that ignores the invulnerability window, such as drowning,
-/// lava, cactus contact, void, or starvation.
-fn Vitals::apply_continuous(self : Vitals, amount : Double) -> Vitals {
-  guard !self.dead else { self }
-  guard amount > 0.0 else { self }
-  self.with_health(self.health - amount)
+fn PlayerRuntime::take_damage(
+  self : PlayerRuntime,
+  cause : DamageCause,
+  amount : Double,
+) -> Unit {
+  let before = self.vitals
+  guard !before.dead && amount > 0.0 else { return }
+  let hurt_timer = match cause {
+    Hit | Fall => {
+      guard before.hurt_timer <= 0.0 else { return }
+      HURT_INVULNERABILITY
+    }
+    Starvation | Drowning | Lava | Cactus | Void | Kill => before.hurt_timer
+  }
+  let health = (before.health - amount).clamp(min=0.0, max=MAX_HEALTH)
+  self.vitals = { ..before, health, dead: health <= 0.0, hurt_timer, }
+  if health < before.health {
+    self.injury = Some(cause)
+  }
 }
 
 ///|
@@ -199,20 +204,18 @@ fn Vitals::eat(self : Vitals, food : @item.Food) -> Vitals? {
 }
 
 ///|
-/// Mark the player dead at zero health.
-fn Vitals::kill(self : Vitals) -> Vitals {
-  { ..self, health: 0.0, dead: true, }
-}
-
-///|
-/// Advance hunger, regeneration, breath, and contact damage by `delta` seconds.
-///
-/// Creative and spectator players take no damage and always breathe. A dead
-/// player stays dead until respawned.
-fn Vitals::tick(self : Vitals, ctx : VitalsContext, delta : Double) -> Vitals {
-  guard !self.dead else { self }
+/// Advance hunger, regeneration, breath, and contact damage for a live player.
+fn PlayerRuntime::tick_vitals(
+  self : PlayerRuntime,
+  ctx : VitalsContext,
+  delta : Double,
+) -> Unit {
+  // Only live ticks clear the previous hit. Death keeps its cause until respawn.
+  self.injury = None
+  let before = self.vitals
   guard in_survival_mode(ctx.game_mode) else {
-    return { ..self, air: MAX_AIR, hurt_timer: 0.0, }
+    self.vitals = { ..before, air: MAX_AIR, hurt_timer: 0.0, }
+    return
   }
   let movement_rate = match ctx.pace {
     Idle => 0.0
@@ -222,40 +225,41 @@ fn Vitals::tick(self : Vitals, ctx : VitalsContext, delta : Double) -> Vitals {
   let added_exhaustion = movement_rate * delta +
     (if ctx.jumped { JUMP_EXHAUSTION } else { 0.0 })
   let (hunger, saturation, exhaustion) = drain_exhaustion(
-    self.hunger,
-    self.saturation,
-    self.exhaustion + added_exhaustion,
+    before.hunger,
+    before.saturation,
+    before.exhaustion + added_exhaustion,
   )
-  let mut next = { ..self, hunger, saturation, exhaustion, }
-  if next.hunger >= REGEN_HUNGER_THRESHOLD && next.health < MAX_HEALTH {
-    next = {
-      ..next,
-      health: (next.health + REGEN_PER_SECOND * delta).min(MAX_HEALTH),
-    }
-  }
-  if next.hunger <= 0.0 {
-    next = next.apply_continuous(STARVATION_PER_SECOND * delta)
-  }
-  if ctx.head_in_water {
-    let air = (next.air - delta).max(0.0)
-    next = { ..next, air, }
-    if air <= 0.0 {
-      next = next.apply_continuous(DROWN_PER_SECOND * delta)
-    }
+  let health = if hunger >= REGEN_HUNGER_THRESHOLD && before.health < MAX_HEALTH {
+    (before.health + REGEN_PER_SECOND * delta).min(MAX_HEALTH)
   } else {
-    next = { ..next, air: MAX_AIR, }
+    before.health
+  }
+  let air = if ctx.head_in_water {
+    (before.air - delta).max(0.0)
+  } else {
+    MAX_AIR
+  }
+  self.vitals = { ..before, hunger, saturation, exhaustion, health, air, }
+  if hunger <= 0.0 {
+    self.take_damage(Starvation, STARVATION_PER_SECOND * delta)
+  }
+  if air <= 0.0 {
+    self.take_damage(Drowning, DROWN_PER_SECOND * delta)
   }
   if ctx.in_lava {
-    next = next.apply_continuous(LAVA_PER_SECOND * delta)
+    self.take_damage(Lava, LAVA_PER_SECOND * delta)
   }
   if ctx.on_cactus {
-    next = next.apply_continuous(CACTUS_PER_SECOND * delta)
+    self.take_damage(Cactus, CACTUS_PER_SECOND * delta)
   }
   if ctx.below_world {
-    next = next.apply_continuous(VOID_PER_SECOND * delta)
+    self.take_damage(Void, VOID_PER_SECOND * delta)
   }
   if ctx.on_ground && ctx.fall_distance > SAFE_FALL_DISTANCE {
-    next = next.apply_hit((ctx.fall_distance - SAFE_FALL_DISTANCE).floor())
+    self.take_damage(Fall, (ctx.fall_distance - SAFE_FALL_DISTANCE).floor())
   }
-  { ..next, hurt_timer: (next.hurt_timer - delta).max(0.0), }
+  self.vitals = {
+    ..self.vitals,
+    hurt_timer: (self.vitals.hurt_timer - delta).max(0.0),
+  }
 }

@@ -365,7 +365,7 @@ async function renderTestChunk({
   const pauseMenu = createPauseMenu({
     parent: document.body,
     designer,
-    isDead: () => currentGameFrame.player.dead,
+    getPlayer: () => currentGameFrame.player,
     isChatOpen: chat.isOpen,
     onToggle: syncControls,
     onRespawn: () => {

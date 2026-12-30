@@ -21,6 +21,7 @@ pub struct PlayerRuntime {
   mut on_ground : Bool
   mut flying : Bool
   mut vitals : Vitals
+  priv mut injury : DamageCause?
 }
 
 ///|
@@ -68,6 +69,7 @@ pub fn PlayerRuntime::new(
     on_ground: false,
     flying: false,
     vitals: Vitals::full(),
+    injury: None,
   }
 }
 
@@ -118,6 +120,7 @@ pub fn PlayerRuntime::restore(
   self.velocity_y = velocity_y
   self.fall_start_y = None
   self.flying = false
+  self.injury = None
   if vitals is Some(value) {
     self.vitals = value
   }
@@ -188,6 +191,6 @@ pub fn PlayerRuntime::tick(
     motion.on_ground,
     motion.fall_start_y.map_or(0.0, start_y => start_y - self.position[1]),
   )
-  self.vitals = self.vitals.tick(ctx, delta)
+  self.tick_vitals(ctx, delta)
   self.snapshot()
 }

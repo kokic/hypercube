@@ -73,14 +73,25 @@ function createMeter(parent, label, sprite, maximum, fromRight) {
   return { canvas, show };
 }
 
-export function createSurvivalHud(root) {
+export function createSurvivalHud(root, syncDamageHint) {
   const maxAir = window.mcPlayerMaxAir;
   const air = createMeter(root, "Air (seconds)", BUBBLE, maxAir, true);
   const health = createMeter(root, "Health", HEART, window.mcPlayerMaxHealth, false);
   const food = createMeter(root, "Food", BREAD, window.mcPlayerMaxHunger, true);
+  let previousHint;
   return (player) => {
     const hidden = player.game_mode !== "survival";
     if (root.hidden !== hidden) root.hidden = hidden;
+    const alive = !hidden && !player.dead;
+    const hint = alive ? player.damage_hint : undefined;
+    if (hint && hint !== previousHint) {
+      health.canvas.animate(
+        [{ filter: "brightness(1.7)" }, { filter: "brightness(1)" }],
+        { duration: 220, easing: "ease-out" },
+      );
+    }
+    previousHint = hint;
+    syncDamageHint(hint, alive);
     if (hidden) return;
     health.show(player.health);
     food.show(player.hunger);

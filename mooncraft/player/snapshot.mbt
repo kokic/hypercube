@@ -14,10 +14,25 @@ pub struct PlayerSnapshot {
   hunger : Double
   air : Double
   dead : Bool
+  damage_hint : String?
 }
 
 ///|
 pub extend PlayerSnapshot with Debug::{to_repr}
+
+///|
+fn DamageCause::label(self : DamageCause) -> String {
+  match self {
+    Hit => "Direct hit"
+    Fall => "Fall"
+    Starvation => "Starvation"
+    Drowning => "Drowning"
+    Lava => "Lava"
+    Cactus => "Cactus"
+    Void => "Void"
+    Kill => "/kill"
+  }
+}
 
 ///|
 pub fn PlayerRuntime::snapshot(self : PlayerRuntime) -> PlayerSnapshot {
@@ -35,6 +50,7 @@ pub fn PlayerRuntime::snapshot(self : PlayerRuntime) -> PlayerSnapshot {
     hunger: self.vitals.hunger,
     air: self.vitals.air,
     dead: self.vitals.dead,
+    damage_hint: self.injury.map(DamageCause::label),
   }
 }
 

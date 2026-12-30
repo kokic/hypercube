@@ -188,7 +188,11 @@ function createHotbarUI({
         opacity: 0;
       }
       .hotbar-label.fadeout {
-        transition: opacity 0.5s 2s;
+        transition: opacity 0.5s;
+        opacity: 0;
+      }
+      .hotbar-label.hurt-fadeout {
+        transition: opacity 0.2s 0.7s;
         opacity: 0;
       }
     </style>
@@ -203,10 +207,10 @@ function createHotbarUI({
 
   parent.appendChild(host);
 
-  const syncVitals = createSurvivalHud(root.querySelector(".vitals"));
   const itemsRoot = root.querySelector(".hotbar-items");
   const nameLabel = root.querySelector(".hotbar-label");
   let nameFadeTimer = null;
+  let damageHint;
   const itemCanvases = [];
   for (let i = 0; i < slotCount; i += 1) {
     const canvas = document.createElement("canvas");
@@ -218,22 +222,33 @@ function createHotbarUI({
     itemCanvases.push(canvas);
   }
 
-  const showLabel = (text) => {
-    if (!text) {
-      if (nameFadeTimer) clearTimeout(nameFadeTimer);
-      nameLabel.textContent = "";
-      nameLabel.classList.remove("fadeout");
-      nameLabel.classList.add("hidden");
-      return;
-    }
+  const setLabel = (text) => {
     nameLabel.textContent = text;
-    nameLabel.classList.remove("hidden");
-    nameLabel.classList.remove("fadeout");
-    if (nameFadeTimer) clearTimeout(nameFadeTimer);
-    nameFadeTimer = setTimeout(() => {
-      nameLabel.classList.add("fadeout");
-    }, 10);
+    nameLabel.classList.toggle("hidden", !text);
+    nameLabel.classList.remove("fadeout", "hurt-fadeout");
   };
+
+  const showLabel = (text) => {
+    clearTimeout(nameFadeTimer);
+    damageHint = undefined;
+    setLabel(text);
+    nameFadeTimer = text ? setTimeout(() => {
+      nameFadeTimer = null;
+      nameLabel.classList.add("fadeout");
+    }, 2000) : null;
+  };
+
+  const syncVitals = createSurvivalHud(root.querySelector(".vitals"), (hint, alive) => {
+    // Only ongoing damage can take over once an item or interaction label expires.
+    if (nameFadeTimer !== null) return;
+    if (!alive && (damageHint || nameLabel.classList.contains("hurt-fadeout"))) {
+      setLabel("");
+    } else if (hint !== damageHint) {
+      if (hint) setLabel(`Hurt: ${hint}`);
+      else nameLabel.classList.add("hurt-fadeout");
+    }
+    damageHint = hint;
+  });
 
   const sync = (previous) => {
     const { inventory_slots: slots, selected_hotbar_index: selected } = getInventorySnapshot();

@@ -9,7 +9,7 @@ pub fn PlayerRuntime::apply_damage(
   self : PlayerRuntime,
   amount : Double,
 ) -> PlayerSnapshot {
-  self.vitals = self.vitals.apply_hit(amount)
+  self.take_damage(Hit, amount)
   self.snapshot()
 }
 
@@ -40,7 +40,7 @@ pub fn PlayerRuntime::try_eat_selected(self : PlayerRuntime) -> Bool {
 ///|
 /// Kill the player and return the resulting snapshot.
 pub fn PlayerRuntime::kill(self : PlayerRuntime) -> PlayerSnapshot {
-  self.vitals = self.vitals.kill()
+  self.take_damage(Kill, self.vitals.health)
   self.snapshot()
 }
 
@@ -53,5 +53,6 @@ pub fn PlayerRuntime::respawn(self : PlayerRuntime, site : SpawnLanding) -> Unit
   self.on_ground = false
   self.flying = false
   self.vitals = Vitals::full()
+  self.injury = None
   self.clear_input()
 }

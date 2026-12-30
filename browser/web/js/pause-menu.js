@@ -76,7 +76,7 @@ function ensurePauseMenuStyles() {
 
 function createPauseMenu({
   parent = document.body,
-  isDead,
+  getPlayer,
   isChatOpen,
   onRespawn,
   onToggle,
@@ -121,11 +121,13 @@ function createPauseMenu({
   let saving = false;
 
   const render = () => {
-    host.hidden = !open && !isDead();
+    const player = getPlayer();
+    host.hidden = !open && !player.dead;
     if (host.hidden) return;
     // Death can occur while typing. Leave chat in front and preserve the draft.
     host.inert = isChatOpen();
-    title.textContent = open ? "Game Menu" : "You Died";
+    title.textContent = open ? "Game Menu"
+      : player.damage_hint ? `You Died: ${player.damage_hint}` : "You Died";
     resumeButton.textContent = open ? "Resume Game" : "Respawn";
     saveQuitButton.hidden = !open;
     status.hidden = !open;
@@ -173,7 +175,7 @@ function createPauseMenu({
   });
   resumeButton.addEventListener("click", () => {
     if (open) setOpen(false);
-    else if (isDead()) onRespawn();
+    else if (getPlayer().dead) onRespawn();
   });
   saveQuitButton.addEventListener("click", () => { void saveAndQuit(); });
   window.addEventListener("keydown", onKeyDown, { capture: true });
