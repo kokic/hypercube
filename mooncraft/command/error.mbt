@@ -18,6 +18,7 @@ priv suberror CommandError {
   NoBlockInSight
   UnloadedStructure
   UnloadedTerrain
+  TerrainHitsBedrock
   InvalidGameMode
   UnsupportedMob
   MobMoving(String)
@@ -46,6 +47,7 @@ impl Show for CommandError with fn to_string(self) {
       "Structure extends outside the editable area or into an unloaded chunk"
     UnloadedTerrain =>
       "Terrain extends outside the editable area or into an unloaded chunk"
+    TerrainHitsBedrock => "Terrain would replace bedrock; no blocks changed"
     InvalidGameMode => {
       let modes = gamemode_arguments
       let last = modes.length() - 1

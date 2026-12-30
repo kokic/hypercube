@@ -230,6 +230,8 @@ fn noise_command(
       soil_depth,
     })
   guard target is Some(target) else { raise CommandError::NoBlockInSight }
-  apply_writes(chunk, noise_writes(target), CommandError::UnloadedTerrain)
+  let writes = noise_writes(chunk, target)
+  guard !writes.is_empty() else { return "Changed 0 blocks" }
+  apply_writes(chunk, writes, CommandError::UnloadedTerrain)
   "\{target.size}x\{target.size} noise terrain placed at (\{target.center_x()}, \{target.position.y}, \{target.center_z()})"
 }

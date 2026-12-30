@@ -68,8 +68,13 @@ fn NoiseTarget::center_z(target : NoiseTarget) -> Int32 {
 }
 
 ///|
-fn noise_writes(target : NoiseTarget) -> Array[@chunk.BlockWrite] {
+fn noise_writes(
+  chunk : @chunk.ChunkRuntime,
+  target : NoiseTarget,
+) -> Array[@chunk.BlockWrite] raise CommandError {
   let writes : Array[@chunk.BlockWrite] = []
+  let chunks = chunk.chunk_map()
+  let bedrock = @block.lookup_by_name("bedrock").unwrap().internal_id()
   let grass = @block.lookup_by_name("grass").unwrap().internal_id()
   let dirt = @block.lookup_by_name("dirt").unwrap().internal_id()
   let stone = @block.lookup_by_name("stone").unwrap().internal_id()
@@ -90,6 +95,12 @@ fn noise_writes(target : NoiseTarget) -> Array[@chunk.BlockWrite] {
       let top = target.position.y.max(target.position.y + height_offset)
       let bottom = target.position.y.min(target.position.y + height_offset)
       for wy in bottom..<top {
+        // Even a matching grass block on the Design floor is outside the edit.
+        guard chunk.world.can_edit_block(wx, wy, wz) &&
+          @level.get_block_id(chunks, chunk.chunk_size, wx, wy, wz) is Some(current) else {
+          raise CommandError::UnloadedTerrain
+        }
+        guard current != bedrock else { raise CommandError::TerrainHitsBedrock }
         let id = if wy == top - 1 {
           grass
         } else if wy >= top - target.soil_depth {
@@ -97,7 +108,9 @@ fn noise_writes(target : NoiseTarget) -> Array[@chunk.BlockWrite] {
         } else {
           stone
         }
-        writes.push({ x: wx, y: wy, z: wz, id, })
+        if current != id {
+          writes.push({ x: wx, y: wy, z: wz, id, })
+        }
       }
     }
   }
