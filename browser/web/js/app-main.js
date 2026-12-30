@@ -22,7 +22,9 @@ function randomWorldSeed() {
 
 function launchPlaySession(slot) {
   if (slot.kind === "new") {
-    return launchNewGame(randomWorldSeed(), slot.worldType, slot.height, slot.gameMode);
+    const seed = slot.seed === null ? randomWorldSeed() : slot.seed;
+    // Match the UInt32 bit representation used by MoonBit when reopening a save.
+    return launchNewGame(seed | 0, slot.worldType, slot.height, slot.gameMode);
   }
   if (slot.kind === "saved") {
     const { seed, world_type, height } = slot.summary;

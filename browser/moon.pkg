@@ -1,5 +1,6 @@
 import {
   "moonbitlang/core/hashmap",
+  "moonbitlang/core/string",
   "kokic/cubical/core/schema",
   "kokic/cubical/ffi",
   "kokic/mooncraft-browser/client",

@@ -4,7 +4,7 @@ import {
   listSaveSlots,
   slotActivityTime,
 } from "./save-store.js";
-import { getStartingGameModes } from "../mooncraft-browser/mooncraft-browser.js";
+import { getStartingGameModes, parseWorldSeed } from "../mooncraft-browser/mooncraft-browser.js";
 import {
   getWorldTypeNames,
   defaultWorldTypeName,
@@ -45,8 +45,14 @@ function gameModeLabel(mode) {
   return mode.charAt(0).toUpperCase() + mode.slice(1);
 }
 
-function describeWorld(worldType, height, ...details) {
-  const parts = [worldType, ...details];
+// MoonBit exposes parsed UInt32 values as signed JS bit patterns.
+function unsignedSeed(bits) {
+  return bits >>> 0;
+}
+
+function describeWorld(worldType, height, mode, seed) {
+  const parts = [worldType, mode];
+  if (seed != null) parts.push(`Seed ${seed}`);
   if (worldType === "Infinite") parts.push(`Height ${height}`);
   return parts.join(" · ");
 }
@@ -81,10 +87,10 @@ function createSaveRow(slot, onOpen, onDelete) {
   const date = formatDate(slotActivityTime(slot));
   if (slot.kind === "saved") {
     const { world_type, game_mode, height, seed, block_delta_count } = slot.summary;
-    meta.textContent = describeWorld(world_type, height, gameModeLabel(game_mode), `Seed ${seed}`);
+    meta.textContent = describeWorld(world_type, height, gameModeLabel(game_mode), unsignedSeed(seed));
     details.textContent = `${block_delta_count} edited blocks · ${date}`;
   } else if (slot.kind === "new") {
-    meta.textContent = describeWorld(slot.worldType, slot.height, "New world");
+    meta.textContent = describeWorld(slot.worldType, slot.height, "New world", slot.seed);
     details.textContent = `0 edited blocks · ${date}`;
   } else {
     meta.textContent = "Unsupported or invalid save";
@@ -210,6 +216,23 @@ function installStyles() {
       outline: none;
     }
 
+    .mc-save-controls:not([hidden]) {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .mc-save-controls + .mc-save-controls {
+      margin-top: 10px;
+    }
+
+    .mc-save-controls label {
+      font-size: 14px;
+      white-space: nowrap;
+    }
+
+    .mc-save-world-seed,
     .mc-save-world-height {
       width: 88px;
       min-height: 38px;
@@ -224,10 +247,25 @@ function installStyles() {
       outline: none;
     }
 
+    .mc-save-world-seed {
+      width: 120px;
+    }
+
+    .mc-save-world-seed:focus,
     .mc-save-world-height:focus,
     .mc-save-world-type:focus,
     .mc-save-game-mode:focus {
       border-color: #49a36f;
+    }
+
+    .mc-save-world-seed[aria-invalid] {
+      border-color: #ff7c7c;
+    }
+
+    .mc-save-seed-error:not(:empty) {
+      margin-top: 6px;
+      color: #ffd8d8;
+      font-size: 14px;
     }
 
     .mc-save-world-type option,
@@ -321,12 +359,16 @@ function survivalResourceHint(worldType) {
   return "Explore for trees, water, ores and wildlife.";
 }
 
+function usesWorldSeed(worldType) {
+  return worldType === "Infinite" || worldType === "Finite" || worldType === "PreClassic";
+}
+
 function createWorldControls(onCreate) {
   const toolbarRight = document.createElement("div");
-  toolbarRight.style.display = "flex";
-  toolbarRight.style.flexWrap = "wrap";
-  toolbarRight.style.gap = "10px";
-  toolbarRight.style.alignItems = "center";
+  const controls = document.createElement("div");
+  const terrain = document.createElement("div");
+  controls.className = "mc-save-controls";
+  terrain.className = "mc-save-controls";
   const heightConfig = infiniteWorldHeightConfig();
 
   const worldTypeSelect = document.createElement("select");
@@ -340,6 +382,26 @@ function createWorldControls(onCreate) {
     worldTypeSelect.append(option);
   }
 
+  const seedLabel = document.createElement("label");
+  const seedInput = document.createElement("input");
+  seedInput.className = "mc-save-world-seed";
+  seedInput.type = "text";
+  seedInput.inputMode = "numeric";
+  seedInput.placeholder = "Random";
+  seedLabel.append("Seed ", seedInput);
+
+  const seedError = document.createElement("div");
+  seedError.className = "mc-save-seed-error";
+  seedError.id = "mc-save-seed-error";
+  seedError.setAttribute("role", "alert");
+  seedInput.setAttribute("aria-describedby", seedError.id);
+  const clearSeedError = () => {
+    seedInput.removeAttribute("aria-invalid");
+    seedError.textContent = "";
+  };
+  seedInput.addEventListener("input", clearSeedError);
+
+  const heightLabel = document.createElement("label");
   const worldHeightInput = document.createElement("input");
   worldHeightInput.className = "mc-save-world-height";
   worldHeightInput.type = "number";
@@ -348,6 +410,8 @@ function createWorldControls(onCreate) {
   worldHeightInput.max = String(heightConfig.max);
   worldHeightInput.value = String(heightConfig.defaultHeight);
   worldHeightInput.setAttribute("aria-label", "Infinite world height");
+  heightLabel.append("Height ", worldHeightInput);
+  terrain.append(seedLabel, heightLabel);
 
   const gameModeSelect = document.createElement("select");
   gameModeSelect.className = "mc-save-game-mode";
@@ -367,7 +431,9 @@ function createWorldControls(onCreate) {
   const syncWorldControls = () => {
     const worldType = worldTypeSelect.value;
     const isDesign = worldType === "Design";
-    worldHeightInput.hidden = worldType !== "Infinite";
+    terrain.hidden = !usesWorldSeed(worldType);
+    if (terrain.hidden) clearSeedError();
+    heightLabel.hidden = worldType !== "Infinite";
     gameModeSelect.hidden = isDesign;
     resourceHint.hidden = isDesign || gameModeSelect.value !== "survival";
     if (!resourceHint.hidden) resourceHint.textContent = survivalResourceHint(worldType);
@@ -384,12 +450,24 @@ function createWorldControls(onCreate) {
       onCreate({ kind: "design" }, create);
       return;
     }
+    let seed = null;
+    if (usesWorldSeed(worldType) && seedInput.value !== "") {
+      const bits = parseWorldSeed(seedInput.value);
+      if (bits == null) {
+        seedInput.setAttribute("aria-invalid", "true");
+        seedError.textContent = "Seed: 0–4294967295 or leave blank for random.";
+        seedInput.focus();
+        return;
+      }
+      seed = unsignedSeed(bits);
+    }
     const height = worldType === "Infinite"
       ? selectedInfiniteWorldHeight(worldHeightInput, heightConfig)
       : heightConfig.defaultHeight;
-    onCreate({ kind: "new", worldType, height, gameMode: gameModeSelect.value }, create);
+    onCreate({ kind: "new", worldType, height, gameMode: gameModeSelect.value, seed }, create);
   });
-  toolbarRight.append(worldTypeSelect, worldHeightInput, gameModeSelect, create);
+  controls.append(worldTypeSelect, gameModeSelect, create);
+  toolbarRight.append(controls, terrain, seedError);
   return { toolbarRight, resourceHint };
 }
 

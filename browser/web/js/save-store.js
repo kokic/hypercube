@@ -66,7 +66,11 @@ function parseNewWorld(record) {
   const modes = getStartingGameModes();
   const gameMode = Object.hasOwn(record, "newGameMode") ? record.newGameMode : modes[0];
   if (!modes.includes(gameMode)) return null;
-  return { kind: "new", worldType, height, gameMode };
+
+  const hasSeed = Object.hasOwn(record, "newWorldSeed");
+  const seed = hasSeed ? record.newWorldSeed : null;
+  if (hasSeed && (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff)) return null;
+  return { kind: "new", worldType, height, gameMode, seed };
 }
 
 function parseSlot(record) {
@@ -124,6 +128,7 @@ async function createSaveSlot(name, world) {
     newWorldType: world.worldType,
     newWorldHeight: world.worldType === "Infinite" ? world.height : null,
     ...(world.gameMode === getStartingGameModes()[0] ? {} : { newGameMode: world.gameMode }),
+    ...(world.seed === null ? {} : { newWorldSeed: world.seed }),
     payload: null,
   };
   await runStoreRequest("readwrite", (store) => store.add(record));

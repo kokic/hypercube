@@ -52,6 +52,16 @@ pub fn get_starting_game_modes() -> FixedArray[String] {
 }
 
 ///|
+#export_name("parseWorldSeed")
+pub fn parse_world_seed(text : String) -> UInt32? {
+  // parse_uint allows digit separators even with an explicit decimal radix.
+  guard !text.contains("_") else { None }
+  Some(@string.parse_uint(text[:], radix=10)) catch {
+    _ => None
+  }
+}
+
+///|
 #export_name("launchNewGame")
 pub fn launch_new_game(
   seed : UInt32,
