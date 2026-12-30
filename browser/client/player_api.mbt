@@ -56,6 +56,15 @@ fn register_player_api(game : GameRuntime) -> Unit {
     }
     game.inventory_view()
   })
+  @ffi.cast_global_set("mcSwapPlayerStorage", (source : Double, target : Double) => {
+    if game.open_container is None &&
+      !(game.world.world_type() is @level.WorldType::Design) &&
+      slot_index(source).bind(@player.StorageIndex::parse) is Some(index) &&
+      slot_index(target).bind(@player.HotbarIndex::parse) is Some(hotbar) {
+      game.player_runtime.swap_storage(index, hotbar)
+    }
+    game.inventory_view()
+  })
   @ffi.cast_global_set("mcInteractContainer", (value : Double, tag : String) => {
     if game.refresh_inventory_access() is Some(contents) &&
       slot_index(value) is Some(index) &&

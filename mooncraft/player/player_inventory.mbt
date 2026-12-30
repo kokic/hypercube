@@ -107,8 +107,33 @@ pub fn PlayerRuntime::interact_storage(
     is Some(change) else {
     return
   }
+  self.commit_storage_transfer(index, snapshot.selected_hotbar_index, change)
+}
+
+///|
+pub fn PlayerRuntime::swap_storage(
+  self : PlayerRuntime,
+  index : StorageIndex,
+  hotbar : HotbarIndex,
+) -> Unit {
+  guard self.can_access_storage() else { return }
+  let slots = self.inventory.snapshot.slots
+  self.commit_storage_transfer(index, hotbar, {
+    held: slots[index.value],
+    stored: slots[hotbar.value],
+  })
+}
+
+///|
+fn PlayerRuntime::commit_storage_transfer(
+  self : PlayerRuntime,
+  index : StorageIndex,
+  hotbar : HotbarIndex,
+  change : StorageTransfer,
+) -> Unit {
+  let snapshot = self.inventory.snapshot
   let slots = snapshot.slots.copy()
-  slots[snapshot.selected_hotbar_index.value] = change.held
+  slots[hotbar.value] = change.held
   slots[index.value] = change.stored
   self.inventory.snapshot = { ..snapshot, slots, }
 }
@@ -126,19 +151,20 @@ priv struct StorageTransfer {
 }
 
 ///|
+fn PlayerRuntime::can_access_storage(self : PlayerRuntime) -> Bool {
+  let snapshot = self.inventory.snapshot
+  snapshot.inventory_open && in_survival_mode(snapshot.game_mode) && !self.vitals.dead
+}
+
+///|
 fn PlayerRuntime::storage_transfer(
   self : PlayerRuntime,
   stored : InventoryStack?,
   action : StorageAction,
   access : StorageAccess,
 ) -> StorageTransfer? {
-  let snapshot = self.inventory.snapshot
-  guard snapshot.inventory_open &&
-    in_survival_mode(snapshot.game_mode) &&
-    !self.vitals.dead else {
-    None
-  }
-  let held = snapshot.selected_slot()
+  guard self.can_access_storage() else { None }
+  let held = self.inventory.snapshot.selected_slot()
   let taking = access is TakeOnly || action is TakeOne || held is None
   let from = if taking { stored } else { held }
   let to = if taking { held } else { stored }

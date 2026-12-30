@@ -73,12 +73,13 @@ function createInventoryUI({
   getInventorySnapshot,
   onSelectHotbar,
   interactStorage,
+  swapStorage,
   interactContainer,
   getCraftRecipes,
   onCraft,
   onPickItem,
   onToggle,
-  canToggle,
+  canUseItems,
 }) {
   const host = document.createElement("div");
   host.className = "mc-inventory";
@@ -327,7 +328,7 @@ function createInventoryUI({
       </div>
       <div class="hints">
         <span class="storage-hint">
-          Select a hotbar slot. Left-click below to move or swap.<br>
+          <span class="storage-controls"></span><br>
           Matching stacks merge into storage. Shift+left-click: take one.<br>
           Right-click: store one. Empty hotbar slot? Take half (rounded up).
         </span>
@@ -350,6 +351,7 @@ function createInventoryUI({
   const burnTime = furnacePanel.querySelector(".smelting span");
   const nameLabel = host.querySelector(".name");
   const storageButton = host.querySelector(".storage");
+  const storageControls = host.querySelector(".storage-controls");
   const craftButton = host.querySelector(".craft");
   const recipeList = host.querySelector(".recipes");
   const closeButton = host.querySelector(".close");
@@ -358,6 +360,12 @@ function createInventoryUI({
 
   // The cursor can inspect storage without changing the active hotbar slot.
   let cursor = 0;
+  // Arrows outrank a stationary pointer. A click alone never leaves a keyboard target.
+  let keyboardCursor = false;
+  const releaseCursor = () => { keyboardCursor = false; };
+  host.addEventListener("pointermove", releaseCursor);
+  host.addEventListener("pointerdown", releaseCursor);
+  host.addEventListener("blur", releaseCursor);
   const slots = [];
   const creativeSlotCount = Math.ceil(creativeItems.length / columns) * columns;
   const itemCount = (snapshot) => snapshot.game_mode === "creative"
@@ -368,6 +376,7 @@ function createInventoryUI({
     return (inContainer ? snapshot.container.slots : snapshot.inventory_slots)[sourceIndex];
   };
   const columnsFor = (snapshot) => snapshot.game_mode === "creative" ? columns : hotbarSize;
+  const canSwapStorage = (snapshot) => snapshot.game_mode === "survival" && !snapshot.container && swapStorage !== null;
 
   const moveCursor = (index) => {
     slots[cursor].cell.classList.remove("cursor");
@@ -393,7 +402,8 @@ function createInventoryUI({
 
   let crafting = false;
   const canScrollInventory = () => host.scrollHeight > host.clientHeight;
-  const navigateTo = (index) => {
+  const navigateTo = (index, byArrow = false) => {
+    keyboardCursor = byArrow;
     moveCursor(index);
     if (!crafting && canScrollInventory()) {
       slots[index].cell.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -402,6 +412,7 @@ function createInventoryUI({
 
   const showCrafting = (show) => {
     crafting = show;
+    releaseCursor();
     host.classList.toggle("crafting", show);
     storageButton.setAttribute("aria-pressed", String(!show));
     craftButton.setAttribute("aria-pressed", String(show));
@@ -417,6 +428,7 @@ function createInventoryUI({
   craftButton.addEventListener("click", () => showCrafting(true));
   // Keep native scrolling ahead of the window's hotbar handler, even at the ends.
   host.addEventListener("wheel", (event) => {
+    releaseCursor();
     if (canScrollInventory()) event.stopPropagation();
   }, { passive: true });
   recipeList.addEventListener("wheel", (event) => event.stopPropagation(), { passive: true });
@@ -457,6 +469,9 @@ function createInventoryUI({
     const { container } = snapshot;
     host.classList.toggle("survival", snapshot.game_mode === "survival");
     host.classList.toggle("container", Boolean(container));
+    storageControls.textContent = canSwapStorage(snapshot)
+      ? `Hover or use arrows. 1–${hotbarSize}: swap stacks. Left-click: move or swap.`
+      : "Select a hotbar slot. Left-click below to move or swap.";
     closeButton.textContent = container ? "×" : "X";
     closeButton.setAttribute("aria-label", container ? `Close ${container.title}` : "Close inventory");
     host.style.setProperty("--columns", width);
@@ -562,7 +577,7 @@ function createInventoryUI({
       const storageStart = hotbarSize + snapshot.container.slots.length;
       if (inContainer && dx) {
         const next = cursor + dx;
-        if (next >= hotbarSize && next < storageStart) navigateTo(next);
+        if (next >= hotbarSize && next < storageStart) navigateTo(next, true);
         return;
       }
       // At the uneven row, follow the nearest visible slot across the gap.
@@ -577,19 +592,31 @@ function createInventoryUI({
         for (let i = start + 1; i < end; i += 1) {
           if (distance(i) < distance(nearest)) nearest = i;
         }
-        navigateTo(nearest);
+        navigateTo(nearest, true);
         return;
       }
     }
     const column = sourceIndex % width + dx;
     if (column < 0 || column >= width) return;
     const next = cursor + dx + dy * width;
-    if (next >= 0 && next < (crafting ? hotbarSize : itemCount(snapshot))) navigateTo(next);
+    if (next >= 0 && next < (crafting ? hotbarSize : itemCount(snapshot))) navigateTo(next, true);
+  };
+
+  const pressHotbarKey = (snapshot, index) => {
+    if (snapshot.inventory_open && !crafting && canSwapStorage(snapshot)) {
+      const slot = keyboardCursor ? slots[cursor] : slots.find(({ cell }) => cell.matches(":hover"));
+      if (slot && slot.sourceIndex >= hotbarSize) {
+        swapStorage(slot.sourceIndex, index);
+        return;
+      }
+    }
+    onSelectHotbar(index);
   };
 
   const onKeyDown = (event) => {
     const { code, target } = event;
-    const open = getInventorySnapshot().inventory_open;
+    const snapshot = getInventorySnapshot();
+    const open = snapshot.inventory_open;
     // Native buttons repeat Enter even when a modifier is held.
     if (event.repeat && event.key === "Enter" && host.contains(target)) {
       event.preventDefault();
@@ -597,16 +624,24 @@ function createInventoryUI({
       return;
     }
     if (code !== "Escape") {
-      if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (event.isComposing || event.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey) return;
       if (!host.contains(target) &&
         (target.isContentEditable || target.matches("input, textarea, select, button"))) return;
     }
-    if (code === "KeyE") {
-      if (event.repeat || !canToggle()) return;
+    if (code.startsWith("Digit")) {
+      if (event.repeat || event.defaultPrevented || !canUseItems() ||
+        (open && (event.shiftKey || target !== host))) return;
+      const digit = Number(code.slice(5));
+      if (!Number.isInteger(digit) || digit < 1 || digit > hotbarSize) return;
+      pressHotbarKey(snapshot, digit - 1);
+    } else if (code !== "Escape" && event.shiftKey) {
+      return;
+    } else if (code === "KeyE") {
+      if (event.repeat || !canUseItems() || (!open && snapshot.game_mode === "spectator")) return;
       onToggle();
     } else if (!open) {
       return;
-    } else if (code === "Escape" || (code === "KeyX" && getInventorySnapshot().container)) {
+    } else if (code === "Escape" || (code === "KeyX" && snapshot.container)) {
       onToggle();
     } else if (crafting && code === "ArrowDown") {
       const row = target.closest(".recipe");

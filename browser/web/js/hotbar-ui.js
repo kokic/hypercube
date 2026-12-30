@@ -289,21 +289,11 @@ function createHotbarUI({
     if (index !== -1) onSelect(index);
   };
 
-  const onKeyDown = (event) => {
-    if (event.repeat || !canSelect()) return;
-    const code = event.code;
-    if (!code.startsWith("Digit")) return;
-    const digit = Number(code.slice(5));
-    if (Number.isInteger(digit) && digit >= 1 && digit <= slotCount) onSelect(digit - 1);
-  };
-
   window.addEventListener("wheel", onWheel, { passive: false });
-  window.addEventListener("keydown", onKeyDown);
   parent.addEventListener("click", onInventoryClick);
 
   const dispose = () => {
     window.removeEventListener("wheel", onWheel);
-    window.removeEventListener("keydown", onKeyDown);
     parent.removeEventListener("click", onInventoryClick);
     clearTimeout(nameFadeTimer);
     host.remove();
