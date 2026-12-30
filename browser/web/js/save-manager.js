@@ -2,7 +2,7 @@ import {
   createSaveSlot,
   deleteSaveSlot,
   listSaveSlots,
-  parseSavePayload,
+  slotActivityTime,
 } from "./save-store.js";
 import { getStartingGameModes } from "../mooncraft-browser/mooncraft-browser.js";
 import {
@@ -32,28 +32,6 @@ function selectedInfiniteWorldHeight(input, config) {
     : config.defaultHeight;
 }
 
-function parseSaveInfo(text) {
-  const payload = parseSavePayload(text);
-  if (!payload) {
-    return {
-      exists: false,
-      seed: null,
-      worldType: null,
-      height: null,
-      blockDeltaCount: 0,
-      savedAt: null,
-    };
-  }
-  return {
-    exists: true,
-    seed: payload.seed,
-    worldType: payload.worldType,
-    height: payload.height,
-    blockDeltaCount: payload.blockDeltaCount,
-    savedAt: payload.savedAt,
-  };
-}
-
 function formatDate(timestamp) {
   const date = new Date(timestamp);
   if (!Number.isFinite(date.getTime())) return "Never saved";
@@ -63,19 +41,9 @@ function formatDate(timestamp) {
   }).format(date);
 }
 
-function describeWorld(info, worldType, worldHeight) {
-  if (!info.exists) {
-    const height = worldType === "Infinite" && Number.isSafeInteger(worldHeight)
-      ? `, height ${worldHeight}`
-      : "";
-    return `${worldType ?? "Unknown"}, new world${height}`;
-  }
-  const wt = info.worldType ?? worldType ?? "Unknown";
-  const seed = info.seed == null ? "unknown seed" : `seed ${info.seed}`;
-  const height = wt === "Infinite" && Number.isSafeInteger(info.height)
-    ? `, height ${info.height}`
-    : "";
-  return `${wt}, ${seed}${height}`;
+function describeWorld(worldType, height, description) {
+  const size = worldType === "Infinite" ? `, height ${height}` : "";
+  return `${worldType}, ${description}${size}`;
 }
 
 function createButton(label, className, onClick) {
@@ -103,16 +71,20 @@ function createSaveRow(slot, onOpen, onDelete) {
 
   const meta = document.createElement("p");
   meta.className = "mc-save-meta";
-  const unreadable = slot.payload !== null && !slot.info.exists;
-  meta.textContent = unreadable
-    ? "Unsupported or invalid save"
-    : describeWorld(slot.info, slot.newWorldType, slot.newWorldHeight);
-
   const details = document.createElement("p");
   details.className = "mc-save-details";
-  details.textContent = unreadable
-    ? formatDate(slot.createdAt)
-    : `${slot.info.blockDeltaCount} edited blocks · ${formatDate(slot.info.savedAt ?? slot.createdAt)}`;
+  const date = formatDate(slotActivityTime(slot));
+  if (slot.kind === "saved") {
+    const { world_type, height, seed, block_delta_count } = slot.summary;
+    meta.textContent = describeWorld(world_type, height, `seed ${seed}`);
+    details.textContent = `${block_delta_count} edited blocks · ${date}`;
+  } else if (slot.kind === "new") {
+    meta.textContent = describeWorld(slot.worldType, slot.height, "new world");
+    details.textContent = `0 edited blocks · ${date}`;
+  } else {
+    meta.textContent = "Unsupported or invalid save";
+    details.textContent = date;
+  }
 
   body.append(title, meta, details);
 
@@ -380,11 +352,14 @@ function createWorldControls(onCreate) {
     const worldType = isWorldTypeName(worldTypeSelect.value)
       ? worldTypeSelect.value
       : defaultWorldTypeName();
+    if (worldType === "Design") {
+      onCreate({ kind: "design" }, create);
+      return;
+    }
     const height = worldType === "Infinite"
       ? selectedInfiniteWorldHeight(worldHeightInput, heightConfig)
-      : null;
-    const gameMode = gameModeSelect.value === gameModes[0] ? undefined : gameModeSelect.value;
-    onCreate(worldType, height, gameMode, create);
+      : heightConfig.defaultHeight;
+    onCreate({ kind: "new", worldType, height, gameMode: gameModeSelect.value }, create);
   });
   toolbarRight.append(worldTypeSelect, worldHeightInput, gameModeSelect, create);
   return toolbarRight;
@@ -499,10 +474,7 @@ async function createSaveMenu({ onOpen }) {
 
   const render = async (focusIndex = 0) => {
     content.replaceChildren();
-    const slots = (await listSaveSlots()).map((slot) => ({
-      ...slot,
-      info: parseSaveInfo(slot.payload),
-    }));
+    const slots = await listSaveSlots();
 
     const toolbar = document.createElement("div");
     toolbar.className = "mc-save-toolbar";
@@ -518,27 +490,17 @@ async function createSaveMenu({ onOpen }) {
       if (rows.length) restoreRow(rows[Math.min(index, rows.length - 1)]);
     };
 
-    const toolbarRight = createWorldControls((worldType, height, gameMode, create) => {
+    const toolbarRight = createWorldControls((world, create) => {
       void runAction(async () => {
-        // Design persists only blueprints, never a save slot.
-        const slot = worldType === "Design"
-          ? {
-            id: null,
-            name: "Design",
-            createdAt: 0,
-            newWorldType: worldType,
-            newWorldHeight: null,
-            payload: null,
-          }
-          : await createSaveSlot(`World ${slots.length + 1}`, worldType, height, gameMode);
+        if (world.kind === "design") {
+          await launch(world, () => restoreFocus(() => create.focus()));
+          return;
+        }
+        const slot = await createSaveSlot(`World ${slots.length + 1}`, world);
         await launch(slot, () => {
-          if (slot.id === null) {
-            restoreFocus(() => create.focus());
-          } else {
-            // Creation already committed: retry Open, not New Save.
-            slots.unshift({ ...slot, info: parseSaveInfo(slot.payload) });
-            renderList(0);
-          }
+          // Creation already committed: retry Open, not New Save.
+          slots.unshift(slot);
+          renderList(0);
         });
       });
     });

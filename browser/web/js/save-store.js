@@ -1,4 +1,5 @@
-import { decodeSaveSummary } from "../mooncraft-browser/mooncraft-browser.js";
+import { decodeSaveSummary, getStartingGameModes } from "../mooncraft-browser/mooncraft-browser.js";
+import { isWorldTypeName, normalizeInfiniteWorldHeight } from "../mooncraft/level/level.js";
 
 const DATABASE_NAME = "mooncraft";
 const SAVE_STORE_NAME = "saves";
@@ -48,30 +49,43 @@ function openDatabase() {
   return databasePromise;
 }
 
-function normalizeSlot(record) {
-  if (!record || typeof record !== "object") return null;
-  if (typeof record.id !== "string" || record.id.length === 0) return null;
-  // Only an explicit null denotes an unplayed slot. Undefined is unreadable.
-  const payload = Object.hasOwn(record, "payload") ? record.payload : undefined;
-  return {
+function readSummary(payload) {
+  return typeof payload === "string" && payload.length > 0 ? decodeSaveSummary(payload) : null;
+}
+
+function parseNewWorld(record) {
+  const worldType = record.newWorldType;
+  if (typeof worldType !== "string" || worldType === "Design" || !isWorldTypeName(worldType)) return null;
+
+  const height = worldType === "Infinite"
+    ? record.newWorldHeight
+    : globalThis.mcInfiniteWorldDefaultHeight;
+  if (!Number.isSafeInteger(height)) return null;
+  if (worldType === "Infinite" && normalizeInfiniteWorldHeight(height) !== height) return null;
+
+  const modes = getStartingGameModes();
+  const gameMode = Object.hasOwn(record, "newGameMode") ? record.newGameMode : modes[0];
+  if (!modes.includes(gameMode)) return null;
+  return { kind: "new", worldType, height, gameMode };
+}
+
+function parseSlot(record) {
+  if (typeof record?.id !== "string" || !record.id) return null;
+  const slot = {
     id: record.id,
-    name: typeof record.name === "string" && record.name.length > 0
-      ? record.name
-      : "Untitled World",
-    createdAt: Number.isFinite(Number(record.createdAt))
-      ? Number(record.createdAt)
-      : 0,
-    newWorldType: typeof record.newWorldType === "string" && record.newWorldType.length > 0
-      ? record.newWorldType
-      : null,
-    newWorldHeight: Number.isSafeInteger(Number(record.newWorldHeight))
-      ? Number(record.newWorldHeight)
-      : null,
-    ...(payload === null && Object.hasOwn(record, "newGameMode")
-      ? { newGameMode: record.newGameMode }
-      : {}),
-    payload: payload === null || typeof payload === "string" ? payload : undefined,
+    name: typeof record.name === "string" && record.name ? record.name : "Untitled World",
+    createdAt: Number.isFinite(record.createdAt) ? record.createdAt : 0,
   };
+  // Only an explicit null denotes an unplayed slot. Missing data must not start a new world.
+  const payload = Object.hasOwn(record, "payload") ? record.payload : undefined;
+  if (payload === null) {
+    const world = parseNewWorld(record);
+    if (world) return { ...slot, ...world };
+  } else {
+    const summary = readSummary(payload);
+    if (summary) return { ...slot, kind: "saved", summary, payload };
+  }
+  return { ...slot, kind: "unreadable" };
 }
 
 function makeSaveId() {
@@ -82,23 +96,7 @@ function makeSaveId() {
 }
 
 function slotActivityTime(slot) {
-  const payload = parseSavePayload(slot.payload);
-  return payload?.savedAt ?? slot.createdAt;
-}
-
-function parseSavePayload(text) {
-  if (typeof text !== "string" || text.length === 0) return null;
-  // Schema validation is owned by MoonBit (`level/save`); this only adapts the
-  // decoded summary to the save-menu shape.
-  const summary = decodeSaveSummary(text);
-  if (!summary) return null;
-  return {
-    seed: Number(summary.seed),
-    worldType: summary.world_type,
-    height: Number(summary.height),
-    savedAt: Number(summary.saved_at),
-    blockDeltaCount: Number(summary.block_delta_count),
-  };
+  return slot.kind === "saved" ? slot.summary.saved_at : slot.createdAt;
 }
 
 // Observe request and transaction failures together; resolve only after commit.
@@ -114,23 +112,22 @@ async function runStoreRequest(mode, request) {
 async function listSaveSlots() {
   const records = await runStoreRequest("readonly", (store) => store.getAll());
   return records
-    .map(normalizeSlot)
+    .map(parseSlot)
     .filter((slot) => slot !== null)
     .sort((left, right) => slotActivityTime(right) - slotActivityTime(left));
 }
 
-async function createSaveSlot(name, worldType, worldHeight, gameMode) {
-  const slot = {
-    id: makeSaveId(),
-    name: typeof name === "string" && name.trim().length > 0 ? name.trim() : "New World",
-    createdAt: Date.now(),
-    newWorldType: typeof worldType === "string" && worldType.length > 0 ? worldType : null,
-    newWorldHeight: Number.isSafeInteger(worldHeight) ? worldHeight : null,
-    ...(gameMode === undefined ? {} : { newGameMode: gameMode }),
+async function createSaveSlot(name, world) {
+  const slot = { id: makeSaveId(), name, createdAt: Date.now() };
+  const record = {
+    ...slot,
+    newWorldType: world.worldType,
+    newWorldHeight: world.worldType === "Infinite" ? world.height : null,
+    ...(world.gameMode === getStartingGameModes()[0] ? {} : { newGameMode: world.gameMode }),
     payload: null,
   };
-  await runStoreRequest("readwrite", (store) => store.add(slot));
-  return slot;
+  await runStoreRequest("readwrite", (store) => store.add(record));
+  return { ...slot, ...world };
 }
 
 async function deleteSaveSlot(slotId) {
@@ -138,7 +135,7 @@ async function deleteSaveSlot(slotId) {
 }
 
 async function writeSavePayload(slotId, payload) {
-  if (!parseSavePayload(payload)) {
+  if (!readSummary(payload)) {
     throw new Error("Refusing to persist an invalid Mooncraft save payload");
   }
   const database = await openDatabase();
@@ -149,9 +146,9 @@ async function writeSavePayload(slotId, payload) {
   const readRequest = store.get(slotId);
   readRequest.onerror = () => transaction.abort();
   readRequest.onsuccess = () => {
-    const slot = normalizeSlot(readRequest.result);
     // The stored record may have changed since the menu opened.
-    if (!slot || (slot.payload !== null && !parseSavePayload(slot.payload))) return;
+    const slot = parseSlot(readRequest.result);
+    if (!slot || slot.kind === "unreadable") return;
     updatedSlot = {
       id: slot.id,
       name: slot.name,
@@ -185,5 +182,5 @@ export {
   createSaveWriter,
   deleteSaveSlot,
   listSaveSlots,
-  parseSavePayload,
+  slotActivityTime,
 };

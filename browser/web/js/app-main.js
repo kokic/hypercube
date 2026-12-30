@@ -3,7 +3,6 @@ import { renderTestChunk } from "./world-renderer.js";
 import { createSaveMenu } from "./save-manager.js";
 import { createSaveWriter } from "./save-store.js";
 import {
-  getStartingGameModes,
   initializeGlobalConstants,
   launchDesigner,
   launchNewGame,
@@ -21,24 +20,15 @@ function randomWorldSeed() {
   return Date.now() >>> 0;
 }
 
-function defaultInfiniteWorldHeight() {
-  const height = Number(globalThis.mcInfiniteWorldDefaultHeight);
-  if (!Number.isSafeInteger(height)) {
-    throw new Error("Infinite world height configuration is unavailable");
-  }
-  return height;
-}
-
 function launchPlaySession(slot) {
-  if (slot.payload !== null) {
-    const saved = slot.info;
-    return saved.exists && launchSavedGame(saved.seed, saved.worldType, saved.height, slot.payload);
+  if (slot.kind === "new") {
+    return launchNewGame(randomWorldSeed(), slot.worldType, slot.height, slot.gameMode);
   }
-  const height = slot.newWorldType === "Infinite"
-    ? slot.newWorldHeight
-    : defaultInfiniteWorldHeight();
-  const mode = Object.hasOwn(slot, "newGameMode") ? slot.newGameMode : getStartingGameModes()[0];
-  return Number.isSafeInteger(height) && launchNewGame(randomWorldSeed(), slot.newWorldType, height, mode);
+  if (slot.kind === "saved") {
+    const { seed, world_type, height } = slot.summary;
+    return launchSavedGame(seed, world_type, height, slot.payload);
+  }
+  return false;
 }
 
 function loadBlockGltfModels() {
@@ -55,7 +45,7 @@ function loadBlockGltfModels() {
 }
 
 async function bootstrap(slot) {
-  const isDesigner = slot.id === null && slot.payload === null && slot.newWorldType === "Design";
+  const isDesigner = slot.kind === "design";
   if (isDesigner) {
     launchDesigner();
   } else if (!launchPlaySession(slot)) {
