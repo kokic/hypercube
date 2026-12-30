@@ -126,6 +126,7 @@ pub fn should_place_oak(
 priv struct TreeSite {
   mix : Double
   snowy : Bool
+  form : @feature.OakForm
 }
 
 ///|
@@ -158,6 +159,8 @@ let tree_habitats : Array[TreeHabitat] = [
         p if site.snowy || p > 0.45 => Spruce
         p if p > 0.1 => Birch
         p if p < -0.5 => Jungle
+        // Never widen a compact natural crown into a saved player or berth.
+        p if p < -0.15 && !(site.form is Compact) => DarkOak
         _ => Oak
       }
     },
@@ -257,7 +260,7 @@ pub fn place_oak_trees_in_chunk(
             wx,
             surface,
             wz,
-            fruiting=true,
+            crown=Fruiting,
             seed=world.seed(),
           )
         }
@@ -290,23 +293,29 @@ pub fn World::tree(
   self : World,
   species : @block.TreeSpecies,
   soil : @schema.BlockPos,
+  form~ : @feature.OakForm = @feature.oak_form(self.seed(), soil.x, soil.y, soil.z),
 ) -> Tree {
   let log = @block.lookup_by_name(species.wood().log).unwrap()
   let blocks : Array[TreeBlock] = []
   let emit = (x, y, z, id) => blocks.push({ x, y, z, id, })
   let { x, y, z } = soil
+  fn oak(crown : @feature.OakCrown) -> Unit {
+    @feature.place_oak_tree_genus(
+      emit,
+      x,
+      y,
+      z,
+      filler_log=log,
+      crown~,
+      form~,
+      seed=self.seed(),
+    )
+  }
   match species {
     Spruce => @feature.place_spruce_tree(emit, x, y, z, log, self.seed())
-    Oak | Birch | Acacia | Jungle =>
-      @feature.place_oak_tree_genus(
-        emit,
-        x,
-        y,
-        z,
-        filler_log=log,
-        fruiting=species is Oak,
-        seed=self.seed(),
-      )
+    Oak => oak(Fruiting)
+    DarkOak => oak(Dark)
+    Birch | Acacia | Jungle => oak(Plain)
   }
   { log_id: log.internal_id(), blocks, }
 }
@@ -370,11 +379,13 @@ fn TreeHabitat::place_at(
   guard can_place_tree_on_biome_surface(terrain.surface_biome, base, palette) else {
     return
   }
+  let form = @feature.oak_form(world.seed(), wx, top, wz)
   let species = (self.species)({
     mix: world.noise.gen2d(wx.to_double() * 0.013, wz.to_double() * 0.013),
     snowy: base == palette.snow || freezes_surface_water(terrain.sample),
+    form,
   })
-  let tree = world.tree(species, @schema.BlockPos(wx, top, wz))
+  let tree = world.tree(species, @schema.BlockPos(wx, top, wz), form~)
   // Respect world boundaries and reserved structures, never chunk edges.
   let world_top = world.max_y()
   guard !tree.blocks.any(block => {

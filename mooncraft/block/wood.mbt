@@ -64,6 +64,7 @@ pub fn TreeSpecies::wood(self : TreeSpecies) -> WoodFamily {
     Spruce => spruce_wood
     Acacia => acacia_wood
     Jungle => jungle_wood
+    DarkOak => dark_oak_wood
   }
 }
 

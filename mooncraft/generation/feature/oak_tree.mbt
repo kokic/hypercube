@@ -19,21 +19,47 @@ fn feature_noise(
 pub const TREE_CANOPY_RADIUS : Int32 = 2
 
 ///|
+pub(all) enum OakCrown {
+  Plain
+  Fruiting
+  Dark
+}
+
+///|
+pub(all) enum OakForm {
+  Tall
+  Broad
+  Compact
+}
+
+///|
+pub fn oak_form(seed : UInt32, x : Int32, y : Int32, z : Int32) -> OakForm {
+  match feature_noise(seed, x, y, z, 29) {
+    p if p < -0.4 => Tall
+    p if p < 0.2 => Broad
+    _ => Compact
+  }
+}
+
+///|
 pub fn place_oak_tree_genus(
   set_block : (Int32, Int32, Int32, UInt32) -> Unit,
   center_x : Int32,
   base_y : Int32,
   center_z : Int32,
   filler_log~ : @block.Block = @block.lookup_by_name("classic.oak_log").unwrap(),
-  filler_leaves~ : @schema.InternalID = @block.lookup_by_name("oak_leaves")
-    .unwrap()
-    .internal_id(),
-  fruiting~ : Bool = false,
+  crown~ : OakCrown = Plain,
   seed~ : UInt32 = 0U,
+  form~ : OakForm = oak_form(seed, center_x, base_y, center_z),
 ) -> Unit {
   let filler_log_id = filler_log.internal_id()
-  let lower_leaf = (lx : Int32, lz : Int32) => {
-    if fruiting &&
+  let foliage = match crown {
+    Dark => "classic.dark_oak_leaves"
+    Plain | Fruiting => "oak_leaves"
+  }
+  let filler_leaves = @block.lookup_by_name(foliage).unwrap().internal_id()
+  fn lower_leaf(lx : Int32, lz : Int32) -> @schema.InternalID {
+    if crown is Fruiting &&
       feature_noise(seed, center_x + lx, base_y, center_z + lz, 53) < -0.9 {
       @block.lookup_by_name("fruiting_oak_leaves").unwrap().internal_id()
     } else {
@@ -41,22 +67,17 @@ pub fn place_oak_tree_genus(
     }
   }
 
-  //
-  let oak_tree = () => {
-    // region of elongation
+  fn tall_oak() -> Unit {
     let elongation = match feature_noise(seed, center_x, base_y, center_z, 17) {
       p if p < 0.0 => 1
       p if p < 0.4 => 2
       p if p < 0.8 => 3
       _ => 4
     }
-    for ly in 1..<=elongation {
+    for ly in 1..<=(elongation + 6) {
       set_block(center_x, base_y + ly, center_z, filler_log_id)
     }
     let base_y = base_y + elongation
-    for ly in 1..<=6 {
-      set_block(center_x, base_y + ly, center_z, filler_log_id)
-    }
     for lx in -TREE_CANOPY_RADIUS..<=TREE_CANOPY_RADIUS {
       for lz in -TREE_CANOPY_RADIUS..<=TREE_CANOPY_RADIUS {
         guard !(lx == 0 && lz == 0) else { continue }
@@ -73,13 +94,12 @@ pub fn place_oak_tree_genus(
     cross_leaves(set_block, center_x, base_y + 7, center_z, filler_leaves)
   }
 
-  //
-  let small_fancy_oak = () => {
+  fn short_oak(radius : Int32) -> Unit {
     for ly in 1..<=4 {
       set_block(center_x, base_y + ly, center_z, filler_log_id)
     }
-    for lx in -TREE_CANOPY_RADIUS..<=TREE_CANOPY_RADIUS {
-      for lz in -TREE_CANOPY_RADIUS..<=TREE_CANOPY_RADIUS {
+    for lx in -radius..<=radius {
+      for lz in -radius..<=radius {
         guard !(lx == 0 && lz == 0) else { continue }
         guard !(lx.abs() == TREE_CANOPY_RADIUS && lz.abs() == TREE_CANOPY_RADIUS) else {
           continue
@@ -92,27 +112,10 @@ pub fn place_oak_tree_genus(
     cross_leaves(set_block, center_x, base_y + 5, center_z, filler_leaves)
   }
 
-  //
-  let tiny_fancy_oak = () => {
-    for ly in 1..<=4 {
-      set_block(center_x, base_y + ly, center_z, filler_log_id)
-    }
-    for lx in -1..<=1 {
-      for lz in -1..<=1 {
-        guard !(lx == 0 && lz == 0) else { continue }
-        set_block(center_x + lx, base_y + 2, center_z + lz, lower_leaf(lx, lz))
-        set_block(center_x + lx, base_y + 3, center_z + lz, filler_leaves)
-        set_block(center_x + lx, base_y + 4, center_z + lz, filler_leaves)
-      }
-    }
-    cross_leaves(set_block, center_x, base_y + 5, center_z, filler_leaves)
-  }
-
-  //
-  match feature_noise(seed, center_x, base_y, center_z, 29) {
-    p if p < -0.4 => oak_tree()
-    p if p < 0.2 => small_fancy_oak()
-    _ => tiny_fancy_oak()
+  match form {
+    Tall => tall_oak()
+    Compact if !(crown is Dark) => short_oak(1)
+    Broad | Compact => short_oak(TREE_CANOPY_RADIUS)
   }
 }
 

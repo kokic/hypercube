@@ -33,6 +33,7 @@ pub(all) enum TreeSpecies {
   Spruce
   Acacia
   Jungle
+  DarkOak
 }
 
 ///|

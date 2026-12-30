@@ -299,6 +299,10 @@ let catalog : BlockCatalog = {
     blocks.append(wood.create_trapdoor())
     blocks.append(wood.create_door())
   }
+  blocks.push(create_leaves("classic.dark_oak_leaves", "classic/dark_oak_leaves"))
+  blocks.push(
+    create_sapling(DarkOak, "classic.dark_oak_sapling", "classic/dark_oak_sapling"),
+  )
   { blocks, slab_families, lit_furnace_id, }
 }
 
