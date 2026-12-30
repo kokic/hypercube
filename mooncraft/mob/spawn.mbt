@@ -65,7 +65,7 @@ pub fn MobRuntime::spawn(self : MobRuntime, request : MobSpawnRequest) -> Bool {
     request.scale,
     request.animation,
   )
-  self.pending_render.push(Spawn(config))
+  self.pending_spawns[spawn.id] = config
   true
 }
 
@@ -107,6 +107,6 @@ pub fn MobRuntime::restore_entities(
       scale,
       animation,
     )
-    self.pending_render.push(Spawn(config))
+    self.pending_spawns[entity.id] = config
   }
 }

@@ -41,19 +41,14 @@ pub struct MobSpec {
 }
 
 ///|
-priv enum RenderChange {
-  Spawn(@gltf.GltfEntityConfig)
-  Despawn(String)
-}
-
-///|
 /// Owns the entities, navigation and render queue of a single world.
 struct MobRuntime {
   entity_runtime : @entity.EntityRuntime
   commandable : Map[String, MobOrders]
   navigation_requests : @hashmap.HashMap[String, NavigationRequest]
   path_searches : @hashmap.HashMap[String, PathSearch]
-  pending_render : Array[RenderChange]
+  pending_spawns : Map[String, @gltf.GltfEntityConfig]
+  pending_despawns : Set[String]
   mut wildlife : WoodhenHabitat
   mut rockshells : RockshellHabitat
   animation_requests : Map[String, @gltf.AnimationRequest]
@@ -67,7 +62,8 @@ pub fn MobRuntime::new() -> MobRuntime {
     commandable: {},
     navigation_requests: @hashmap.HashMap([]),
     path_searches: @hashmap.HashMap([]),
-    pending_render: [],
+    pending_spawns: {},
+    pending_despawns: Set([]),
     wildlife: WoodhenHabitat::new(),
     rockshells: RockshellHabitat::new(),
     animation_requests: {},

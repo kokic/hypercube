@@ -1,7 +1,6 @@
 ///|
 /// CPU output of one mob update. Rendering consumes this after simulation.
 priv struct MobFrame {
-  changes : Array[RenderChange]
   snapshots : Array[@entity.EntitySnapshot]
   requests : Array[(String, @gltf.AnimationRequest)]
   animations : Array[(String, String)]
@@ -21,8 +20,6 @@ pub fn MobRuntime::stride_paused(self : MobRuntime, id : String) -> Bool {
 
 ///|
 fn MobRuntime::advance(self : MobRuntime, delta : Double) -> MobFrame {
-  let changes = self.pending_render.copy()
-  self.pending_render.clear()
   let requests = self.animation_requests.iter().to_array()
   self.animation_requests.clear()
   let animations : Array[(String, String)] = []
@@ -60,7 +57,7 @@ fn MobRuntime::advance(self : MobRuntime, delta : Double) -> MobFrame {
     }
     animations.push((id, animation))
   }
-  { changes, snapshots: self.entity_runtime.snapshots(), requests, animations, }
+  { snapshots: self.entity_runtime.snapshots(), requests, animations, }
 }
 
 ///|
@@ -76,6 +73,8 @@ pub fn MobRuntime::tick(
     self.tick_woodhens(view, delta)
     self.survey_rockshells(view, player, renderer, delta)
   }
-  self.advance(delta).apply(renderer)
+  let frame = self.advance(delta)
+  self.apply_render_changes(renderer)
+  frame.apply(renderer)
   self.render_demo_ride(renderer)
 }

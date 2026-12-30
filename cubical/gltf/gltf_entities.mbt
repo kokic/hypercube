@@ -2,15 +2,16 @@
 pub fn GltfRenderer::load_texture(
   self : GltfRenderer,
   url : String,
+  entity_id? : String,
   on_load : (@webgpu.Texture) -> Unit,
 ) -> Unit {
   let absolute_url = absolute_asset_url(url)
   match self.textures.get(absolute_url) {
     Some(ReadyTexture(texture)) => on_load(texture)
-    Some(LoadingTexture(callbacks)) => callbacks.push(on_load)
+    Some(LoadingTexture(waiters)) => waiters.push({ entity_id, on_load, })
     Some(FailedTexture) => ()
     None => {
-      self.textures[absolute_url] = LoadingTexture([on_load])
+      self.textures[absolute_url] = LoadingTexture([{ entity_id, on_load, }])
       load_image_url(
         absolute_url,
         image => {
@@ -24,11 +25,11 @@ pub fn GltfRenderer::load_texture(
             33071,
           )
           guard self.textures.get(absolute_url)
-            is Some(LoadingTexture(callbacks)) else {
+            is Some(LoadingTexture(waiters)) else {
             ()
           }
           self.textures[absolute_url] = ReadyTexture(texture)
-          callbacks.each(callback => callback(texture))
+          waiters.each(waiter => (waiter.on_load)(texture))
         },
         message => {
           self.textures[absolute_url] = FailedTexture
@@ -147,30 +148,57 @@ fn GltfRenderer::create_instance(
   let instance = GltfInstance::new(entity, asset)
   self.instances.push(instance)
   if config.texture.length() > 0 {
-    self.load_texture(config.texture, texture => {
+    self.load_texture(config.texture, entity_id=instance.id, texture => {
       instance.default_texture = Some(texture)
     })
   }
   for texture_override in config.texture_overrides {
-    self.load_texture(texture_override.texture, texture => {
+    self.load_texture(texture_override.texture, entity_id=instance.id, texture => {
       instance.texture_by_index[texture_override.index] = texture
     })
   }
   for material_override in config.material_texture_overrides {
-    self.load_texture(material_override.texture, texture => {
+    self.load_texture(material_override.texture, entity_id=instance.id, texture => {
       instance.texture_by_name[material_override.material] = texture
     })
   }
 }
 
 ///|
+/// Array::retain leaves old references in the unused tail. Reuse a live
+/// reference there so the next spawn can still use the reserved capacity.
+fn[T] retain_live_entries(entries : Array[T], keep : (T) -> Bool) -> Unit {
+  let before = entries.length()
+  entries.retain(keep)
+  guard entries.length() < before else { return }
+  match entries.last() {
+    Some(live) => entries.release_unused(placeholder=live)
+    None => entries.shrink_to_fit()
+  }
+}
+
+///|
 /// Asset loading can outlive an entity. Remove its queued config too, so a
 /// completed fetch cannot reintroduce a resident of an unloaded column.
-pub fn GltfRenderer::remove_entity(self : GltfRenderer, id : String) -> Unit {
-  self.instances.retain(instance => instance.id != id)
+pub fn GltfRenderer::remove_entities(
+  self : GltfRenderer,
+  ids : Set[String],
+) -> Unit {
+  retain_live_entries(self.instances, instance => !ids.contains(instance.id))
   for slot in self.assets.values() {
     if slot is Loading(pending) {
-      pending.retain(entity => entity.config.id != id)
+      retain_live_entries(pending, entity => !ids.contains(entity.config.id))
+    }
+  }
+  // Texture callbacks can hold a whole instance after its model is ready.
+  for slot in self.textures.values() {
+    if slot is LoadingTexture(waiters) {
+      retain_live_entries(waiters, waiter => {
+        match waiter.entity_id {
+          Some(id) => !ids.contains(id)
+          None => true
+        }
+      })
     }
   }
 }
@@ -285,7 +313,9 @@ pub fn gltf_set_texture(
   url : String,
 ) -> Bool {
   guard renderer.find_instance(id) is Some(instance) else { false }
-  renderer.load_texture(url, texture => instance.default_texture = Some(texture))
+  renderer.load_texture(url, entity_id=id, texture => {
+    instance.default_texture = Some(texture)
+  })
   true
 }
 

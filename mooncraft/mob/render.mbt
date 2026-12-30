@@ -18,13 +18,26 @@ fn mob_rotation(yaw : Double, upside_down : Bool) -> Array[Double] {
 }
 
 ///|
-fn MobFrame::apply(self : MobFrame, renderer : @gltf.GltfRenderer) -> Unit {
-  for change in self.changes {
-    match change {
-      Spawn(config) => renderer.add_entity(config)
-      Despawn(id) => renderer.remove_entity(id)
-    }
+/// The same column can retire and repopulate in one tick. Remove the old
+/// generation's instances and pending loads before adding its replacements.
+fn MobRuntime::apply_render_changes(
+  self : MobRuntime,
+  renderer : @gltf.GltfRenderer,
+) -> Unit {
+  if !self.pending_despawns.is_empty() {
+    renderer.remove_entities(self.pending_despawns)
+    self.pending_despawns.clear()
   }
+  if !self.pending_spawns.is_empty() {
+    for config in self.pending_spawns.values() {
+      renderer.add_entity(config)
+    }
+    self.pending_spawns.clear()
+  }
+}
+
+///|
+fn MobFrame::apply(self : MobFrame, renderer : @gltf.GltfRenderer) -> Unit {
   // A movement transition in this same frame takes precedence over a preview.
   for (id, request) in self.requests {
     ignore(renderer.request_animation(id, request))

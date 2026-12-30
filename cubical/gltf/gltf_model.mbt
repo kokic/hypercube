@@ -76,8 +76,14 @@ enum GltfAssetSlot {
 }
 
 ///|
+priv struct GltfTextureWaiter {
+  entity_id : String?
+  on_load : (@webgpu.Texture) -> Unit
+}
+
+///|
 enum GltfTextureSlot {
-  LoadingTexture(Array[(@webgpu.Texture) -> Unit])
+  LoadingTexture(Array[GltfTextureWaiter])
   ReadyTexture(@webgpu.Texture)
   FailedTexture
 }

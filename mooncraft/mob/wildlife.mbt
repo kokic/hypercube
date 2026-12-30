@@ -138,5 +138,6 @@ fn MobRuntime::spawn_wild(
 fn MobRuntime::retire_wild(self : MobRuntime, id : String) -> Unit {
   self.animation_requests.remove(id)
   self.entity_runtime.despawn(id)
-  self.pending_render.push(Despawn(id))
+  self.pending_spawns.remove(id)
+  self.pending_despawns.insert(id)
 }
