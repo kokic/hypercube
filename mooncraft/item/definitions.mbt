@@ -31,6 +31,14 @@ pub let items : Array[Item] = [
     ..generic_profile,
     include_liquid: true,
   }),
+  Item::create(
+    WHEAT_SEEDS,
+    "item/" + WHEAT_SEEDS,
+    profile=wheat_seeds_profile,
+    stackable=true,
+  ),
+  Item::create(WHEAT, "item/" + WHEAT, stackable=true),
+  Item::food(BREAD, { nutrition: 5.0, saturation: 4.0, }),
 ]
 
 ///|

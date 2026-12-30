@@ -50,6 +50,13 @@ pub fn BlockInteraction::apply_use_on_action(
       guard block.reoriented(face, pos, self.player_pos) is Some(id) else { [] }
       commit(pos, id, Replaced(held_item=None))
     }
+    @item.UseOnAction::Sow(soil) => {
+      let pos = @geometry.FaceName::PosY.neighbor(soil)
+      guard self.block_at(pos) == Some(@schema.AIR_ID) &&
+        irrigated_farmland_at(self.chunk_map, self.size, soil) else { [] }
+      let shoot = @block.lookup_by_name("wheat_shoot").unwrap().internal_id()
+      commit(pos, shoot, Placed(added=shoot, face=PosY))
+    }
     @item.UseOnAction::ReplaceBlock(
       pos~,
       expected~,

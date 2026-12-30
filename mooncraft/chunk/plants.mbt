@@ -31,11 +31,20 @@ pub fn ChunkRuntime::grow_plants(
           entity_radius,
           (x, y, z, id) => ignore(self.set_block(x, y, z, id)),
         )
-      Berry({ x, y, z, }, block) => {
+      Staged({ x, y, z, }, block, site) => {
         guard self.world.contains_y(y - 1) &&
-          @level.get_block_id(self.chunk_map, self.chunk_size, x, y, z) == Some(block.internal_id()) &&
-          @level.get_block_id(self.chunk_map, self.chunk_size, x, y - 1, z)
-          is Some(soil) && @block.is_plant_soil(soil) else { continue }
+          @level.get_block_id(self.chunk_map, self.chunk_size, x, y, z) ==
+          Some(block.internal_id()) else { continue }
+        let can_grow = match site {
+          Soil =>
+            @level.get_block_id(self.chunk_map, self.chunk_size, x, y - 1, z)
+            is Some(soil) && @block.is_plant_soil(soil)
+          IrrigatedFarmland =>
+            @level.irrigated_farmland_at(
+              self.chunk_map, self.chunk_size, @schema.BlockPos(x, y - 1, z),
+            )
+        }
+        guard can_grow else { continue }
         ignore(self.set_block(x, y, z, block.internal_id(state=block.state + 1)))
       }
     }

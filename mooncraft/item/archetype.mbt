@@ -14,17 +14,15 @@ pub fn UseTarget::food(self : UseTarget) -> Food? {
 
 ///|
 fn shovel_use_on(pos : @schema.BlockPos, face : @shape.FaceName) -> UseOnAction {
-  if face is @shape.FaceName::PosY {
-    UseOnAction::ReplaceBlock(
-      pos~,
-      expected=AnyOf([
-        "grass", "pre-classic.grass", "grass_snow", "classic.grass_snow",
-      ]),
-      block="grass_path",
-      held_item=None,
-      require_above_air=true,
-    )
-  } else {
-    UseOnAction::None
+  guard face is @shape.FaceName::PosY else { None }
+  fn replace(expected : BlockSelector, block : @schema.UniqueID) -> UseOnAction {
+    ReplaceBlock(pos~, expected~, block~, held_item=None, require_above_air=true)
   }
+  Batch([
+    replace(Exact("dirt"), "farmland"),
+    replace(
+      AnyOf(["grass", "pre-classic.grass", "grass_snow", "classic.grass_snow"]),
+      "grass_path",
+    ),
+  ])
 }

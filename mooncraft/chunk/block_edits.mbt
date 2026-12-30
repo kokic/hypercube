@@ -11,7 +11,13 @@ priv struct BlockEdits {
 ///|
 priv enum GrowingPlant {
   Oak(@schema.BlockPos)
-  Berry(@schema.BlockPos, @block.Block)
+  Staged(@schema.BlockPos, @block.Block, GrowthSite)
+}
+
+///|
+priv enum GrowthSite {
+  Soil
+  IrrigatedFarmland
 }
 
 ///|
@@ -41,10 +47,16 @@ fn BlockEdits::record(
   let offset = delta.x * 7 + delta.z * 11 + delta.y
   let due = self.growing[(offset % self.growing.length()).abs()]
   match @block.lookup_by_name(delta.id) {
-    Some({ shape: Plant(OakSapling), .. }) =>
-      due[block_key] = Oak(@schema.BlockPos(delta.x, delta.y, delta.z))
-    Some(block) if block.shape is (Plant(BerryShoot) | Plant(BerryBush)) =>
-      due[block_key] = Berry(@schema.BlockPos(delta.x, delta.y, delta.z), block)
+    Some({ shape: Plant(plant), .. } as block) => {
+      let pos = @schema.BlockPos(delta.x, delta.y, delta.z)
+      match plant {
+        OakSapling => due[block_key] = Oak(pos)
+        BerryShoot | BerryBush => due[block_key] = Staged(pos, block, Soil)
+        WheatShoot | WheatSprout | WheatHead =>
+          due[block_key] = Staged(pos, block, IrrigatedFarmland)
+        RipeBerryBush | RipeWheat => due.remove(block_key)
+      }
+    }
     _ => due.remove(block_key)
   }
   if self.chunks.get(chunk_key) is Some(changes) {

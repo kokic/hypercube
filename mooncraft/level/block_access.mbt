@@ -36,6 +36,22 @@ pub fn is_water_at(
 }
 
 ///|
+/// Irrigation is local to the four edges of the soil, not the crop above it.
+pub fn irrigated_farmland_at(
+  chunk_map : @hashmap.HashMap[String, Array[UInt32]],
+  size : Int32,
+  soil : @schema.BlockPos,
+) -> Bool {
+  let { x, y, z } = soil
+  get_block_id(chunk_map, size, x, y, z) is Some(id) &&
+  @block.is_farmland(id) &&
+  (is_water_at(chunk_map, size, x - 1, y, z) ||
+    is_water_at(chunk_map, size, x + 1, y, z) ||
+    is_water_at(chunk_map, size, x, y, z - 1) ||
+    is_water_at(chunk_map, size, x, y, z + 1))
+}
+
+///|
 pub fn is_lava_at(
   chunk_map : @hashmap.HashMap[String, Array[UInt32]],
   size : Int32,

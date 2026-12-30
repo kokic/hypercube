@@ -24,6 +24,7 @@ pub fn BlockSelector::matches(
 pub enum UseOnAction {
   None
   EmptyHand(@schema.BlockPos, @shape.FaceName)
+  Sow(@schema.BlockPos)
   ReplaceBlock(
     pos~ : @schema.BlockPos,
     expected~ : BlockSelector,
