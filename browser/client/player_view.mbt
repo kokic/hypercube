@@ -188,10 +188,10 @@ fn GameRuntime::follow_player(
   }
 
   // Test near-plane clearance against the body, not the reticle ray.
-  fn clears_body(position : FixedArray[Double], scale~ : Double = 1.0) -> Bool {
-    let dx = (position[0] - origin[0]) * scale
-    let dz = (position[2] - origin[2]) * scale
-    let y = (position[1] - origin[1]) * scale + pivot
+  fn clears_body(position : FixedArray[Double]) -> Bool {
+    let dx = position[0] - origin[0]
+    let dz = position[2] - origin[2]
+    let y = position[1] - origin[1] + pivot
     let margin = body_radius + clearance
     dx * dx + dz * dz > margin * margin ||
     y > body_height + clearance ||
@@ -312,22 +312,17 @@ fn GameRuntime::follow_player(
     rear_boom()
   }
   let extending = maximum.min(previous + delta * 4.0)
-  let travel = if crouching && extending < maximum &&
-    !clears_body(end, scale=extending / maximum) {
-    // Do not linger inside the model when a blocked boom opens up.
-    maximum
-  } else {
-    extending
-  }
-  let position : FixedArray[Double] = if travel < maximum {
-    let scale = travel / maximum
-    [
+  let (position, travel) = if extending < maximum {
+    let scale = extending / maximum
+    let next : FixedArray[Double] = [
       origin[0] + (end[0] - origin[0]) * scale,
       origin[1] + (end[1] - origin[1]) * scale,
       origin[2] + (end[2] - origin[2]) * scale,
     ]
+    // Do not linger inside the model when a blocked boom opens up.
+    if crouching && !clears_body(next) { (end, maximum) } else { (next, extending) }
   } else {
-    end
+    (end, maximum)
   }
   let camera = if front {
     // Look back along the chosen boom, including a level route under a roof.
