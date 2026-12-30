@@ -5,6 +5,12 @@ fn is_block_coordinate(value : Double) -> Bool {
 }
 
 ///|
+fn SaveWorld::can_stream_site(self : SaveWorld, pos : @schema.BlockPos) -> Bool {
+  @chunk.can_stream_spawn(pos) &&
+  self.world_type.can_edit_block(pos.x, pos.y, pos.z, height=self.height)
+}
+
+///|
 /// Unsupported records remain in storage but cannot start a play session.
 pub fn decode_save_payload(text : String) -> SavePayload? {
   try {
@@ -18,12 +24,21 @@ pub fn decode_save_payload(text : String) -> SavePayload? {
     guard world.world_type.resolve_height(world.height) == world.height else {
       None
     }
-    guard payload.player.position.length() == 3 else { None }
-    if payload.player.camp_spawn() is Some(pos) {
-      guard @chunk.can_stream_spawn(pos) &&
-        world.world_type.can_edit_block(pos.x, pos.y, pos.z, height=world.height) else {
-        return None
-      }
+    let position = payload.player.position
+    guard position.length() == 3 else { None }
+    if payload.player.is_boating() {
+      // Saturated block bounds can turn a hull sweep into an empty range.
+      // The streaming margin around the water cell also covers the hull.
+      guard position.all(is_block_coordinate) else { return None }
+      let water = @schema.BlockPos(
+        position[0].floor().to_int(),
+        position[1].floor().to_int(),
+        position[2].floor().to_int(),
+      )
+      guard world.can_stream_site(water) else { return None }
+    }
+    if payload.player.camp_spawn() is Some(pos) && !world.can_stream_site(pos) {
+      return None
     }
     fn block_key(x : Int32, y : Int32, z : Int32) -> String {
       "\{x},\{y},\{z}"
