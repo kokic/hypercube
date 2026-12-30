@@ -136,6 +136,7 @@ fn in_survival_mode(game_mode : String) -> Bool {
 ///|
 priv enum DamageCause {
   Hit
+  RockshellBite
   Fall
   Starvation
   Drowning
@@ -172,7 +173,7 @@ fn PlayerRuntime::take_damage(
   let before = self.vitals
   guard !before.dead && amount > 0.0 else { return }
   let hurt_timer = match cause {
-    Hit | Fall => {
+    Hit | RockshellBite | Fall => {
       guard before.hurt_timer <= 0.0 else { return }
       HURT_INVULNERABILITY
     }

@@ -30,7 +30,7 @@ fn navigation_height(kind : @entity.MobKind, scale_y : Double) -> Int32 {
   match kind {
     Moonbit => (2.08 * scale_y.abs()).ceil().to_int().max(1)
     Rabbit => (1.21 * scale_y.abs()).ceil().to_int().max(1)
-    Woodhen => scale_y.abs().ceil().to_int().max(1)
+    Woodhen | Rockshell => scale_y.abs().ceil().to_int().max(1)
     Snowman => 3
     Zombie => 2
   }

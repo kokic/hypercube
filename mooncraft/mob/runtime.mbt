@@ -32,7 +32,10 @@ fn MobRuntime::advance(self : MobRuntime, delta : Double) -> MobFrame {
   // A replacement search is anchored at the current position. Keep the old
   // route paused there until the result, so a failed order can resume it.
   events.append(
-    self.entity_runtime.tick(delta, paused=id => self.path_searches.contains(id)),
+    self.entity_runtime.tick(delta, paused=id => {
+      self.path_searches.contains(id) ||
+      self.rockshells.residents.get(id) is Some({ action: Staggered(_, _), .. })
+    }),
   )
   for event in events {
     let transition = match event {
@@ -69,7 +72,9 @@ pub fn MobRuntime::tick(
   delta : Double,
 ) -> Unit {
   if delta > 0.0 && terrain.world.world_type() is (Infinite | Finite) {
-    self.tick_woodhens(WildlifeView::new(terrain, player), delta)
+    let view = WildlifeView::new(terrain, player)
+    self.tick_woodhens(view, delta)
+    self.survey_rockshells(view, player, renderer, delta)
   }
   self.advance(delta).apply(renderer)
   self.render_demo_ride(renderer)

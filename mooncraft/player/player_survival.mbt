@@ -14,6 +14,11 @@ pub fn PlayerRuntime::apply_damage(
 }
 
 ///|
+pub fn PlayerRuntime::rockshell_bite(self : PlayerRuntime) -> Unit {
+  self.take_damage(RockshellBite, 3.0)
+}
+
+///|
 /// Restore health and return the resulting snapshot.
 pub fn PlayerRuntime::heal(
   self : PlayerRuntime,

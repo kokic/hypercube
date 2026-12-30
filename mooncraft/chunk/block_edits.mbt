@@ -36,6 +36,19 @@ fn block_edit_key(x : Int32, y : Int32, z : Int32) -> String {
 }
 
 ///|
+/// Air left by excavation is an override too, including after a reload.
+pub fn ChunkRuntime::has_block_edit(
+  self : ChunkRuntime,
+  x : Int32,
+  y : Int32,
+  z : Int32,
+) -> Bool {
+  let key = @level.BlockAddress::new(self.chunk_size, x, y, z).chunk_key()
+  self.edits.chunks.get(key) is Some(changes) &&
+  changes.contains(block_edit_key(x, y, z))
+}
+
+///|
 fn BlockEdits::record(
   self : BlockEdits,
   size : Int32,

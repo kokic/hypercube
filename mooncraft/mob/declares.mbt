@@ -55,6 +55,7 @@ struct MobRuntime {
   path_searches : @hashmap.HashMap[String, PathSearch]
   pending_render : Array[RenderChange]
   mut wildlife : WoodhenHabitat
+  mut rockshells : RockshellHabitat
   animation_requests : Map[String, @gltf.AnimationRequest]
   mut zombie_attack_remaining : Double
 }
@@ -68,6 +69,7 @@ pub fn MobRuntime::new() -> MobRuntime {
     path_searches: @hashmap.HashMap([]),
     pending_render: [],
     wildlife: WoodhenHabitat::new(),
+    rockshells: RockshellHabitat::new(),
     animation_requests: {},
     zombie_attack_remaining: 0.0,
   }
@@ -81,5 +83,6 @@ pub fn mob_spec(kind : @entity.MobKind) -> MobSpec {
     Moonbit => moonbit_spec()
     Snowman => snowman_spec()
     Woodhen => woodhen_spec()
+    Rockshell => rockshell_spec()
   }
 }

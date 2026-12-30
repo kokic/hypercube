@@ -40,6 +40,20 @@ pub fn ChunkRuntime::light_at(
 }
 
 ///|
+/// Before refresh, a dirty neighbor may still invalidate this chunk's light.
+/// Neither an unfinished solve nor a stale dark mesh proves both channels are zero.
+pub fn ChunkRuntime::is_dark(
+  self : ChunkRuntime,
+  x : Int32,
+  y : Int32,
+  z : Int32,
+) -> Bool {
+  self.lighting.dirty_lights.length() == 0 &&
+  self.light_ready(chunk_key_by_world(self.chunk_size, x, y, z)) &&
+  self.light_at(x, y, z) == 0
+}
+
+///|
 fn ChunkRuntime::refresh_lights(self : ChunkRuntime) -> Array[String] {
   guard !@level.USE_FIXED_LIGHT else {
     self.lighting.dirty_lights.clear()

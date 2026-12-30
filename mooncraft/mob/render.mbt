@@ -3,7 +3,7 @@ fn model_yaw(kind : @entity.EntityKind, yaw : Double) -> Double {
   // Local -Z becomes +Z after the renderer's half turn. Navigation
   // measures yaw from +X towards +Z.
   match kind {
-    Mob(Snowman) | Mob(Rabbit) | Mob(Moonbit) | Mob(Woodhen) =>
+    Mob(Snowman) | Mob(Rabbit) | Mob(Moonbit) | Mob(Woodhen) | Mob(Rockshell) =>
       @math.PI / 2.0 - yaw
     _ => yaw
   }

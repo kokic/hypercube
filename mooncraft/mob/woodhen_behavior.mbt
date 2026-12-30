@@ -10,43 +10,7 @@ fn WildlifeView::woodhen_floor(self : WildlifeView, node : PathNode) -> UInt32? 
 }
 
 ///|
-// Each leg is axis-aligned. Sweep the folded wings (half a block wide)
-// from the current position so closing a gate behind a bird cannot block it.
-fn WildlifeView::woodhen_clear(
-  self : WildlifeView,
-  start : @entity.EntityPosition,
-  end : @entity.EntityPosition,
-) -> Bool {
-  let min_x = start.x.min(end.x) - 0.25
-  let max_x = start.x.max(end.x) + 0.25
-  let min_y = start.y.min(end.y)
-  let max_y = start.y.max(end.y) + 1.0
-  let min_z = start.z.min(end.z) - 0.25
-  let max_z = start.z.max(end.z) + 0.25
-  let terrain = self.terrain
-  for x in min_x.floor().to_int()..<max_x.ceil().to_int() {
-    for y in min_y.floor().to_int()..<max_y.ceil().to_int() {
-      for z in min_z.floor().to_int()..<max_z.ceil().to_int() {
-        guard @level.get_block_id(terrain.chunk_map, terrain.chunk_size, x, y, z)
-          is Some(id) else { return false }
-        if id == @schema.AIR_ID { continue }
-        guard @block.lookup_by_internal_id(id) is Some(block) &&
-          !(block.shape is Liquid) else { return false }
-        for box in block.collision_boxes() {
-          if x.to_double() + box.min[0].to_double() < max_x &&
-            x.to_double() + box.max[0].to_double() > min_x &&
-            y.to_double() + box.min[1].to_double() < max_y &&
-            y.to_double() + box.max[1].to_double() > min_y &&
-            z.to_double() + box.min[2].to_double() < max_z &&
-            z.to_double() + box.max[2].to_double() > min_z {
-            return false
-          }
-        }
-      }
-    }
-  }
-  true
-}
+let woodhen_body : WildlifeBody = { half_width: 0.25, height: 1.0, }
 
 ///|
 fn WildlifeView::woodhen_perch(
@@ -59,12 +23,7 @@ fn WildlifeView::woodhen_perch(
     floor.name is ("grass" | "dirt" | "sand" | "clay" | "classic.gravel" | "stone") else {
     return false
   }
-  let target = node.position()
-  if from.y == target.y {
-    return self.woodhen_clear(from, target)
-  }
-  let corner = from.step_corner(target)
-  self.woodhen_clear(from, corner) && self.woodhen_clear(corner, target)
+  self.clear_step(woodhen_body, from, node.position())
 }
 
 ///|
@@ -76,11 +35,6 @@ fn WildlifeView::woodhen_passage(
   self.woodhen_perch(goal, from~) &&
   self.terrain.has_rendered_section(goal.wx, goal.wy - 1, goal.wz)
 }
-
-///|
-let woodhen_directions : FixedArray[(Int32, Int32)] = [
-  (1, 0), (-1, 0), (0, 1), (0, -1),
-]
 
 ///|
 fn WildlifeView::woodhen_neighbor(
@@ -120,7 +74,7 @@ priv struct WoodhenBrain {
 ///|
 fn WoodhenBrain::sample(self : WoodhenBrain) -> Double {
   self.seed += 0x9e3779b9U
-  woodhen_mix(self.seed).to_double() / 4294967296.0
+  wildlife_mix(self.seed).to_double() / 4294967296.0
 }
 
 ///|
@@ -154,7 +108,7 @@ fn WoodhenBrain::choose_step(
 ) -> PathNode? {
   let center = self.perch.position()
   let mut best : WoodhenStep? = None
-  for (dx, dz) in woodhen_directions {
+  for (dx, dz) in wildlife_directions {
     guard view.woodhen_neighbor(self.perch, dx, dz) is Some(goal) else { continue }
     let score = if fleeing {
       let away = (center.x - view.player.x) * dx.to_double() +

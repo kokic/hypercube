@@ -101,7 +101,7 @@ fn GameRuntime::toggle_perspective(self : GameRuntime) -> Unit {
 fn GameRuntime::follow_player(
   self : GameRuntime,
   eye : @camera.Camera,
-  target : @level.RaycastResult?,
+  target_distance : Double?,
   delta : Double,
   clearance : Double,
 ) -> (@camera.Camera, Bool) {
@@ -177,7 +177,7 @@ fn GameRuntime::follow_player(
     let aim = if seated {
       @player.SKIFF_RADIUS
     } else {
-      target.map_or(INTERACTION_DISTANCE, hit => hit.distance)
+      target_distance.unwrap_or(INTERACTION_DISTANCE)
     }
     let dx = origin[0] - position[0] + eye.direction[0] * aim
     let dy = origin[1] - position[1] + sin_pitch * aim
@@ -217,7 +217,7 @@ fn GameRuntime::follow_player(
 
   fn rear_boom() -> (FixedArray[Double], Double) {
     let (position, travel) = shoulder()
-    guard target is Some(_) else { return (position, travel) }
+    guard target_distance is Some(_) else { return (position, travel) }
     let (camera, distance) = rear_camera(position)
     guard self.raycast(camera, distance=distance - 0.0001) is Some(_) else {
       return (position, travel)
@@ -279,7 +279,16 @@ fn GameRuntime::player_view(
   let (camera, show_local_player) = if inventory.game_mode == "spectator" {
     (eye, false)
   } else {
-    self.follow_player(eye, target, delta, clearance)
+    // Converge the shoulder camera on the contact point, not the wall
+    // behind it. The block outline still describes the held item's target.
+    let distance = if self.perspective is RearView(_) &&
+      inventory.game_mode == "survival" && !self.player_runtime.is_boating() &&
+      self.mob_runtime.melee_target(eye, target) is Some(body) {
+      Some(body.distance)
+    } else {
+      target.map(hit => hit.distance)
+    }
+    self.follow_player(eye, distance, delta, clearance)
   }
   {
     camera,

@@ -206,10 +206,7 @@ fn PlayerRuntime::advance_motion(
 }
 
 ///|
-pub fn PlayerRuntime::tick(
-  self : PlayerRuntime,
-  delta : Double,
-) -> PlayerSnapshot {
+pub fn PlayerRuntime::tick(self : PlayerRuntime, delta : Double) -> Unit {
   self.yaw = self.yaw + self.yaw_intent
   self.pitch = clamp_pitch(self.pitch + self.pitch_intent)
   self.yaw_intent = 0.0
@@ -218,7 +215,7 @@ pub fn PlayerRuntime::tick(
   if self.vitals.dead {
     self.move_intent = idle_move_input()
     self.velocity_y = 0.0
-    return self.snapshot()
+    return
   }
   let game_mode = self.inventory.snapshot().game_mode
   let motion = self.advance_motion(game_mode, delta)
@@ -241,5 +238,4 @@ pub fn PlayerRuntime::tick(
     motion.fall_start_y.map_or(0.0, start_y => start_y - self.position[1]),
   )
   self.tick_vitals(ctx, delta)
-  self.snapshot()
 }

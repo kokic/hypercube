@@ -24,6 +24,7 @@ pub extend PlayerSnapshot with Debug::{to_repr}
 fn DamageCause::label(self : DamageCause) -> String {
   match self {
     Hit => "Direct hit"
+    RockshellBite => "Rockshell bite"
     Fall => "Fall"
     Starvation => "Starvation"
     Drowning => "Drowning"

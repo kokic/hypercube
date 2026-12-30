@@ -77,6 +77,19 @@ pub fn EntityRuntime::position(
 }
 
 ///|
+pub fn EntityRuntime::turn_toward(
+  self : EntityRuntime,
+  id : String,
+  target : EntityPosition,
+  delta : Double,
+) -> Unit {
+  if self.entities.get(id) is Some(entity) &&
+    target_yaw(entity.position, target) is Some(yaw) {
+    entity.turn_toward(yaw, delta)
+  }
+}
+
+///|
 pub fn EntityRuntime::is_moving(self : EntityRuntime, id : String) -> Bool {
   self.entities.get(id) is Some(entity) &&
   entity.movement is Some(plan) &&

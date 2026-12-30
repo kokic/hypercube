@@ -228,7 +228,7 @@ fn GameRuntime::interact(self : GameRuntime, secondary : Bool) -> Unit {
   }
   if !secondary {
     if inventory.game_mode == "survival" {
-      self.mining = self.mine_target(inventory, None, 0.0)
+      self.mining = self.survival_primary(inventory, Press)
     } else if self.raycast(self.player_camera()) is Some(hit) {
       self.break_target(hit, inventory)
     }

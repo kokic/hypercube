@@ -12,6 +12,12 @@ priv enum Mining {
 }
 
 ///|
+priv enum PrimaryInput {
+  Press
+  Hold(MiningProgress?, Double)
+}
+
+///|
 fn GameRuntime::advance_mining(self : GameRuntime, delta : Double) -> Mining {
   guard self.mining is Held(previous) else { Released }
   let inventory = self.player_runtime.inventory_snapshot()
@@ -20,17 +26,27 @@ fn GameRuntime::advance_mining(self : GameRuntime, delta : Double) -> Mining {
     !self.player_runtime.vitals().dead else {
     Released
   }
-  self.mine_target(inventory, previous, delta)
+  self.survival_primary(inventory, Hold(previous, delta))
 }
 
 ///|
-fn GameRuntime::mine_target(
+fn GameRuntime::survival_primary(
   self : GameRuntime,
   inventory : @player.PlayerInventorySnapshot,
-  previous : MiningProgress?,
-  delta : Double,
+  input : PrimaryInput,
 ) -> Mining {
-  guard self.raycast(self.player_camera()) is Some(hit) &&
+  let eye = self.player_camera()
+  let block = self.raycast(eye)
+  if self.mob_runtime.melee_target(eye, block) is Some(target) {
+    // A resident crossing an ongoing dig interrupts it, but only a new
+    // press strikes. Holding after a kill must not mine the wall behind it.
+    if input is Press {
+      self.start_hand_action(Strike, inventory)
+      self.mob_runtime.strike(target)
+    }
+    return Released
+  }
+  guard block is Some(hit) &&
     @block.mining_seconds(hit.internal_id, inventory.held_item())
     is Some(seconds) else {
     Held(None)
@@ -40,12 +56,17 @@ fn GameRuntime::mine_target(
   }
   // Looking at another face of the same block preserves the work, but
   // replacing the block at those coordinates starts a new excavation.
-  let completed = match previous {
-    Some(target) if target.id == hit.internal_id && target.block == hit.block =>
-      target.progress
-    _ => 0.0
+  let progress = match input {
+    Press => 0.0
+    Hold(previous, delta) => {
+      let completed = match previous {
+        Some(target) if target.id == hit.internal_id && target.block == hit.block =>
+          target.progress
+        _ => 0.0
+      }
+      completed + delta / seconds
+    }
   }
-  let progress = completed + delta / seconds
   if progress >= 1.0 {
     self.break_target(hit, inventory)
     return Held(None)
