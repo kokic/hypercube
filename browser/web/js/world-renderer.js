@@ -99,7 +99,7 @@ async function renderTestChunk({
   const canvas = createCanvas();
   let gpu;
   try {
-    gpu = await createGpuRenderer(canvas, getShaderSource, ["world", "leaf", "water", "outline", "sky", "gltf", "particle"]);
+    gpu = await createGpuRenderer(canvas, getShaderSource, ["world", "leaf", "water", "crack", "outline", "sky", "gltf", "particle"]);
     await initializeItemIcons();
   } catch (error) {
     gpu?.dispose(); canvas.remove(); throw error;
@@ -436,6 +436,27 @@ async function renderTestChunk({
     }
   }
 
+  let crackMesh = null;
+  function drawMining(mining) {
+    const surface = mining?.surface;
+    if (crackMesh && crackMesh.surface !== surface) {
+      gpu.releaseMesh(crackMesh);
+      crackMesh = null;
+    }
+    if (!surface || !surface.mesh.count) return;
+    if (!crackMesh) {
+      const buffers = createBlockBuffers(gpu, textures, surface.mesh);
+      // Keep local face UVs alongside the atlas UVs used for the block cutout.
+      buffers.push(gpu.buffer(window.mcMeshFloats(surface.mesh.uvs)));
+      crackMesh = { surface, buffers };
+    }
+    const rect = textures.rectByIndex[textures.textureIndex.get(mining.texture)];
+    gpu.draw("crack", crackMesh.buffers, surface.mesh.count, {
+      ...worldUniforms, grid: [rect.u0, rect.v0, rect.u1, rect.v1],
+      material: [surface.tinted ? 1 : 0],
+    }, blockAtlas);
+  }
+
   function drawOutline(outlineBlock, camera) {
     if (!outlineBlock) return;
     const boxes = getBlockOutlineDesc(outlineBlock.internalId)?.boxes;
@@ -524,6 +545,7 @@ async function renderTestChunk({
     visibility.collect(chunkMeshes, camera, fov, renderDistance, size, meshSectionSize);
     for (const part of normalMeshes) drawMeshPart(gpu, "world", part, worldUniforms, blockAtlas);
     for (const part of leafMeshes) drawMeshPart(gpu, "leaf", part, leafUniforms, blockAtlas, biomeTints.leafTexture);
+    drawMining(view.mining);
     window.mcRenderDroppedItems(camera, fogFar, sampleLight, drawWorldItem);
     window.mcRenderGltfRenderer(
       scene,
@@ -571,6 +593,7 @@ async function renderTestChunk({
       pauseMenu.dispose();
       window.mcClearParticles();
       meshStore.dispose();
+      if (crackMesh) gpu.releaseMesh(crackMesh);
       for (const outline of outlineCache.values()) {
         gpu.release(outline.buffer);
       }

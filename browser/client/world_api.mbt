@@ -19,8 +19,11 @@ fn register_world_api(game : GameRuntime) -> Unit {
   @ffi.cast_global_set("mcSetDebrisPalette", (name, rgba, first, stride, w, h) => {
     game.set_debris_palette(name, rgba, first, stride, w, h)
   })
+  let mut surface : @chunk.BlockSurface? = None
   @ffi.cast_global_set("mcPlayerView", (delta : Double, clearance : Double) => {
-    game.player_view(delta, clearance)
+    let mining = game.mining_view(surface)
+    surface = mining.map(view => view.surface)
+    game.player_view(delta, clearance, mining)
   })
   @ffi.cast_global_set("mcStopMining", () => {
     game.mining = Released

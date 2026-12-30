@@ -6,7 +6,7 @@ let leaf_source : String =
   #|   let biomeTint = textureSample(tintTex, tintSampler, clamp(uv, vec2f(0), vec2f(1))).rgb;
   #|   if (u.params.z > 0.5) { return vec4f(1, 0.2, 0.2, 1); }
   #|   // Leaf cutout mask: 0 = hole, 128 = fixed color, 255 = foliage.
-  #|   if (color.a == 0.0 || v.color.a <= 0.3) { discard; }
+  #|   if (!leafVisible(color.a, v.color.a)) { discard; }
   #|   let foliageTint = select(u.tint.rgb, biomeTint, u.tint.w > 0);
   #|   let tint = select(vec3f(1.0), foliageTint, color.a == 1.0);
   #|   let fog = smoothstep(u.params.x, u.params.y, v.fogDistance);

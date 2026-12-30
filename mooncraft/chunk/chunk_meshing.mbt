@@ -85,6 +85,48 @@ fn ChunkRuntime::section_entry(
 }
 
 ///|
+pub struct BlockSurface {
+  priv pos : @schema.BlockPos
+  priv section : ChunkSection
+  mesh : @mesh.MeshData
+  tinted : Bool
+}
+
+///|
+pub fn ChunkRuntime::block_surface(
+  self : ChunkRuntime,
+  pos : @schema.BlockPos,
+  previous : BlockSurface?,
+) -> BlockSurface? {
+  let address = @level.BlockAddress::new(self.chunk_size, pos.x, pos.y, pos.z)
+  let chunk_key = address.chunk_key()
+  let key = section_key(
+    chunk_key,
+    address.x / self.section_size,
+    address.y / self.section_size,
+    address.z / self.section_size,
+  )
+  guard !self.meshes.dirty_sections.contains(key) &&
+    self.meshes.rendered_by_chunk.get(chunk_key) is Some(sections) &&
+    sections.get(key) is Some(section) else { None }
+  // Each geometry upload replaces the section object; relighting does not.
+  if previous is Some(surface) && surface.pos == pos &&
+    physical_equal(surface.section, section) {
+    return previous
+  }
+  let parts = @mesh.build_world_block_mesh(
+    @block.render_registry,
+    self.section_entry(section),
+    self.section_size,
+    pos,
+  )
+  // A single voxel contributes to just one pass. Only depth-writing passes
+  // can receive an overlay at equal depth.
+  let tinted = parts.leaf.count > 0
+  Some({ pos, section, mesh: if tinted { parts.leaf } else { parts.normal }, tinted })
+}
+
+///|
 fn ChunkRuntime::build_mesh_command(
   self : ChunkRuntime,
   registry : @block.RenderRegistry,

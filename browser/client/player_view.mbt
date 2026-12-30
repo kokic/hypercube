@@ -5,11 +5,36 @@ pub struct OutlineTarget {
 }
 
 ///|
+pub struct MiningView {
+  surface : @chunk.BlockSurface
+  texture : String
+}
+
+///|
+fn GameRuntime::mining_view(
+  self : GameRuntime,
+  previous : @chunk.BlockSurface?,
+) -> MiningView? {
+  guard self.mining is Held(Some(work)) else { None }
+  let chunks = self.chunk_runtime
+  let { x, y, z } = work.block
+  // Growth can replace this cell after the mining step in the same tick.
+  guard @level.get_block_id(chunks.chunk_map(), chunks.chunk_size, x, y, z) ==
+    Some(work.id) && chunks.block_surface(work.block, previous) is Some(surface) else {
+    None
+  }
+  let stages = @block.mining_textures
+  let stage = (work.progress * stages.length().to_double()).to_int()
+  Some({ surface, texture: stages[stage] })
+}
+
+///|
 pub struct PlayerView {
   camera : @camera.Camera
   showLocalPlayer : Bool
   underwater : Bool
   outline : OutlineTarget?
+  mining : MiningView?
 }
 
 ///|
@@ -241,6 +266,7 @@ fn GameRuntime::player_view(
   self : GameRuntime,
   delta : Double,
   clearance : Double,
+  mining : MiningView?,
 ) -> PlayerView {
   let eye = self.player_camera()
   let inventory = self.player_runtime.inventory_snapshot()
@@ -257,6 +283,7 @@ fn GameRuntime::player_view(
   }
   {
     camera,
+    mining,
     showLocalPlayer: show_local_player,
     underwater: @level.is_water_at(
       self.chunk_runtime.chunk_map(),

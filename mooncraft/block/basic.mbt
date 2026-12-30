@@ -126,6 +126,11 @@ pub fn Block::internal_id(
 pub let fallback_texture : String = "missing_tile"
 
 ///|
+pub let mining_textures : ReadOnlyArray[String] = ReadOnlyArray::makei(10, stage => {
+  "classic/destroy_stage_\{stage}"
+})
+
+///|
 fn render_definitions() -> Iter[Block] {
   blocks.iter().concat(lit_furnaces.iter())
 }
@@ -144,7 +149,7 @@ pub fn collect_texture_names() -> FixedArray[String] {
       out.push(tex)
     }
   }
-  for tex in @item.sprite_textures {
+  for tex in @item.sprite_textures.iter().concat(mining_textures.iter()) {
     if tex.length() > 0 && !seen.contains(tex) {
       seen[tex] = true
       out.push(tex)

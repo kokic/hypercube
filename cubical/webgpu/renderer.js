@@ -50,6 +50,7 @@ const particleLayout = {
   ],
 };
 const LAYOUTS = { world: blockLayout, leaf: blockLayout, water: blockLayout, particle: [particleLayout],
+  crack: [...blockLayout, vertexBuffer(2, 3)],
   item: [...blockLayout, vertexBuffer(3, 3)], gltf: [3, 3, 2].map(vertexBuffer),
   solid: [3, 3, 3].map(vertexBuffer), "solid-shadow": [3].map(vertexBuffer), outline: [3].map(vertexBuffer), sky: [] };
 
@@ -118,7 +119,7 @@ class GpuRenderer {
 
   pipeline(kind, options = {}) {
     const shadow = kind === "solid-shadow";
-    const blend = options.blend ?? kind === "water";
+    const blend = options.blend ?? (kind === "water" || kind === "crack");
     const frontFace = options.frontFace ?? "cw";
     const cullMode = options.cullMode ?? (kind === "sky" || kind === "outline" || kind === "item" ? "none" : "back");
     const depthWriteEnabled = options.depthWrite ?? (!blend && kind !== "sky" && kind !== "outline");
@@ -136,7 +137,8 @@ class GpuRenderer {
       fragment: shadow ? undefined : { module, entryPoint: "fs", targets: [target] },
       primitive: { topology: kind === "outline" ? "line-list" : "triangle-list", frontFace, cullMode },
       depthStencil: { format: shadow ? "depth32float" : "depth24plus", depthWriteEnabled,
-        depthCompare: kind === "sky" ? "always" : kind === "outline" ? "less-equal" : "less",
+        depthCompare: kind === "sky" ? "always" : kind === "outline" ? "less-equal" :
+          kind === "crack" ? "equal" : "less",
         depthBias: shadow ? 2 : 0, depthBiasSlopeScale: shadow ? 2 : 0 },
       multisample: { count: shadow ? 1 : 4 },
     });

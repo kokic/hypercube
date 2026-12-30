@@ -265,8 +265,8 @@ fn ChunkRuntime::mark_column_chunks_dirty(
 /// wholesale region rewrite where per-voxel notifications are impractical.
 pub fn ChunkRuntime::invalidate_loaded_sections(self : ChunkRuntime) -> Unit {
   for sections in self.meshes.rendered_by_chunk.values() {
-    for key, section in sections {
-      self.meshes.dirty_sections[key] = section
+    for section in sections.values() {
+      self.mark_section_dirty(section.chunk_key, section.x, section.y, section.z)
     }
   }
   for column_key in self.streaming.loaded_columns.keys() {
