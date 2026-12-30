@@ -76,8 +76,8 @@ pub fn World::height(self : World) -> Int32 {
 }
 
 ///|
-pub fn World::min_y(self : World) -> Int32 {
-  match self.kind {
+fn WorldType::min_y(self : WorldType) -> Int32 {
+  match self {
     WorldType::Finite => FINITE_MIN_Y
     WorldType::PreClassic => PRECLASSIC_MIN_Y
     WorldType::Design => DESIGN_MIN_Y
@@ -86,14 +86,44 @@ pub fn World::min_y(self : World) -> Int32 {
 }
 
 ///|
-pub fn World::max_y(self : World) -> Int32 {
-  self.min_y() + self.height - 1
+fn WorldType::max_y(self : WorldType, height : Int32) -> Int32 {
+  self.min_y() + height - 1
 }
 
 ///|
 /// A resident chunk can extend beyond the last playable row.
+fn WorldType::contains_y(self : WorldType, height : Int32, y : Int32) -> Bool {
+  y >= self.min_y() && y <= self.max_y(height)
+}
+
+///|
+/// Editing depends only on the world kind and its resolved height, not terrain.
+pub fn WorldType::can_edit_block(
+  self : WorldType,
+  x : Int32,
+  y : Int32,
+  z : Int32,
+  height~ : Int32,
+) -> Bool {
+  match self {
+    Design => design_canvas_contains(x, y, z)
+    _ => self.contains_y(height, y)
+  }
+}
+
+///|
+pub fn World::min_y(self : World) -> Int32 {
+  self.kind.min_y()
+}
+
+///|
+pub fn World::max_y(self : World) -> Int32 {
+  self.kind.max_y(self.height)
+}
+
+///|
 pub fn World::contains_y(self : World, y : Int32) -> Bool {
-  y >= self.min_y() && y <= self.max_y()
+  self.kind.contains_y(self.height, y)
 }
 
 ///|
@@ -103,8 +133,5 @@ pub fn World::can_edit_block(
   y : Int32,
   z : Int32,
 ) -> Bool {
-  match self.kind {
-    Design => design_canvas_contains(x, y, z)
-    _ => self.contains_y(y)
-  }
+  self.kind.can_edit_block(x, y, z, height=self.height)
 }

@@ -1,4 +1,96 @@
 ///|
+fn GameRuntime::close_inventory(self : GameRuntime) -> Unit {
+  self.open_barrel = None
+  ignore(self.player_runtime.set_inventory_open(false))
+}
+
+///|
+priv enum BarrelAccess {
+  Unavailable
+  DesignBarrel
+  Accessible(@player.BarrelInventory)
+}
+
+///|
+fn GameRuntime::barrel_access(
+  self : GameRuntime,
+  inventory : @player.PlayerInventorySnapshot,
+  pos : @schema.BlockPos,
+) -> BarrelAccess {
+  guard inventory.game_mode == "survival" &&
+    self.chunk_runtime.barrel_inventory(pos) is Some(barrel) else {
+    Unavailable
+  }
+  // Blueprints preserve blocks, not their contents.
+  if self.world.world_type() is @level.WorldType::Design {
+    return DesignBarrel
+  }
+  // Gravity can carry the player out of reach while the panel owns input.
+  let eye = self.player_eye()
+  fn gap(axis : Int32, coordinate : Int32) -> Double {
+    let min = coordinate.to_double()
+    eye[axis] - eye[axis].clamp(min~, max=min + 1.0)
+  }
+  let dx = gap(0, pos.x)
+  let dy = gap(1, pos.y)
+  let dz = gap(2, pos.z)
+  if dx * dx + dy * dy + dz * dz <= INTERACTION_DISTANCE * INTERACTION_DISTANCE {
+    Accessible(barrel)
+  } else {
+    Unavailable
+  }
+}
+
+///|
+fn GameRuntime::refresh_inventory_access(
+  self : GameRuntime,
+) -> @player.BarrelInventory? {
+  let inventory = self.player_runtime.inventory_snapshot()
+  guard inventory.inventory_open else { None }
+  if self.player_runtime.vitals().dead {
+    self.close_inventory()
+    return None
+  }
+  guard self.open_barrel is Some(pos) else { None }
+  guard self.barrel_access(inventory, pos) is Accessible(barrel) else {
+    self.close_inventory()
+    return None
+  }
+  Some(barrel)
+}
+
+///|
+fn GameRuntime::refuse_barrel_edit(
+  self : GameRuntime,
+  x : Int32,
+  y : Int32,
+  z : Int32,
+) -> Bool {
+  guard self.chunk_runtime.has_barrel_items(x, y, z) else { false }
+  let mode = self.player_runtime.inventory_snapshot().game_mode
+  self.interaction_hint = if mode == "creative" {
+    Some("Switch to Survival to empty the barrel")
+  } else {
+    Some("Empty the barrel first")
+  }
+  true
+}
+
+///|
+fn GameRuntime::player_interaction(self : GameRuntime) -> @level.BlockInteraction {
+  let player = self.player_runtime.snapshot()
+  @level.BlockInteraction::new(
+    self.world,
+    self.chunk_runtime.chunk_map(),
+    self.chunk_runtime.chunk_size,
+    (x, y, z) => self.refuse_barrel_edit(x, y, z),
+    player_pos=Array::from_fixed_array(player.position),
+    entity_height=player.entity_height,
+    entity_radius=player.entity_radius,
+  )
+}
+
+///|
 fn GameRuntime::apply_use_action(
   self : GameRuntime,
   action : @item.UseAction,
@@ -24,9 +116,7 @@ fn GameRuntime::apply_use_action(
       } else {
         None
       }
-      let keys = @level.apply_use_action(
-        self.chunk_runtime.world, map, size, action,
-      )
+      let keys = self.player_interaction().apply_use_action(action)
       guard !keys.is_empty() else { [] }
       if drop is Some(stack) {
         self.spawn_drop(stack, wx, wy, wz)
@@ -55,16 +145,7 @@ fn GameRuntime::apply_use_on_action(
   hit : @level.RaycastResult,
   inventory : @player.PlayerInventorySnapshot,
 ) -> Unit {
-  let player = self.player_runtime.snapshot()
-  let changes = @level.apply_use_on_action(
-    self.chunk_runtime.world,
-    self.chunk_runtime.chunk_map(),
-    self.chunk_runtime.chunk_size,
-    action,
-    player_pos=Array::from_fixed_array(player.position),
-    entity_height=player.entity_height,
-    entity_radius=player.entity_radius,
-  )
+  let changes = self.player_interaction().apply_use_on_action(action)
   for i, change in changes {
     let pos = change.position
     self.chunk_runtime.mark_block_changed(pos.x, pos.y, pos.z)
@@ -135,13 +216,28 @@ fn GameRuntime::interact(self : GameRuntime, secondary : Bool) -> Unit {
     return
   }
   self.mining = Released
+  let selected = inventory.held_item()
+  let target = self.raycast(self.player_camera(), held=selected)
+  if target is Some(hit) {
+    let pos = @schema.BlockPos(hit.block[0], hit.block[1], hit.block[2])
+    match self.barrel_access(inventory, pos) {
+      Accessible(barrel) => {
+        self.open_barrel = Some(barrel.pos)
+        ignore(self.player_runtime.set_inventory_open(true))
+        return
+      }
+      DesignBarrel => {
+        self.interaction_hint = Some("Blueprints can't store barrel contents")
+        return
+      }
+      Unavailable => ()
+    }
+  }
   if self.player_runtime.try_eat_selected() {
     self.start_hand_action(Eat, inventory)
     return
   }
-  let selected = inventory.held_item()
-  guard self.raycast(self.player_camera(), held=selected) is Some(hit) &&
-    !hit.prev.is_null() else {
+  guard target is Some(hit) && !hit.prev.is_null() else {
     return
   }
   let previous : Array[Int32] = hit.prev.cast_to()

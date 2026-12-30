@@ -218,6 +218,7 @@ async function renderTestChunk({
     currentGameFrame = frame;
     renderPlayer();
     renderInventory(previous, deathChanged);
+    if (frame.interaction_hint) hotbar.showLabel(frame.interaction_hint);
     if (deathChanged) pauseMenu.sync();
     const cx = Math.floor(player.state.position[0] / size);
     const cz = Math.floor(player.state.position[2] / size);
@@ -338,6 +339,7 @@ async function renderTestChunk({
     getInventorySnapshot,
     onSelectHotbar: selectHotbarIndex,
     interactStorage: (index, action) => syncInventorySnapshot(window.mcInteractPlayerStorage(index, action)),
+    interactBarrel: (index, action) => syncInventorySnapshot(window.mcInteractBarrel(index, action)),
     getCraftRecipes: window.mcPlayerCraftRecipes,
     onCraft: (name) => syncInventorySnapshot(window.mcCraftPlayerItem(name)),
     onPickItem: (item) => syncInventorySnapshot(window.mcSetPlayerHotbarSlot(
@@ -394,7 +396,7 @@ async function renderTestChunk({
     if (!canControl() || document.pointerLockElement !== canvas) return;
     event.preventDefault();
     if (event.button === 0 || event.button === 2) {
-      window.mcInteract(event.button === 2);
+      syncInventorySnapshot(window.mcInteract(event.button === 2));
     }
   };
 

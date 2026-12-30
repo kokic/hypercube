@@ -33,27 +33,7 @@ fn BlockInteraction::commit_use_on(
 
 ///|
 /// Apply placement/replacement actions, retaining actor context within batches.
-pub fn apply_use_on_action(
-  world : World,
-  chunk_map : @hashmap.HashMap[String, Array[UInt32]],
-  size : Int32,
-  action : @item.UseOnAction,
-  player_pos~ : Array[Double] = [],
-  entity_height~ : Double = 0,
-  entity_radius~ : Double = 0,
-) -> Array[UseOnChange] {
-  BlockInteraction::new(
-    world,
-    chunk_map,
-    size,
-    player_pos~,
-    entity_height~,
-    entity_radius~,
-  ).apply_use_on_action(action)
-}
-
-///|
-fn BlockInteraction::apply_use_on_action(
+pub fn BlockInteraction::apply_use_on_action(
   self : BlockInteraction,
   action : @item.UseOnAction,
 ) -> Array[UseOnChange] {

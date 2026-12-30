@@ -1,5 +1,6 @@
 ///|
 pub let item_display_names : @hashmap.HashMap[String, String] = @hashmap.HashMap([
+    ("barrel", "Wooden Barrel"),
     ("grass", "Grass Block"),
     ("sandstone_carved", "Chiseled Sandstone"),
     ("sandstone_smooth", "Smooth Sandstone"),

@@ -1,6 +1,15 @@
 ///|
-/// Set one loaded world block and synchronize every runtime concern that
-/// depends on its contents. An uneditable or unloaded target returns `false`.
+fn ChunkRuntime::block_interaction(self : ChunkRuntime) -> @level.BlockInteraction {
+  @level.BlockInteraction::new(
+    self.world,
+    self.chunk_map,
+    self.chunk_size,
+    (x, y, z) => self.has_barrel_items(x, y, z),
+  )
+}
+
+///|
+/// Successful no-ops do not invalidate lighting, meshes or the save.
 pub fn ChunkRuntime::set_block(
   self : ChunkRuntime,
   wx : Int32,
@@ -8,10 +17,7 @@ pub fn ChunkRuntime::set_block(
   wz : Int32,
   id : UInt32,
 ) -> Bool {
-  guard @level.set_block_id(
-      self.world, self.chunk_map, self.chunk_size, wx, wy, wz, id,
-    )
-    is Some(keys) else {
+  guard self.block_interaction().set_block_id(wx, wy, wz, id) is Some(keys) else {
     false
   }
   if !keys.is_empty() {
@@ -21,31 +27,57 @@ pub fn ChunkRuntime::set_block(
 }
 
 ///|
-/// Reject the whole structure before writing if it crosses a world or
-/// streaming boundary.
-pub fn ChunkRuntime::apply_block_deltas(
+pub(all) struct BlockWrite {
+  x : Int32
+  y : Int32
+  z : Int32
+  id : @schema.InternalID
+}
+
+///|
+pub(all) enum BlockEditError {
+  OutsideWorld
+  Unloaded
+  OccupiedBarrel
+}
+
+///|
+/// Residency and inventory cannot change during this synchronous batch.
+/// A canvas replacement also removes edits in evicted columns, so every
+/// occupied barrel must be explicitly preserved at its original position.
+pub fn ChunkRuntime::apply_block_writes(
   self : ChunkRuntime,
-  deltas : Array[@level.BlockDelta],
-) -> Bool {
-  for delta in deltas {
-    guard self.world.can_edit_block(delta.x, delta.y, delta.z) &&
-      self.chunk_map.contains(
-        chunk_key_by_world(self.chunk_size, delta.x, delta.y, delta.z),
-      ) else {
-      return false
+  writes : Array[BlockWrite],
+  replace_canvas~ : Bool = false,
+) -> Result[Unit, BlockEditError] {
+  let reset = replace_canvas && (self.world.kind is Design)
+  let removed = if reset { self.edits.barrels.copy() } else { Map([]) }
+  for write in writes {
+    let { x, y, z, id, } = write
+    guard self.world.can_edit_block(x, y, z) else { return Err(OutsideWorld) }
+    guard @level.get_block_id(self.chunk_map, self.chunk_size, x, y, z)
+      is Some(current) else {
+      return Err(Unloaded)
+    }
+    if !self.edits.barrels.is_empty() && self.has_barrel_items(x, y, z) {
+      guard current == id else { return Err(OccupiedBarrel) }
+      if reset {
+        removed.remove(block_edit_key(x, y, z))
+      }
     }
   }
-  for delta in deltas {
-    ignore(
-      self.set_block(
-        delta.x,
-        delta.y,
-        delta.z,
-        @block.name_to_internal_id(delta.id),
-      ),
-    )
+  guard removed.is_empty() else { return Err(OccupiedBarrel) }
+  let interaction = self.block_interaction()
+  if reset {
+    self.reset_design_canvas(interaction)
   }
-  true
+  for write in writes {
+    let { x, y, z, id, } = write
+    if !interaction.set_block_id(x, y, z, id).unwrap().is_empty() {
+      self.mark_block_changed(x, y, z)
+    }
+  }
+  Ok(())
 }
 
 ///|
@@ -90,11 +122,27 @@ pub fn ChunkRuntime::block_deltas(
 }
 
 ///|
-/// Discard every persisted voxel override. Used when a region is rebuilt from
-/// scratch (design reset) so stale overrides cannot resurrect removed blocks.
-pub fn ChunkRuntime::clear_block_edits(self : ChunkRuntime) -> Unit {
-  self.edits = BlockEdits::new()
+/// Above the design floor every block is an override. Keep the occupied
+/// barrels and their overrides together; writing the same block is a no-op.
+fn ChunkRuntime::reset_design_canvas(
+  self : ChunkRuntime,
+  interaction : @level.BlockInteraction,
+) -> Unit {
+  let canvas = BlockEdits::new()
+  for changes in self.edits.chunks.values() {
+    for delta in changes.values() {
+      let { x, y, z, .. } = delta
+      if self.has_barrel_items(x, y, z) {
+        canvas.record(self.chunk_size, delta)
+      } else if interaction.set_block_id(x, y, z, @schema.AIR_ID) is Some(keys) &&
+        !keys.is_empty() {
+        ignore(self.lighting.light_cache.update_block(x, y, z, @schema.AIR_ID))
+      }
+    }
+  }
+  self.edits = { ..canvas, barrels: self.edits.barrels, }
   self.edit_revision += 1
+  self.invalidate_loaded_sections()
 }
 
 ///|

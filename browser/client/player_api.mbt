@@ -31,7 +31,8 @@ fn register_player_api(game : GameRuntime) -> Unit {
   @ffi.cast_global_set("mcPlayerInventorySnapshot", () => game.inventory_view())
   @ffi.cast_global_set("mcSetPlayerGameMode", (mode : String) => {
     ignore(game.player_runtime.set_game_mode(mode))
-    game.inventory_view()
+    let barrel = game.refresh_inventory_access()
+    InventoryView::new(game.player_runtime.inventory_snapshot(), barrel)
   })
   @ffi.cast_global_set("mcTogglePerspective", () => game.toggle_perspective())
   @ffi.cast_global_set("mcTogglePlayerFlight", () => {
@@ -52,6 +53,16 @@ fn register_player_api(game : GameRuntime) -> Unit {
     }
     game.inventory_view()
   })
+  @ffi.cast_global_set("mcInteractBarrel", (value : Double, tag : String) => {
+    if game.refresh_inventory_access() is Some(barrel) &&
+      slot_index(value).bind(@player.BarrelIndex::parse) is Some(index) &&
+      storage_action(tag) is Some(action) {
+      game.chunk_runtime.interact_barrel(
+        barrel.pos, game.player_runtime, index, action,
+      )
+    }
+    game.inventory_view()
+  })
   @ffi.cast_global_set("mcSetPlayerHotbarSlot", (
     value : Double,
     name : String,
@@ -65,7 +76,12 @@ fn register_player_api(game : GameRuntime) -> Unit {
     game.inventory_view()
   })
   @ffi.cast_global_set("mcSetPlayerInventoryOpen", (open : Bool) => {
-    ignore(game.player_runtime.set_inventory_open(open))
+    if !open {
+      game.close_inventory()
+    } else if !game.player_runtime.vitals().dead &&
+      game.player_runtime.inventory_snapshot().game_mode != "spectator" {
+      ignore(game.player_runtime.set_inventory_open(true))
+    }
     game.inventory_view()
   })
 }

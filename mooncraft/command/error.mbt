@@ -11,6 +11,7 @@ priv suberror CommandError {
   UnknownBlock(String)
   RegionTooLarge
   UnloadedRegion
+  OccupiedBarrel
   NoBlockInSight
   UnloadedStructure
   UnloadedTerrain
@@ -33,6 +34,7 @@ impl Show for CommandError with fn to_string(self) {
     UnknownBlock(name) => "Unknown block: \{name}"
     RegionTooLarge => "Region exceeds the limit of \{REGION_MAX_VOLUME} blocks"
     UnloadedRegion => "Region extends into an unloaded chunk"
+    OccupiedBarrel => "Empty the barrel first"
     NoBlockInSight => "No block in sight"
     UnloadedStructure =>
       "Structure extends outside the editable area or into an unloaded chunk"

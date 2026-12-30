@@ -68,8 +68,11 @@ fn NoiseTarget::center_z(target : NoiseTarget) -> Int32 {
 }
 
 ///|
-fn noise_deltas(target : NoiseTarget) -> Array[@level.BlockDelta] {
-  let deltas : Array[@level.BlockDelta] = []
+fn noise_writes(target : NoiseTarget) -> Array[@chunk.BlockWrite] {
+  let writes : Array[@chunk.BlockWrite] = []
+  let grass = @block.lookup_by_name("grass").unwrap().internal_id()
+  let dirt = @block.lookup_by_name("dirt").unwrap().internal_id()
+  let stone = @block.lookup_by_name("stone").unwrap().internal_id()
   let noise = @util.PerlinNoise::new(seed=target.seed)
   for dx in 0..<target.size {
     for dz in 0..<target.size {
@@ -87,16 +90,16 @@ fn noise_deltas(target : NoiseTarget) -> Array[@level.BlockDelta] {
       let top = target.position.y.max(target.position.y + height_offset)
       let bottom = target.position.y.min(target.position.y + height_offset)
       for wy in bottom..<top {
-        let material = if wy == top - 1 {
-          "grass"
+        let id = if wy == top - 1 {
+          grass
         } else if wy >= top - target.soil_depth {
-          "dirt"
+          dirt
         } else {
-          "stone"
+          stone
         }
-        deltas.push(@level.BlockDelta::new(wx, wy, wz, material))
+        writes.push({ x: wx, y: wy, z: wz, id, })
       }
     }
   }
-  deltas
+  writes
 }

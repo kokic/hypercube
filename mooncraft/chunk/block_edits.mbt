@@ -4,6 +4,7 @@
 priv struct BlockEdits {
   chunks : @hashmap.HashMap[String, @hashmap.HashMap[String, @level.BlockDelta]]
   growing : FixedArray[Map[String, GrowingPlant]]
+  barrels : Map[String, @player.BarrelInventory]
 }
 
 ///|
@@ -17,7 +18,13 @@ fn BlockEdits::new() -> BlockEdits {
   {
     chunks: @hashmap.HashMap([]),
     growing: FixedArray::makei(30, _ => Map([])),
+    barrels: Map([]),
   }
+}
+
+///|
+fn block_edit_key(x : Int32, y : Int32, z : Int32) -> String {
+  "\{x},\{y},\{z}"
 }
 
 ///|
@@ -27,7 +34,7 @@ fn BlockEdits::record(
   delta : @level.BlockDelta,
 ) -> Unit {
   let chunk_key = @level.BlockAddress::new(size, delta.x, delta.y, delta.z).chunk_key()
-  let block_key = "\{delta.x},\{delta.y},\{delta.z}"
+  let block_key = block_edit_key(delta.x, delta.y, delta.z)
   // Replaying the same edits restores each root to the same growth phase.
   let offset = delta.x * 7 + delta.z * 11 + delta.y
   let due = self.growing[(offset % self.growing.length()).abs()]

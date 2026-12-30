@@ -144,6 +144,19 @@ fn surface_edit_origin(
 }
 
 ///|
+fn apply_writes(
+  chunk : @chunk.ChunkRuntime,
+  writes : Array[@chunk.BlockWrite],
+  area_error : CommandError,
+) -> Unit raise CommandError {
+  match chunk.apply_block_writes(writes) {
+    Ok(_) => ()
+    Err(@chunk.BlockEditError::OccupiedBarrel) => raise CommandError::OccupiedBarrel
+    Err(OutsideWorld | Unloaded) => raise area_error
+  }
+}
+
+///|
 fn build_command(
   player : @player.PlayerRuntime,
   chunk : @chunk.ChunkRuntime,
@@ -162,18 +175,15 @@ fn build_command(
     FallenOak => surface_edit_origin(world, hit)
     Oak | Cactus | NetherSpire => hit
   }
-  let deltas = build_deltas(
+  let writes = build_writes(
     world.seed,
     build_type,
     position.x,
     position.y,
     position.z,
   )
-  if chunk.apply_block_deltas(deltas) {
-    "Built structure"
-  } else {
-    raise CommandError::UnloadedStructure
-  }
+  apply_writes(chunk, writes, CommandError::UnloadedStructure)
+  "Built structure"
 }
 
 ///|
@@ -220,10 +230,6 @@ fn noise_command(
       soil_depth,
     })
   guard target is Some(target) else { raise CommandError::NoBlockInSight }
-  let deltas = noise_deltas(target)
-  if chunk.apply_block_deltas(deltas) {
-    "\{target.size}x\{target.size} noise terrain placed at (\{target.center_x()}, \{target.position.y}, \{target.center_z()})"
-  } else {
-    raise CommandError::UnloadedTerrain
-  }
+  apply_writes(chunk, noise_writes(target), CommandError::UnloadedTerrain)
+  "\{target.size}x\{target.size} noise terrain placed at (\{target.center_x()}, \{target.position.y}, \{target.center_z()})"
 }

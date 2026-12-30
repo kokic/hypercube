@@ -6,6 +6,7 @@ pub struct GameFrame {
   chunk : @chunk.ChunkRenderFrame
   player : @player.PlayerSnapshot
   inventory : InventoryView
+  interaction_hint : String?
   render_distance : Int32
   sunlight : Sunlight
   overcast : Bool
@@ -24,6 +25,8 @@ pub struct GameRuntime {
   priv mut gait : PlayerGait
   priv mut hand_action : HandAction?
   priv mut mining : Mining
+  priv mut open_barrel : @schema.BlockPos?
+  priv mut interaction_hint : String?
   priv ground_dust : @player.GroundDustTrail
   priv precipitation : PrecipitationBatch
   mob_runtime : @mob.MobRuntime

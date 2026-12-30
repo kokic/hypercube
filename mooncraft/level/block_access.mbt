@@ -63,23 +63,26 @@ pub fn is_cactus_at(
 
 ///|
 /// Update the block internal_id at world coordinates (wx, wy, wz).
-/// None rejects an uneditable or unloaded cell. A successful no-op leaves
-/// the list of chunks needing a rebuild empty.
-pub fn set_block_id(
-  world : World,
-  chunk_map : @hashmap.HashMap[String, Array[UInt32]],
-  size : Int32,
+/// A repeated write is a successful no-op even for an occupied barrel.
+/// Persisted overrides are restored separately, not through this edit path.
+pub fn BlockInteraction::set_block_id(
+  self : BlockInteraction,
   wx : Int32,
   wy : Int32,
   wz : Int32,
   id : UInt32,
 ) -> Array[String]? {
-  guard world.can_edit_block(wx, wy, wz) else { None }
+  guard self.world.can_edit_block(wx, wy, wz) else { None }
+  let size = self.size
+  let chunk_map = self.chunk_map
   let address = BlockAddress::new(size, wx, wy, wz)
   let key = address.chunk_key()
   guard chunk_map.get(key) is Some(data) else { None }
   let index = address.index(size)
   guard data[index] != id else { Some([]) }
+  if (self.has_barrel_items)(wx, wy, wz) {
+    return None
+  }
   data[index] = id
   @ffi.notify_block_changed(wx, wy, wz, id)
   let keys : Array[String] = []

@@ -1,24 +1,34 @@
 ///|
 /// World and actor context shared by every action in an interaction batch.
-priv struct BlockInteraction {
+struct BlockInteraction {
   world : World
   chunk_map : @hashmap.HashMap[String, Array[UInt32]]
   size : Int32
+  has_barrel_items : (Int32, Int32, Int32) -> Bool
   player_pos : Array[Double]
   entity_height : Double
   entity_radius : Double
 }
 
 ///|
-fn BlockInteraction::new(
+pub fn BlockInteraction::new(
   world : World,
   chunk_map : @hashmap.HashMap[String, Array[UInt32]],
   size : Int32,
+  has_barrel_items : (Int32, Int32, Int32) -> Bool,
   player_pos~ : Array[Double] = [],
   entity_height~ : Double = 0,
   entity_radius~ : Double = 0,
 ) -> BlockInteraction {
-  { world, chunk_map, size, player_pos, entity_height, entity_radius, }
+  {
+    world,
+    chunk_map,
+    size,
+    has_barrel_items,
+    player_pos,
+    entity_height,
+    entity_radius,
+  }
 }
 
 ///|
@@ -40,8 +50,7 @@ fn BlockInteraction::set_block(
   wz : Int32,
   id : UInt32,
 ) -> Array[String] {
-  set_block_id(self.world, self.chunk_map, self.size, wx, wy, wz, id)
-  .unwrap_or([])
+  self.set_block_id(wx, wy, wz, id).unwrap_or([])
 }
 
 ///|

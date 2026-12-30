@@ -17,7 +17,7 @@ fn RegionEdit::apply(
       }
     }
   }
-  let mut changed = 0
+  let writes : Array[@chunk.BlockWrite] = []
   for y in self.min_y..<=self.max_y {
     for z in self.min_z..<=self.max_z {
       for x in self.min_x..<=self.max_x {
@@ -35,10 +35,10 @@ fn RegionEdit::apply(
         if self.mode is Replace(source) && current != source {
           continue
         }
-        ignore(chunk.set_block(x, y, z, self.target))
-        changed += 1
+        writes.push({ x, y, z, id: self.target, })
       }
     }
   }
-  changed
+  apply_writes(chunk, writes, CommandError::UnloadedRegion)
+  writes.length()
 }

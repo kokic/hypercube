@@ -82,43 +82,62 @@ pub fn PlayerRuntime::interact_storage(
   action : StorageAction,
 ) -> Unit {
   let snapshot = self.inventory.snapshot
+  guard self.storage_transfer(snapshot.slots[index.value], action)
+    is Some(change) else {
+    return
+  }
+  let slots = snapshot.slots.copy()
+  slots[snapshot.selected_hotbar_index.value] = change.held
+  slots[index.value] = change.stored
+  self.inventory.snapshot = { ..snapshot, slots, }
+}
+
+///|
+priv struct StorageTransfer {
+  held : InventoryStack?
+  stored : InventoryStack?
+}
+
+///|
+fn PlayerRuntime::storage_transfer(
+  self : PlayerRuntime,
+  stored : InventoryStack?,
+  action : StorageAction,
+) -> StorageTransfer? {
+  let snapshot = self.inventory.snapshot
   guard snapshot.inventory_open &&
     in_survival_mode(snapshot.game_mode) &&
     !self.vitals.dead else {
-    return
+    None
   }
-  let hotbar = snapshot.selected_hotbar_index.value
-  let taking = match action {
-    Primary | Secondary => snapshot.slots[hotbar] is None
-    TakeOne => true
+  let held = snapshot.selected_slot()
+  let taking = action is TakeOne || held is None
+  let from = if taking { stored } else { held }
+  let to = if taking { held } else { stored }
+  guard from is Some(source) else { None }
+  if to is Some(target) && !source.same_item(target) {
+    guard action is Primary else { return None }
+    return Some({ held: stored, stored: held, })
   }
-  let from = if taking { index.value } else { hotbar }
-  let to = if taking { hotbar } else { index.value }
-  guard snapshot.slots[from] is Some(source) else { return }
-  let slots = snapshot.slots.copy()
-  match slots[to] {
-    Some(target) if !source.same_item(target) => {
-      guard action is Primary else { return }
-      slots.swap(from, to)
-    }
-    destination => {
-      let count = destination.map_or(0, stack => stack.count)
-      let requested = match action {
-        Primary => source.count
-        Secondary if taking => (source.count + 1) / 2
-        Secondary | TakeOne => 1
-      }
-      let moved = requested.min(source.stack_limit() - count)
-      guard moved > 0 else { return }
-      slots[to] = Some({ ..source, count: count + moved, })
-      slots[from] = if moved == source.count {
-        None
-      } else {
-        Some({ ..source, count: source.count - moved, })
-      }
-    }
+  let count = to.map_or(0, stack => stack.count)
+  let requested = match action {
+    Primary => source.count
+    Secondary if taking => (source.count + 1) / 2
+    Secondary | TakeOne => 1
   }
-  self.inventory.snapshot = { ..snapshot, slots, }
+  let moved = requested.min(source.stack_limit() - count)
+  guard moved > 0 else { None }
+  let received = Some({ ..source, count: count + moved, })
+  let remaining = if moved == source.count {
+    None
+  } else {
+    Some({ ..source, count: source.count - moved, })
+  }
+  if taking {
+    Some({ held: received, stored: remaining, })
+  } else {
+    Some({ held: remaining, stored: received, })
+  }
 }
 
 ///|

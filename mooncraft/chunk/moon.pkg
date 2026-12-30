@@ -5,5 +5,6 @@ import {
   "kokic/mooncraft/block",
   "kokic/cubical/util",
   "kokic/mooncraft/level",
+  "kokic/mooncraft/player",
   "kokic/cubical/mesh",
 }

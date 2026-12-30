@@ -16,6 +16,7 @@ fn GameRuntime::save_snapshot(self : GameRuntime, saved_at : Double) -> String {
     self.chunk_runtime.block_deltas(),
     self.mob_runtime.save_entities(),
     self.dropped_items,
+    self.chunk_runtime.barrel_inventories(),
   ).encode()
 }
 
@@ -36,6 +37,9 @@ fn GameRuntime::load_save(
   )
   for delta in payload.block_deltas() {
     self.chunk_runtime.load_block_delta(delta.x, delta.y, delta.z, delta.id)
+  }
+  for barrel in payload.barrels() {
+    self.chunk_runtime.store_barrel(barrel)
   }
   self.chunk_runtime.prepare_collision_columns(
     player.position[0], player.position[2], player.entity_radius,

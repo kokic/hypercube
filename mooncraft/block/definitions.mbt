@@ -227,6 +227,7 @@ pub let blocks : Array[Block] = [
     alpha_mode=AlphaMode::Cutout,
   ),
   ..create_berry_bush_group(),
+  Block::create("barrel", ["barrel_top", "barrel_bottom", "barrel_side"]),
 
   // glTF model block (demo): geometry is baked from ./assets/models/zombie.gltf
   // into the chunk mesh. "zombie" packs at its native 64x32 resolution in the

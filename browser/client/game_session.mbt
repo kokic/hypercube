@@ -51,6 +51,8 @@ fn GameRuntime::new(
     gait: PlayerGait::standing(),
     hand_action: None,
     mining: Released,
+    open_barrel: None,
+    interaction_hint: None,
     ground_dust: @player.GroundDustTrail::new(),
     precipitation: PrecipitationBatch::new(),
     mob_runtime,

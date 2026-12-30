@@ -218,8 +218,7 @@ function createHotbarUI({
     itemCanvases.push(canvas);
   }
 
-  const updateLabel = (item) => {
-    const text = itemDisplayName(item);
+  const showLabel = (text) => {
     if (!text) {
       if (nameFadeTimer) clearTimeout(nameFadeTimer);
       nameLabel.textContent = "";
@@ -245,7 +244,7 @@ function createHotbarUI({
     const moved = previous?.selected_hotbar_index !== selected;
     if (moved) host.style.setProperty("--offset", `${selected}`);
     if (moved || previous.inventory_slots[selected]?.name !== slots[selected]?.name) {
-      updateLabel(slots[selected]);
+      showLabel(itemDisplayName(slots[selected]));
     }
   };
 
@@ -304,7 +303,7 @@ function createHotbarUI({
     host.style.setProperty("--mc-hotbar-selector-image", `url(${selectorUrl})`);
   };
 
-  return { sync, syncVitals, dispose, loadImages };
+  return { sync, syncVitals, showLabel, dispose, loadImages };
 }
 
 export {

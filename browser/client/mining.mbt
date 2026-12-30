@@ -35,6 +35,9 @@ fn GameRuntime::mine_target(
     is Some(seconds) else {
     Held(None)
   }
+  if self.refuse_barrel_edit(hit.block[0], hit.block[1], hit.block[2]) {
+    return Released
+  }
   // Looking at another face of the same block preserves the work, but
   // replacing the block at those coordinates starts a new excavation.
   let completed = match previous {

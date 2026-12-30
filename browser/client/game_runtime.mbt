@@ -14,9 +14,6 @@ fn GameRuntime::tick(
   }
   let fall_speed = -self.player_runtime.velocity_y()
   let player = self.player_runtime.tick(delta)
-  if player.dead && self.player_runtime.inventory_snapshot().inventory_open {
-    ignore(self.player_runtime.set_inventory_open(false))
-  }
   if delta > 0.0 && !self.dropped_items.is_empty() {
     self.dropped_items = self.dropped_items.filter_map(drop => {
       drop.tick(self.player_runtime, delta)
@@ -53,10 +50,14 @@ fn GameRuntime::tick(
     address.cz,
     center_y=player_y,
   )
+  let barrel = self.refresh_inventory_access()
+  let interaction_hint = self.interaction_hint
+  self.interaction_hint = None
   {
     chunk,
     player,
-    inventory: self.inventory_view(),
+    inventory: InventoryView::new(self.player_runtime.inventory_snapshot(), barrel),
+    interaction_hint,
     render_distance: self.chunk_runtime.render_distance(),
     sunlight,
     overcast: !(self.world.weather() is Clear),

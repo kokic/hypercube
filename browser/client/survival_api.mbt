@@ -8,10 +8,17 @@ pub fn register_survival_api(game : GameRuntime) -> Unit {
     game.player_runtime.vitals()
   })
   @ffi.cast_global_set("mcApplyPlayerDamage", (amount : Double) => {
-    game.player_runtime.apply_damage(amount)
+    let player = game.player_runtime.apply_damage(amount)
+    if player.dead {
+      game.close_inventory()
+    }
+    player
   })
   @ffi.cast_global_set("mcHealPlayer", (amount : Double) => {
     game.player_runtime.heal(amount)
   })
-  @ffi.cast_global_set("mcRespawnPlayer", () => game.player_runtime.respawn())
+  @ffi.cast_global_set("mcRespawnPlayer", () => {
+    game.close_inventory()
+    game.player_runtime.respawn()
+  })
 }

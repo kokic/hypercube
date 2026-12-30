@@ -20,23 +20,16 @@ pub fn BuildType::from_name(name : String) -> BuildType? {
 }
 
 ///|
-fn build_deltas(
+fn build_writes(
   seed : UInt32,
   build_type : BuildType,
   wx : Int32,
   wy : Int32,
   wz : Int32,
-) -> Array[@level.BlockDelta] {
-  let deltas : Array[@level.BlockDelta] = []
+) -> Array[@chunk.BlockWrite] {
+  let writes : Array[@chunk.BlockWrite] = []
   let set_block = (x : Int32, y : Int32, z : Int32, id : UInt32) => {
-    deltas.push(
-      @level.BlockDelta::new(
-        x,
-        y,
-        z,
-        @block.lookup_by_internal_id(id).map_or(@schema.AIR_NAME, b => b.name),
-      ),
-    )
+    writes.push({ x, y, z, id, })
   }
   match build_type {
     Oak => @feature.place_oak_tree_genus(set_block, wx, wy, wz, seed~)
@@ -44,5 +37,5 @@ fn build_deltas(
     Cactus => @feature.place_cactus(set_block, wx, wy, wz, seed~)
     NetherSpire => @structure.place_nether_spire(set_block, wx, wy, wz)
   }
-  deltas
+  writes
 }

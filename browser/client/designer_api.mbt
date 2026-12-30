@@ -85,9 +85,9 @@ pub fn load_blueprint_into_world(
   mirror~ : Bool = false,
   replace_canvas~ : Bool = false,
 ) -> Result[Unit, String] {
-  let writes = []
+  let writes : Array[@chunk.BlockWrite] = []
   let placement = @designer.place_blueprint_text(
-    (x, y, z, id) => writes.push((x, y, z, id)),
+    (x, y, z, id) => writes.push({ x, y, z, id, }),
     text,
     wx,
     wy,
@@ -100,52 +100,16 @@ pub fn load_blueprint_into_world(
   }
   guard !writes.is_empty() else { Err("Blueprint is empty") }
   let design = chunk.world.world_type() is @level.WorldType::Design
-  for (x, y, z, id) in writes {
-    guard chunk.world.can_edit_block(x, y, z) else {
-      if design {
-        return Err("Blueprint extends outside the design canvas")
-      }
-      return Err("Blueprint extends outside the world height")
-    }
-    if design && id == @schema.AIR_ID {
-      return Err("Invalid blueprint air block")
-    }
-    guard chunk.chunk_map.contains(@level.chunk_key_by_block_xyz(x, y, z)) else {
-      return Err("Blueprint extends into unloaded chunks")
-    }
+  if design && writes.any(write => write.id == @schema.AIR_ID) {
+    return Err("Invalid blueprint air block")
   }
-  // Reset and synchronous writes preserve both edit bounds and chunk residency.
-  if replace_canvas {
-    reset_design_world(chunk)
+  match chunk.apply_block_writes(writes, replace_canvas~) {
+    Ok(_) => Ok(())
+    Err(OutsideWorld) if design => Err("Blueprint extends outside the design canvas")
+    Err(OutsideWorld) => Err("Blueprint extends outside the world height")
+    Err(Unloaded) => Err("Blueprint extends into unloaded chunks")
+    Err(OccupiedBarrel) => Err("Empty the barrel first")
   }
-  for (x, y, z, id) in writes {
-    ignore(chunk.set_block(x, y, z, id))
-  }
-  Ok(())
-}
-
-///|
-/// Clear every design-world block except the grass floor layer, then rebuild
-/// the resident meshes and lighting for the whole canvas.
-pub fn reset_design_world(chunk : @chunk.ChunkRuntime) -> Unit {
-  guard chunk.world.world_type() is @level.WorldType::Design else { return }
-  chunk.clear_block_edits()
-  let chunk_map = chunk.chunk_map()
-  let size = chunk.chunk_size
-  let min = @level.design_canvas_min
-  let max = @level.design_canvas_max
-  for y in min.y..<=max.y {
-    for z in min.z..<=max.z {
-      for x in min.x..<=max.x {
-        ignore(
-          @level.set_block_id(
-            chunk.world, chunk_map, size, x, y, z, @schema.AIR_ID,
-          ),
-        )
-      }
-    }
-  }
-  chunk.invalidate_loaded_sections()
 }
 
 ///|

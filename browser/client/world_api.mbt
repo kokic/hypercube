@@ -34,5 +34,6 @@ fn register_world_api(game : GameRuntime) -> Unit {
   })
   @ffi.cast_global_set("mcInteract", (secondary : Bool) => {
     game.interact(secondary)
+    game.inventory_view()
   })
 }
