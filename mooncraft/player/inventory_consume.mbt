@@ -8,14 +8,28 @@ fn InventoryStack::consume_one(self : InventoryStack) -> InventoryStack? {
 }
 
 ///|
-fn PlayerRuntime::take_selected(self : PlayerRuntime) -> InventoryStack? {
+fn PlayerRuntime::take_selected(
+  self : PlayerRuntime,
+  restock~ : Bool = false,
+) -> InventoryStack? {
   let snapshot = self.inventory.snapshot
   guard !self.vitals.dead && !snapshot.inventory_open &&
     in_survival_mode(snapshot.game_mode) &&
     snapshot.selected_slot() is Some(stack) else {
     None
   }
-  self.set_hotbar_slot(snapshot.selected_hotbar_index, stack.consume_one())
+  let remaining = stack.consume_one()
+  if restock && remaining is None {
+    for i in HOTBAR_SLOT_COUNT..<snapshot.slots.length() {
+      guard snapshot.slots[i] is Some(next) && next.same_item(stack) else { continue }
+      self.commit_storage_transfer({ value: i, }, snapshot.selected_hotbar_index, {
+        held: Some(next),
+        stored: None,
+      })
+      return Some(stack)
+    }
+  }
+  self.set_hotbar_slot(snapshot.selected_hotbar_index, remaining)
   Some({ ..stack, count: 1, })
 }
 
@@ -29,8 +43,9 @@ pub fn PlayerRuntime::consume_placement(
   self : PlayerRuntime,
   action : @item.UseOnAction,
 ) -> Unit {
-  ignore(self.take_selected())
-  if action is PlaceBlock(..) && self.inventory.snapshot.selected_slot() is Some(_) {
+  let building = action is PlaceBlock(..)
+  ignore(self.take_selected(restock=building))
+  if building && self.inventory.snapshot.selected_slot() is Some(_) {
     self.held_use = Building(0.0)
   }
 }
