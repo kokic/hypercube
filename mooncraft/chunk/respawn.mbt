@@ -43,14 +43,17 @@ pub fn ChunkRuntime::respawn_player(
   player : @player.PlayerRuntime,
 ) -> Result[String, String] {
   let camp = player.camp_spawn()
-  if camp is Some(pos) {
+  fn prepare(pos : @schema.BlockPos) -> Bool {
+    guard can_stream_spawn(pos) && self.world.contains_y(pos.y) else { false }
     self.prepare_collision_columns(
       pos.x.to_double() + 0.5, pos.z.to_double() + 0.5, player.entity_radius,
     )
-    if player.camp_landing(self.world, pos) is Some(site) {
-      player.respawn(site)
-      return Ok("Respawned at camp")
-    }
+    true
+  }
+  if camp is Some(pos) && prepare(pos) &&
+    player.camp_landing(self.world, pos, prepare_side=prepare) is Some(site) {
+    player.respawn(site)
+    return Ok("Respawned at camp")
   }
   guard self.world_landing(player) is Some(site) else {
     return Err("No safe ground near world spawn")

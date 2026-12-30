@@ -31,31 +31,76 @@ fn PlayerRuntime::support_height(
 }
 
 ///|
-/// A loaded cot can still be unusable after building or pouring a bucket above it.
+/// Include the supporting cell: its top may be a cactus or a partial block.
+fn PlayerRuntime::stand_on(
+  self : PlayerRuntime,
+  world : @level.World,
+  support : @schema.BlockPos,
+  feet : Double,
+) -> SpawnLanding? {
+  let { x, y, z } = support
+  let position = [x.to_double() + 0.5, feet, z.to_double() + 0.5]
+  let head = (feet + self.entity_height).ceil().to_int()
+  for wy in y..<head {
+    guard world.contains_y(wy) else { break }
+    guard @level.get_block_id(self.chunk_map, self.chunk_size, x, wy, z)
+      is Some(id) && @block.lookup_by_internal_id(id) is Some(block) &&
+      !(block.shape is Liquid) && !block.is_cactus() &&
+      @block.can_place_block(
+        id, position, self.entity_height, self.entity_radius, x, wy, z,
+      ) else {
+      return None
+    }
+  }
+  Some({ position, })
+}
+
+///|
+/// Binding requires clear space on the cot itself. Only respawning may
+/// load and try the four adjoining columns when that space is obstructed.
 pub fn PlayerRuntime::camp_landing(
   self : PlayerRuntime,
   world : @level.World,
   pos : @schema.BlockPos,
+  prepare_side? : (@schema.BlockPos) -> Bool,
 ) -> SpawnLanding? {
   let { x, y, z } = pos
   guard @level.get_block_id(self.chunk_map, self.chunk_size, x, y, z) is Some(id) &&
     @block.is_camp_cot(id) && self.support_height(pos) is Some(feet) else {
     return None
   }
-  let position = [x.to_double() + 0.5, feet, z.to_double() + 0.5]
-  let head = (feet + self.entity_height).ceil().to_int()
-  for wy in (y + 1)..<head {
-    guard world.contains_y(wy) else { break }
-    guard @level.get_block_id(self.chunk_map, self.chunk_size, x, wy, z)
-      is Some(above) && @block.lookup_by_internal_id(above) is Some(block) &&
-      !(block.shape is Liquid) && !block.is_cactus() &&
-      @block.can_place_block(
-        above, position, self.entity_height, self.entity_radius, x, wy, z,
-      ) else {
-      return None
+  if self.stand_on(world, pos, feet) is Some(site) {
+    return Some(site)
+  }
+  guard prepare_side is Some(prepare) else { return None }
+  let body = self.collider()
+  // Sweep from the cot centre to catch partitions on either side of the
+  // shared edge. A solid cap already covering the centre has no entering
+  // face on this path. Ignore the cot frame and bolster, not the cell above.
+  let query : CollisionQuery = (collider, wx, wy, wz) => {
+    if wx == x && wy == y && wz == z {
+      []
+    } else {
+      collider.block_boxes_at(wx, wy, wz)
     }
   }
-  Some({ position, })
+  for (dx, dz) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+    let side = @schema.BlockPos(x + dx, y, z + dz)
+    guard prepare(side) else { continue }
+    for wy in [y, y - 1] {
+      let support = @schema.BlockPos(side.x, wy, side.z)
+      guard world.contains_y(wy) && self.support_height(support) is Some(height) &&
+        (height - feet).abs() <= STEP_HEIGHT &&
+        self.stand_on(world, support, height) is Some(site) else { continue }
+      let axis = if dx == 0 { 2 } else { 0 }
+      let delta = if dx < 0 || dz < 0 { -1.0 } else { 1.0 }
+      let start = site.position[axis] - delta
+      if body.first_face(site.position, axis, start, delta, 0.0, query~) is None {
+        return Some(site)
+      }
+    }
+  }
+  None
 }
 
 ///|
