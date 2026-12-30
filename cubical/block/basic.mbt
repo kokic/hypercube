@@ -1,9 +1,12 @@
 ///|
+pub type Neighbor = (@shape.FaceName) -> @schema.InternalID
+
+///|
 /// Geometry source, independent of the game's block families.
 pub(all) enum Geometry {
   Empty
   Procedural
-  Connected(((@shape.FaceName) -> @schema.InternalID) -> UInt32)
+  Connected((Neighbor) -> UInt32)
   Gltf
 }
 
@@ -40,5 +43,6 @@ pub(all) struct Block {
 pub(all) struct RenderBlock {
   block : Block
   faces : @shape.FaceLayerIndices
+  neighbor_faces : ((Neighbor) -> @shape.FaceLayerIndices)?
   internal_id : @schema.InternalID
 }

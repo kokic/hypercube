@@ -131,6 +131,9 @@ pub let mining_textures : ReadOnlyArray[String] = ReadOnlyArray::makei(10, stage
 })
 
 ///|
+const DRY_FARMLAND_TOP : String = "farmland"
+
+///|
 fn render_definitions() -> Iter[Block] {
   blocks.iter().concat(lit_furnaces.iter())
 }
@@ -149,7 +152,8 @@ pub fn collect_texture_names() -> FixedArray[String] {
       out.push(tex)
     }
   }
-  for tex in @item.sprite_textures.iter().concat(mining_textures.iter()) {
+  let extra = @item.sprite_textures.iter().concat(mining_textures.iter())
+  for tex in extra.concat([DRY_FARMLAND_TOP].iter()) {
     if tex.length() > 0 && !seen.contains(tex) {
       seen[tex] = true
       out.push(tex)

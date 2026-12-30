@@ -9,14 +9,20 @@ let texture_index : @hashmap.HashMap[String, Int32] = {
 }
 
 ///|
-fn build_registries() -> (BlockRegistry[Block], BlockRegistry[RenderBlock]) {
-  let block_by_name : @hashmap.HashMap[String, Block] = @hashmap.HashMap([])
-  let block_by_id : @hashmap.HashMap[@schema.InternalID, Block] = @hashmap.HashMap([],
-  )
-  let render_by_name : @hashmap.HashMap[String, RenderBlock] = @hashmap.HashMap([],
-  )
-  let render_by_id : @hashmap.HashMap[@schema.InternalID, RenderBlock] = @hashmap.HashMap([],
-  )
+let block_registry : BlockRegistry[Block] = {
+  let block_by_name = @hashmap.HashMap([])
+  let block_by_id = @hashmap.HashMap([])
+  for def in blocks {
+    block_by_name[def.name] = def
+    block_by_id[def.internal_id()] = def
+  }
+  BlockRegistry::from_maps(block_by_name, block_by_id)
+}
+
+///|
+pub let render_registry : BlockRegistry[RenderBlock] = {
+  let render_by_name = @hashmap.HashMap([])
+  let render_by_id = @hashmap.HashMap([])
   for def in render_definitions() {
     let resolve_layer = (tex_name : String?) => {
       tex_name.bind(name => texture_index.get(name)).unwrap_or(0)
@@ -29,33 +35,25 @@ fn build_registries() -> (BlockRegistry[Block], BlockRegistry[RenderBlock]) {
       pos_z: resolve_layer(def.faces.pos_z),
       neg_z: resolve_layer(def.faces.neg_z),
     }
+    let neighbor_faces = if def.is_farmland() {
+      let dry = { ..faces, pos_y: texture_index[DRY_FARMLAND_TOP] }
+      Some(neighbor => if has_irrigation(neighbor) { faces } else { dry })
+    } else {
+      None
+    }
     let rb = RenderBlock::{
       block: def.engine_block(),
       faces,
+      neighbor_faces,
       internal_id: def.internal_id(),
     }
     render_by_id[rb.internal_id] = rb
   }
   for def in blocks {
-    let id = def.internal_id()
-    block_by_name[def.name] = def
-    block_by_id[id] = def
-    render_by_name[def.name] = render_by_id[id]
+    render_by_name[def.name] = render_by_id[def.internal_id()]
   }
-  (
-    BlockRegistry::from_maps(block_by_name, block_by_id),
-    BlockRegistry::from_maps(render_by_name, render_by_id),
-  )
+  BlockRegistry::from_maps(render_by_name, render_by_id)
 }
-
-///|
-let registries : (BlockRegistry[Block], BlockRegistry[RenderBlock]) = build_registries()
-
-///|
-let block_registry : BlockRegistry[Block] = registries.0
-
-///|
-pub let render_registry : BlockRegistry[RenderBlock] = registries.1
 
 ///|
 pub fn lookup_by_name(name : String) -> Block? {

@@ -18,8 +18,21 @@ pub fn is_plant_soil(id : @schema.InternalID) -> Bool {
 }
 
 ///|
+fn Block::is_farmland(self : Block) -> Bool {
+  self.name == "farmland"
+}
+
+///|
 pub fn is_farmland(id : @schema.InternalID) -> Bool {
-  lookup_by_internal_id(id) is Some({ name: "farmland", .. })
+  lookup_by_internal_id(id).map_or(false, Block::is_farmland)
+}
+
+///|
+/// Water must touch an edge of the soil itself, not the crop above it.
+pub fn has_irrigation(neighbor : @engine.Neighbor) -> Bool {
+  @genus.horizontal_directions.any(dir => {
+    lookup_by_internal_id(neighbor(dir.face())).map_or(false, Block::is_water)
+  })
 }
 
 ///|

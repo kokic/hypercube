@@ -139,8 +139,8 @@ fn emit_forward_face(
 }
 
 ///|
-/// Geometry and recoloring must traverse exactly the same parts. Only connected
-/// models need the neighboring IDs, all within the section's one-cell padding.
+/// Geometry and recoloring must resolve the same model from the section's
+/// one-cell padding. A surface can change without changing the shape.
 fn PaddedChunk::face_source(
   self : PaddedChunk,
   render : @block.RenderBlock,
@@ -148,15 +148,19 @@ fn PaddedChunk::face_source(
   y : Int32,
   z : Int32,
 ) -> @shape.FaceSource {
-  let faces = render.faces
+  fn neighbor(height : Int32, face : @shape.FaceName) -> UInt32 {
+    let (dx, dy, dz) = face.normal()
+    self.block(x + dx, height + dy, z + dz).internal_id
+  }
+  let faces = match render.neighbor_faces {
+    None => render.faces
+    Some(select) => select(face => neighbor(y, face))
+  }
   guard render.block.geometry is Connected(resolve) else {
     return { faces, state: render.block.state, above: None, below: None }
   }
   fn row(height : Int32) -> UInt32 {
-    resolve(face => {
-      let (dx, dy, dz) = face.normal()
-      self.block(x + dx, height + dy, z + dz).internal_id
-    })
+    resolve(face => neighbor(height, face))
   }
   fn adjoining(height : Int32) -> UInt32? {
     guard render.block.inter_cull &&
