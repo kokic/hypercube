@@ -20,7 +20,7 @@ fn GameRuntime::save_snapshot(self : GameRuntime, saved_at : Double) -> String {
 }
 
 ///|
-/// Restore full runtime state from a validated save payload.
+/// The player was constructed with the saved inventory and game mode.
 fn GameRuntime::load_save(
   self : GameRuntime,
   payload : @save.SavePayload,
@@ -34,9 +34,6 @@ fn GameRuntime::load_save(
     vitals=Some(saved_player.vitals()),
     velocity_y=saved_player.velocity_y(),
   )
-  ignore(self.player_runtime.restore_inventory(payload.inventory()))
-  self.hand_action = None
-  self.mining = Released
   for delta in payload.block_deltas() {
     self.chunk_runtime.load_block_delta(delta.x, delta.y, delta.z, delta.id)
   }

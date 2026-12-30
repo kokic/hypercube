@@ -1,9 +1,10 @@
 ///|
-/// Leave the ninth slot empty so a new player can switch to an empty hand.
-fn starting_slots() -> FixedArray[InventoryStack?] {
+fn starting_slots(mode : StartingGameMode) -> FixedArray[InventoryStack?] {
   let slots : FixedArray[InventoryStack?] = FixedArray::make(
     INVENTORY_SLOT_COUNT, None,
   )
+  guard mode is Creative else { return slots }
+  // Leave the ninth slot empty so a creative player can switch to an empty hand.
   for index, name in [
     "stone", "tnt", "classic.oak_log", "grass", "dirt", "sand",
     "sandstone_carved", "torch",

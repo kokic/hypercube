@@ -67,6 +67,9 @@ function normalizeSlot(record) {
     newWorldHeight: Number.isSafeInteger(Number(record.newWorldHeight))
       ? Number(record.newWorldHeight)
       : null,
+    ...(payload === null && Object.hasOwn(record, "newGameMode")
+      ? { newGameMode: record.newGameMode }
+      : {}),
     payload: payload === null || typeof payload === "string" ? payload : undefined,
   };
 }
@@ -116,13 +119,14 @@ async function listSaveSlots() {
     .sort((left, right) => slotActivityTime(right) - slotActivityTime(left));
 }
 
-async function createSaveSlot(name, worldType, worldHeight) {
+async function createSaveSlot(name, worldType, worldHeight, gameMode) {
   const slot = {
     id: makeSaveId(),
     name: typeof name === "string" && name.trim().length > 0 ? name.trim() : "New World",
     createdAt: Date.now(),
     newWorldType: typeof worldType === "string" && worldType.length > 0 ? worldType : null,
     newWorldHeight: Number.isSafeInteger(worldHeight) ? worldHeight : null,
+    ...(gameMode === undefined ? {} : { newGameMode: gameMode }),
     payload: null,
   };
   await runStoreRequest("readwrite", (store) => store.add(slot));
@@ -149,7 +153,9 @@ async function writeSavePayload(slotId, payload) {
     // The stored record may have changed since the menu opened.
     if (!slot || (slot.payload !== null && !parseSavePayload(slot.payload))) return;
     updatedSlot = {
-      ...slot,
+      id: slot.id,
+      name: slot.name,
+      createdAt: slot.createdAt,
       newWorldType: null,
       newWorldHeight: null,
       payload,

@@ -1,11 +1,7 @@
 ///|
-/// How the game client is launched.
-///
-/// `Play` runs a full session (demo entities, save-slot integration).
-/// `Design` runs the developer-only Design world: an empty canvas with
-/// blueprint-only persistence.
 pub(all) enum LaunchMode {
-  Play
+  NewGame(@player.StartingGameMode)
+  Resume(@save.SavePayload)
   Design
 }
 
@@ -14,22 +10,17 @@ pub(all) enum LaunchMode {
 pub fn register_runtime_api(
   world : @level.World,
   chunk_data : Array[UInt32],
-  save : @save.SavePayload?,
-  mob_runtime : @mob.MobRuntime,
   mode : LaunchMode,
 ) -> Unit {
-  let game = GameRuntime::new(world, chunk_data, mob_runtime)
-  if save is Some(payload) {
-    game.load_save(payload)
-  }
+  let game = GameRuntime::new(world, chunk_data, mode)
   register_render_api(game)
   register_world_api(game)
   register_player_api(game)
   register_survival_api(game)
   register_game_tick_api(game)
   match mode {
-    LaunchMode::Play => register_save_api(game)
-    LaunchMode::Design => ()
+    NewGame(_) | Resume(_) => register_save_api(game)
+    Design => ()
   }
   register_command_api(game)
   register_designer_api(game, mode)

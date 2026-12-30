@@ -4,6 +4,7 @@ import {
   listSaveSlots,
   parseSavePayload,
 } from "./save-store.js";
+import { getStartingGameModes } from "../mooncraft-browser/mooncraft-browser.js";
 import {
   getWorldTypeNames,
   defaultWorldTypeName,
@@ -218,7 +219,8 @@ function installStyles() {
       border-color: #49a36f;
     }
 
-    .mc-save-world-type {
+    .mc-save-world-type,
+    .mc-save-game-mode {
       min-height: 38px;
       border: 1px solid rgba(255, 255, 255, 0.16);
       border-radius: 6px;
@@ -245,15 +247,14 @@ function installStyles() {
       outline: none;
     }
 
-    .mc-save-world-height:focus {
+    .mc-save-world-height:focus,
+    .mc-save-world-type:focus,
+    .mc-save-game-mode:focus {
       border-color: #49a36f;
     }
 
-    .mc-save-world-type:focus {
-      border-color: #49a36f;
-    }
-
-    .mc-save-world-type option {
+    .mc-save-world-type option,
+    .mc-save-game-mode option {
       background: #1a2129;
       color: #f6fbfa;
     }
@@ -332,12 +333,14 @@ function installStyles() {
 function createWorldControls(onCreate) {
   const toolbarRight = document.createElement("div");
   toolbarRight.style.display = "flex";
+  toolbarRight.style.flexWrap = "wrap";
   toolbarRight.style.gap = "10px";
   toolbarRight.style.alignItems = "center";
   const heightConfig = infiniteWorldHeightConfig();
 
   const worldTypeSelect = document.createElement("select");
   worldTypeSelect.className = "mc-save-world-type";
+  worldTypeSelect.setAttribute("aria-label", "World type");
   const worldTypes = getWorldTypeNames();
   for (const wt of worldTypes.length > 0 ? worldTypes : [defaultWorldTypeName()]) {
     const option = document.createElement("option");
@@ -354,11 +357,24 @@ function createWorldControls(onCreate) {
   worldHeightInput.max = String(heightConfig.max);
   worldHeightInput.value = String(heightConfig.defaultHeight);
   worldHeightInput.setAttribute("aria-label", "Infinite world height");
-  const syncWorldHeightInput = () => {
+
+  const gameModeSelect = document.createElement("select");
+  gameModeSelect.className = "mc-save-game-mode";
+  gameModeSelect.setAttribute("aria-label", "Starting game mode");
+  const gameModes = getStartingGameModes();
+  for (const mode of gameModes) {
+    const option = document.createElement("option");
+    option.value = mode;
+    option.textContent = mode.charAt(0).toUpperCase() + mode.slice(1);
+    gameModeSelect.append(option);
+  }
+
+  const syncWorldControls = () => {
     worldHeightInput.hidden = worldTypeSelect.value !== "Infinite";
+    gameModeSelect.hidden = worldTypeSelect.value === "Design";
   };
-  worldTypeSelect.addEventListener("change", syncWorldHeightInput);
-  syncWorldHeightInput();
+  worldTypeSelect.addEventListener("change", syncWorldControls);
+  syncWorldControls();
 
   const create = createButton("New Save", "mc-save-new", () => {
     const worldType = isWorldTypeName(worldTypeSelect.value)
@@ -367,9 +383,10 @@ function createWorldControls(onCreate) {
     const height = worldType === "Infinite"
       ? selectedInfiniteWorldHeight(worldHeightInput, heightConfig)
       : null;
-    onCreate(worldType, height, create);
+    const gameMode = gameModeSelect.value === gameModes[0] ? undefined : gameModeSelect.value;
+    onCreate(worldType, height, gameMode, create);
   });
-  toolbarRight.append(worldTypeSelect, worldHeightInput, create);
+  toolbarRight.append(worldTypeSelect, worldHeightInput, gameModeSelect, create);
   return toolbarRight;
 }
 
@@ -501,7 +518,7 @@ async function createSaveMenu({ onOpen }) {
       if (rows.length) restoreRow(rows[Math.min(index, rows.length - 1)]);
     };
 
-    const toolbarRight = createWorldControls((worldType, height, create) => {
+    const toolbarRight = createWorldControls((worldType, height, gameMode, create) => {
       void runAction(async () => {
         // Design persists only blueprints, never a save slot.
         const slot = worldType === "Design"
@@ -513,7 +530,7 @@ async function createSaveMenu({ onOpen }) {
             newWorldHeight: null,
             payload: null,
           }
-          : await createSaveSlot(`World ${slots.length + 1}`, worldType, height);
+          : await createSaveSlot(`World ${slots.length + 1}`, worldType, height, gameMode);
         await launch(slot, () => {
           if (slot.id === null) {
             restoreFocus(() => create.focus());

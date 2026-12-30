@@ -2,7 +2,13 @@ import { loadBlockTextures } from "./block-textures.js";
 import { renderTestChunk } from "./world-renderer.js";
 import { createSaveMenu } from "./save-manager.js";
 import { createSaveWriter } from "./save-store.js";
-import { initializeGlobalConstants, launchGame, launchDesigner } from "../mooncraft-browser/mooncraft-browser.js";
+import {
+  getStartingGameModes,
+  initializeGlobalConstants,
+  launchDesigner,
+  launchNewGame,
+  launchSavedGame,
+} from "../mooncraft-browser/mooncraft-browser.js";
 
 initializeGlobalConstants();
 
@@ -26,12 +32,13 @@ function defaultInfiniteWorldHeight() {
 function launchPlaySession(slot) {
   if (slot.payload !== null) {
     const saved = slot.info;
-    return saved.exists && launchGame(saved.seed, saved.worldType, saved.height, slot.payload);
+    return saved.exists && launchSavedGame(saved.seed, saved.worldType, saved.height, slot.payload);
   }
   const height = slot.newWorldType === "Infinite"
     ? slot.newWorldHeight
     : defaultInfiniteWorldHeight();
-  return Number.isSafeInteger(height) && launchGame(randomWorldSeed(), slot.newWorldType, height, "");
+  const mode = Object.hasOwn(slot, "newGameMode") ? slot.newGameMode : getStartingGameModes()[0];
+  return Number.isSafeInteger(height) && launchNewGame(randomWorldSeed(), slot.newWorldType, height, mode);
 }
 
 function loadBlockGltfModels() {

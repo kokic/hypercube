@@ -51,13 +51,15 @@ and obsolete files.
 
 ### World Type
 
-The `launchGame` browser entry point selects the world type (`browser/main.mbt`):
+Choose a terrain type and **Creative** (default) or **Survival** before clicking
+**New Save**. Survival starts empty-handed. **Open** restores the saved mode
+and inventory. Design worlds use the blueprint editor instead.
 
-```js
-if (!launchGame(seed, "Infinite", height, saveText)) {
-  throw new Error("Cannot restore this world");
-}
-```
+In `browser/main.mbt`, `launchNewGame(seed, worldType, height, gameMode)` takes
+one of the names returned by `getStartingGameModes()`. For an existing save,
+pass the world metadata from `decodeSaveSummary` and the original payload to
+`launchSavedGame(seed, worldType, height, saveText)`. Both return `false` if
+the session cannot be started.
 
 Supported play-world names:
 

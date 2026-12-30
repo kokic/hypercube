@@ -46,49 +46,50 @@ pub fn initialize_global_constants() -> Unit {
 }
 
 ///|
-/// Reject an unrestorable save before creating or publishing any runtime.
-#export_name("launchGame")
-pub fn launch_game(
-  seed : UInt32,
-  world_type_name : String,
-  height : Int32,
-  save_text : String,
-) -> Bool {
-  @client.clear_save_api()
-  if save_text.is_empty() {
-    launch_new_game(seed, world_type_name, height)
-  } else {
-    launch_saved_game(seed, world_type_name, height, save_text)
-  }
+/// The first entry is the default for new worlds without an explicit mode.
+#export_name("getStartingGameModes")
+pub fn get_starting_game_modes() -> FixedArray[String] {
+  @player.starting_game_mode_names()
 }
 
 ///|
-fn launch_new_game(seed : UInt32, name : String, height : Int32) -> Bool {
-  match @level.world_type_from_name(name) {
+#export_name("launchNewGame")
+pub fn launch_new_game(
+  seed : UInt32,
+  world_type_name : String,
+  height : Int32,
+  game_mode : String,
+) -> Bool {
+  @client.clear_save_api()
+  guard @player.StartingGameMode::parse(game_mode) is Some(mode) else { false }
+  match @level.world_type_from_name(world_type_name) {
     None | Some(Design) => false
     Some(Infinite as kind) if kind.resolve_height(height) != height => false
     Some(world_type) => {
       let world = @level.World::new(seed~, world_type~, height~)
-      launch_world(world, None, Play)
+      launch_world(world, NewGame(mode))
       true
     }
   }
 }
 
 ///|
-fn launch_saved_game(
+/// Reject an unrestorable save before creating or publishing any runtime.
+#export_name("launchSavedGame")
+pub fn launch_saved_game(
   expected_seed : UInt32,
   expected_type : String,
   expected_height : Int32,
   text : String,
 ) -> Bool {
+  @client.clear_save_api()
   guard @save.decode_save_payload(text) is Some(save) else { false }
   guard save.matches_world(expected_seed, expected_type, expected_height) else {
     false
   }
   let { seed, world_type, height, .. } = save.world
   let world = @level.World::new(seed~, world_type~, height~)
-  launch_world(world, Some(save), Play)
+  launch_world(world, Resume(save))
   true
 }
 
@@ -99,34 +100,19 @@ fn launch_saved_game(
 pub fn launch_designer() -> Unit {
   @client.clear_save_api()
   let world = @level.World::new(seed=0U, world_type=Design)
-  launch_world(world, None, Design)
+  launch_world(world, Design)
 }
 
 ///|
-/// Decode a serialized save into the summary the save menu and launch path
-/// need. Exported as a module function because it runs before `launchGame`.
+/// The menu reads summaries before a session exists.
 #export_name("decodeSaveSummary")
 pub fn decode_save_summary(text : String) -> @save.SaveSummary? {
   @save.decode_save_summary(text)
 }
 
 ///|
-fn launch_world(
-  world : @level.World,
-  save : @save.SavePayload?,
-  mode : @client.LaunchMode,
-) -> Unit {
+fn launch_world(world : @level.World, mode : @client.LaunchMode) -> Unit {
   let initial_chunk = world.generate_chunk(0, 0, 0)
-  let mob_runtime = @mob.MobRuntime::new()
-  if mode is Play && save is None {
-    mob_runtime.install_default_demo(world)
-  }
   @client.register_gameplay_api(world)
-  @client.register_runtime_api(
-    world,
-    initial_chunk.tile_map,
-    save,
-    mob_runtime,
-    mode,
-  )
+  @client.register_runtime_api(world, initial_chunk.tile_map, mode)
 }

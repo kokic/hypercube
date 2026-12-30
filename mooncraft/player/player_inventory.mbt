@@ -6,16 +6,6 @@ pub fn PlayerRuntime::inventory_snapshot(
 }
 
 ///|
-pub fn PlayerRuntime::restore_inventory(
-  self : PlayerRuntime,
-  snapshot : PlayerInventorySnapshot,
-) -> PlayerInventorySnapshot {
-  self.inventory.restore(snapshot)
-  self.apply_mode(snapshot.game_mode)
-  snapshot
-}
-
-///|
 pub fn PlayerRuntime::set_game_mode(
   self : PlayerRuntime,
   mode : String,

@@ -4,7 +4,6 @@ import {
   "kokic/cubical/ffi",
   "kokic/mooncraft-browser/client",
   "kokic/mooncraft/level",
-  "kokic/mooncraft/mob",
   "kokic/mooncraft/block/genus" @block_genus,
   "kokic/mooncraft/level/save",
   "kokic/mooncraft/chunk",

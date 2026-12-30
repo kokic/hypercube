@@ -69,17 +69,51 @@ struct PlayerInventoryRuntime {
 }
 
 ///|
-pub let game_modes : ReadOnlyArray[String] = [
-  "creative", "survival", "spectator",
-]
+pub(all) enum StartingGameMode {
+  Creative
+  Survival
+}
 
 ///|
-pub fn PlayerInventoryRuntime::new() -> PlayerInventoryRuntime {
+let starting_modes : FixedArray[StartingGameMode] = [Creative, Survival]
+
+///|
+fn StartingGameMode::name(self : StartingGameMode) -> String {
+  match self {
+    Creative => "creative"
+    Survival => "survival"
+  }
+}
+
+///|
+pub fn StartingGameMode::parse(name : String) -> StartingGameMode? {
+  for mode in starting_modes {
+    if mode.name() == name {
+      return Some(mode)
+    }
+  }
+  None
+}
+
+///|
+pub fn starting_game_mode_names() -> FixedArray[String] {
+  starting_modes.map(StartingGameMode::name)
+}
+
+///|
+pub let game_modes : ReadOnlyArray[String] = ReadOnlyArray::from_iter(
+  starting_game_mode_names().iter().concat(Iter::singleton("spectator")),
+)
+
+///|
+pub fn PlayerInventoryRuntime::new(
+  mode : StartingGameMode,
+) -> PlayerInventoryRuntime {
   {
     snapshot: {
-      game_mode: "creative",
+      game_mode: mode.name(),
       selected_hotbar_index: { value: 0, },
-      slots: starting_slots(),
+      slots: starting_slots(mode),
       inventory_open: false,
     },
   }
@@ -123,9 +157,8 @@ fn PlayerInventoryRuntime::set_inventory_open(
 }
 
 ///|
-pub fn PlayerInventoryRuntime::restore(
-  self : PlayerInventoryRuntime,
+pub fn PlayerInventoryRuntime::from_snapshot(
   snapshot : PlayerInventorySnapshot,
-) -> Unit {
-  self.snapshot = snapshot
+) -> PlayerInventoryRuntime {
+  { snapshot, }
 }
