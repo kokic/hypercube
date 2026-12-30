@@ -1,5 +1,6 @@
 ///|
 pub struct HeldMesh {
+  priv model : ItemModelKind
   mesh : @mesh.MeshData
   shader : String
   blend : Bool
@@ -26,6 +27,10 @@ fn FirstPersonRenderer::block(
   if self.blocks.get(name) is Some(held) {
     return held
   }
+  let definition = @block.lookup_by_name(name).unwrap()
+  if definition.item_sprite() is Some(texture) {
+    return self.sprites[texture]
+  }
   let block = @block.render_registry.get_by_name(name).unwrap()
   let (shader, blend) = match block.block.render_pass {
     @engine.RenderPass::Opaque => ("world", false)
@@ -34,7 +39,12 @@ fn FirstPersonRenderer::block(
     @engine.RenderPass::Liquid => ("water", true)
   }
   let held = HeldMesh::{
-    mesh: @ui.build_ui_item_mesh(@block.render_registry, block.internal_id),
+    model: if definition.facing is Horizontal || name == "pumpkin" {
+      Orientable
+    } else {
+      BlockModel
+    },
+    mesh: build_item_block(definition, block),
     shader,
     blend,
   }
@@ -43,46 +53,61 @@ fn FirstPersonRenderer::block(
 }
 
 ///|
+fn FirstPersonRenderer::item_mesh(
+  self : FirstPersonRenderer,
+  target : @item.UseTarget,
+) -> HeldMesh {
+  match target {
+    KnownBlock(name) => self.block(name)
+    KnownItem(item) => self.sprites[item.texture]
+  }
+}
+
+///|
 fn FirstPersonRenderer::projection(
   self : FirstPersonRenderer,
   aspect : Double,
   gait : PlayerGait,
 ) -> @ffi.Float32Array {
-  // Off-axis frustum: anchor the grip near the lower right, scaling with
-  // the shorter side so a narrow viewport never pushes it over the aim ray.
+  // Fit the same 70° hand camera into the lower right of any viewport.
+  // Scaling both pixel axes together preserves perspective even in portrait.
+  let frame_aspect = 16.0 / 9.0
   let projection = @camera.mat4_perspective(
-    @camera.mat4_create(), @math.PI * 0.5, aspect, 0.1, 3.0,
+    @camera.mat4_create(), @math.PI * 70.0 / 180.0, frame_aspect, 0.05, 3.0,
   )
   let m = projection.values()
-  let height = aspect.min(1.0)
-  let width = height / aspect
-  m[0] = width
-  m[5] = height
-  m[8] = -1.0 + (0.76 + 0.08 * gait.amplitude * @math.sin(gait.phase)) * width
-  let bob = 0.045 * gait.amplitude * @math.cos(2.0 * gait.phase)
-  m[9] = 1.0 - (0.46 + bob - 0.65 * self.lower * self.lower) * height
+  let width = (frame_aspect / aspect).min(1.0)
+  let height = (aspect / frame_aspect).min(1.0)
+  m[0] = m[0] * width
+  m[5] = m[5] * height
+  m[8] = width - 1.0
+  m[9] = 1.0 - height
+  // P * T: gait and equipping move the whole grip in camera space,
+  // not the vanishing point or the orientation of individual models.
+  let sway = 0.04 * gait.amplitude * @math.sin(gait.phase)
+  let bob = 0.0225 * gait.amplitude * @math.cos(2.0 * gait.phase)
+  m[12] = m[0] * sway
+  m[13] = m[5] * (bob - 0.65 * self.lower * self.lower)
   projection
 }
 
 ///|
-fn grip_transform(
-  scale : Double,
-  yaw : Double,
-  pitch : Double,
-  roll : Double,
-) -> @ffi.Float32Array {
-  let rotation = @camera.quat_from_yaw_pitch([0.0, 0.0, 0.0, 1.0], yaw, pitch)
-  let half = roll * 0.5
-  ignore(
-    @camera.quat_mul(rotation, rotation, [
-      0.0, 0.0, @math.sin(half), @math.cos(half),
-    ]),
+let first_person_arm_model : @ffi.Float32Array = {
+  // The skin faces +Z, with the inside of its right arm on +X. Turn the
+  // player towards -Z before lifting the fist 30° above horizontal.
+  let raised = @camera.quat_from_yaw_pitch(
+    [0.0, 0.0, 0.0, 1.0], @math.PI, -2.0 * @math.PI / 3.0,
   )
+  // Roll around the arm's own axis, not the camera's viewing axis.
+  let wrist = @camera.quat_from_yaw_pitch(
+    [0.0, 0.0, 0.0, 1.0], -@math.PI / 12.0, 0.0,
+  )
+  let pixel = 1.0 / 16.0
   @camera.mat4_from_trs(
     @camera.mat4_create(),
-    [0.0, 0.0, -1.0],
-    rotation,
-    [scale, scale, scale],
+    [10.0 * pixel, -10.0 * pixel, -6.0 * pixel],
+    @camera.quat_mul(raised, raised, wrist),
+    [pixel, pixel, pixel],
   )
 }
 
@@ -114,30 +139,20 @@ fn FirstPersonRenderer::frame(
   let light = scene.entities.sample_light.map_or(1.0F, sample => {
     sample(eye[0], eye[1], eye[2])
   })
-  let gait = game.gait
-  let projection = self.projection(aspect, gait)
-  let sway = 0.12 * gait.amplitude * @math.sin(gait.phase)
+  let projection = self.projection(aspect, game.gait)
   let (held, model) = match target {
     None => {
       guard scene.skin is Some(texture) else { return None }
-      let primitive = scene.mesh.right_arm
-      let model = grip_transform(0.069, 0.48 + sway, 2.32, 0.0)
-      // The mesh pivots at the shoulder; anchor the wrist instead.
-      let m = model.values()
-      for axis in 0..<3 {
-        m[12 + axis] += 8.0 * m[4 + axis]
+      let arm = @gltf.CutoutPrimitive::{
+        primitive: scene.mesh.right_arm,
+        model: first_person_arm_model,
+        texture,
       }
-      let arm = @gltf.CutoutPrimitive::{ primitive, model, texture }
       return Some(() => draw_arm(arm, projection, light))
     }
-    Some(KnownBlock(name)) =>
-      (self.block(name), grip_transform(0.46, -0.65 + sway, 0.34, 0.0))
-    Some(KnownItem(item)) => {
-      let model = match item.grip {
-        DiagonalTool => grip_transform(0.75, -0.48 + sway, -0.12, 1.06)
-        Upright => grip_transform(0.62, -0.56 + sway, -0.1, 0.12)
-      }
-      (self.sprites[item.texture], model)
+    Some(target) => {
+      let held = self.item_mesh(target)
+      (held, held.model.first_person_transform())
     }
   }
   let mvp = @camera.mat4_mul(projection, projection, model)

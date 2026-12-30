@@ -28,6 +28,12 @@ fn register_render_api(game : GameRuntime) -> Unit {
   )
   @ffi.cast_global_set("mcBuildUiItemMesh", @ui.build_ui_item_mesh)
   let hand = FirstPersonRenderer::new()
+  let sprite_textures = @item.items.map(item => item.texture)
+  for block in @block.blocks {
+    if block.category is Block && block.item_sprite() is Some(texture) {
+      sprite_textures.push(texture)
+    }
+  }
   @ffi.cast_global_set("mcSetHeldSprite", (
     name : String,
     rgba,
@@ -37,7 +43,9 @@ fn register_render_api(game : GameRuntime) -> Unit {
     height,
     layer,
   ) => {
+    guard sprite_textures.contains(name) else { return }
     hand.sprites[name] = {
+      model: Generated,
       mesh: build_held_sprite(rgba, first, stride, width, height, layer),
       shader: "world",
       blend: false,

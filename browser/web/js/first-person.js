@@ -14,7 +14,7 @@ export function createFirstPersonRenderer(gpu, scene, textures, atlas) {
     if (!buffers.has(mesh)) buffers.set(mesh, createBlockBuffers(gpu, textures, mesh));
     gpu.draw(shader, buffers.get(mesh), mesh.count, {
       mvp, params: [3, 4], sun: [0, 0, 0, light], tint,
-    }, atlas, undefined, { blend, cullMode: blend ? "back" : "none" });
+    }, atlas, undefined, { blend });
   }
 
   return (delta, aspect) => window.mcFirstPersonFrame(scene, delta, aspect, drawArm, drawItem);

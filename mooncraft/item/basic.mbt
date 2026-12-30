@@ -10,17 +10,10 @@ fn alloc_item_id() -> @schema.InternalID {
 }
 
 ///|
-pub(all) enum Grip {
-  Upright
-  DiagonalTool
-}
-
-///|
 pub struct Item {
   name : @schema.UniqueID
   id : ItemId
   texture : String
-  grip : Grip
   category : Category
   stackable : Bool
   profile : ItemProfile
@@ -64,9 +57,8 @@ fn Item::create(
   name : @schema.UniqueID,
   category~ : Category = Category::Item,
   profile~ : ItemProfile = generic_profile,
-  grip~ : Grip = Upright,
   stackable~ : Bool = false,
   texture : String,
 ) -> Item {
-  Item::{ name, id: alloc_item_id(), texture, grip, category, stackable, profile, }
+  Item::{ name, id: alloc_item_id(), texture, category, stackable, profile, }
 }

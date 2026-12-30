@@ -41,9 +41,8 @@ async function loadBlockTextures() {
     const r = rects[i];
     const name = texture_names[i];
     const first = (r.y + ATLAS_PAD) * atlasWidth + r.x + ATLAS_PAD;
-    if (name.startsWith("item/")) {
-      window.mcSetHeldSprite(name, rgba, first, atlasWidth, images[i].width, images[i].height, i);
-    } else {
+    window.mcSetHeldSprite(name, rgba, first, atlasWidth, images[i].width, images[i].height, i);
+    if (!name.startsWith("item/")) {
       window.mcSetDebrisPalette(name, rgba, first, atlasWidth, images[i].width, images[i].height);
     }
     rectByIndex.push({

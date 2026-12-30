@@ -7,95 +7,71 @@ fn build_held_sprite(
   height : Int32,
   layer : Int32,
 ) -> @mesh.MeshData {
-  let positions : Array[Float] = []
-  let uvs : Array[Float] = []
-  let colors : Array[Float] = []
+  let mesh = ItemMeshBuilder::new()
   let w = Float::from_int(width)
   let h = Float::from_int(height)
-  let z = 0.5F / w
+  // Generated items occupy z = 7.5..8.5 in the 16-unit model, regardless
+  // of the resolution of the image that supplies their cutout silhouette.
+  let front = 8.5F / 16.0F
+  let back = 7.5F / 16.0F
   fn visible(x : Int32, y : Int32) -> Bool {
     x >= 0 && x < width && y >= 0 && y < height &&
     rgba.get((first + y * stride + x) * 4 + 3) > 0
   }
 
-  // Use image coordinates for both caps. Each wall samples the center of
-  // its solid texel, never the transparent texel across the edge.
-  fn quad(
-    a : (Float, Float, Float),
-    b : (Float, Float, Float),
-    c : (Float, Float, Float),
-    d : (Float, Float, Float),
-    normal : (Int32, Int32, Int32),
-    texel : (Float, Float)?,
-  ) -> Unit {
-    let (nx, ny, nz) = normal
-    let shade = @util.face_shade_scale(nx, ny, nz)
-    let color : Array[Float] = [
-      shade, shade, shade, 1, @util.light_level_scale(15), @util.light_level_scale(0),
-    ]
-    for vertex in [a, b, c, a, c, d] {
-      let (x, y, depth) = vertex
-      let (u, v) = texel.unwrap_or((x, y))
-      positions.push(x - 0.5F)
-      positions.push(0.5F - y)
-      positions.push(depth)
-      uvs.push(u)
-      uvs.push(v)
-      colors.append(color)
-    }
+  fn cap(vertex : @shape.Vertex) -> (Float, Float) {
+    let (x, y, _) = vertex
+    (x, 1.0F - y)
   }
 
-  quad((0, 0, z), (0, 1, z), (1, 1, z), (1, 0, z), (0, 0, 1), None)
-  quad((0, 0, -z), (1, 0, -z), (1, 1, -z), (0, 1, -z), (0, 0, -1), None)
+  mesh.quad(
+    (0, 1, front), (1, 1, front), (1, 0, front), (0, 0, front), PosZ, layer, cap,
+  )
+  mesh.quad(
+    (0, 1, back), (0, 0, back), (1, 0, back), (1, 1, back), NegZ, layer, cap,
+  )
   for y in 0..<height {
-    let top = Float::from_int(y) / h
-    let bottom = Float::from_int(y + 1) / h
+    let top = 1.0F - Float::from_int(y) / h
+    let bottom = 1.0F - Float::from_int(y + 1) / h
     for x in 0..<width {
       if !visible(x, y) {
         continue
       }
       let left = Float::from_int(x) / w
       let right = Float::from_int(x + 1) / w
-      let center = ((left + right) * 0.5F, (top + bottom) * 0.5F)
+      // Sample inside the opaque texel, never on a transparent boundary.
+      let center = ((left + right) * 0.5F, 1.0F - (top + bottom) * 0.5F)
       fn wall(
         x0 : Float,
         y0 : Float,
         x1 : Float,
         y1 : Float,
-        nx : Int32,
-        ny : Int32,
+        face : @shape.FaceName,
       ) -> Unit {
-        quad(
-          (x0, y0, z),
-          (x1, y1, z),
-          (x1, y1, -z),
-          (x0, y0, -z),
-          (nx, ny, 0),
-          Some(center),
+        mesh.quad(
+          (x0, y0, front),
+          (x0, y0, back),
+          (x1, y1, back),
+          (x1, y1, front),
+          face,
+          layer,
+          _ => center,
         )
       }
 
       if !visible(x, y - 1) {
-        wall(left, top, right, top, 0, 1)
+        wall(left, top, right, top, PosY)
       }
       if !visible(x + 1, y) {
-        wall(right, top, right, bottom, 1, 0)
+        wall(right, top, right, bottom, PosX)
       }
       if !visible(x, y + 1) {
-        wall(right, bottom, left, bottom, 0, -1)
+        wall(right, bottom, left, bottom, NegY)
       }
       if !visible(x - 1, y) {
-        wall(left, bottom, left, top, -1, 0)
+        wall(left, bottom, left, top, NegX)
       }
     }
   }
-  let count = positions.length() / 3
-  @mesh.MeshData::{
-    positions,
-    uvs,
-    layers: Array::make(count, Float::from_int(layer)),
-    colors,
-    normals: [],
-    count,
-  }
+  mesh.finish()
 }

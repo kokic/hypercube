@@ -21,22 +21,6 @@ pub struct UiItemView {
 }
 
 ///|
-fn is_torch_shape(shape : @block.Shape) -> Bool {
-  shape is @block.Shape::Torch ||
-  shape is @block.Shape::RedstoneTorch ||
-  shape is @block.Shape::RedstoneTorchClassic
-}
-
-///|
-fn shape_tag(shape : @block.Shape) -> String {
-  if is_torch_shape(shape) {
-    "torch"
-  } else {
-    "normal"
-  }
-}
-
-///|
 fn pick_side(faces : @block.TextureNames) -> String {
   match faces {
     { pos_x: Some(name), .. } => name
@@ -63,8 +47,8 @@ pub fn block_to_ui_item(block : @block.Block) -> UiItemView {
     "normal"
   }
   let missing = texture_or_fallback("")
-  if is_torch_shape(block.shape) {
-    let tex = texture_or_fallback(block.faces.pos_x.unwrap_or(""))
+  if block.item_sprite() is Some(name) {
+    let tex = UiTexture::{ name, }
     UiItemView::{
       name: block.name,
       shape: "torch",
@@ -80,7 +64,7 @@ pub fn block_to_ui_item(block : @block.Block) -> UiItemView {
     let faces = block.faces
     UiItemView::{
       name: block.name,
-      shape: shape_tag(block.shape),
+      shape: "normal",
       kind: "block",
       material: material_tag,
       category: block.category.tag(),

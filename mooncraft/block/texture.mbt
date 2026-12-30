@@ -11,6 +11,13 @@ pub struct TextureNames {
 }
 
 ///|
+/// Torches use their block texture as a generated item rather than the
+/// standing or wall-mounted geometry used after placement.
+pub fn Block::item_sprite(self : Block) -> String? {
+  if self.shape.is_torch() { self.faces.pos_x } else { None }
+}
+
+///|
 pub fn TextureNames::all(self : TextureNames) -> FixedArray[String?] {
   [self.pos_x, self.neg_x, self.pos_y, self.neg_y, self.pos_z, self.neg_z]
 }

@@ -6,6 +6,7 @@ import {
   "kokic/cubical/ffi/webgpu",
   "kokic/cubical/mesh",
   "kokic/cubical/block" @engine,
+  "kokic/cubical/block/shape",
   "kokic/mooncraft/block",
   "kokic/mooncraft/player",
   "kokic/mooncraft/command",
