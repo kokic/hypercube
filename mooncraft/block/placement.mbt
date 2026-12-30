@@ -13,7 +13,7 @@ pub fn placement_material(id : @schema.InternalID) -> @item.UseTarget? {
 }
 
 ///|
-/// Full-face attachments are checked against the final wall, floor or ceiling
+/// Attachments are checked against the final wall, floor or ceiling
 /// by the same edit planner that handles blueprints and support changes.
 pub fn Block::placed_id(
   self : Block,
@@ -43,8 +43,8 @@ pub fn Block::placed_id(
       self.state
     }
     shape if shape.is_torch() => {
-      guard torch_placement(support, face) is Some(state) else { return None }
-      state
+      guard @genus.TorchMount::from_face(face) is Some(mount) else { return None }
+      mount.state
     }
     _ => self.facing_state(face, pos, player_pos)
   }

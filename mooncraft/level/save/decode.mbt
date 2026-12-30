@@ -58,7 +58,9 @@ pub fn decode_save_payload(text : String) -> SavePayload? {
         guard !doors.contains(key) else { return None }
         doors[key] = door
       }
-      if block.attachment() is Some(fixture) {
+      // A saved torch can outlive a previously mined wall. It is still
+      // collectible; enforce its support on placement, not on world load.
+      if block.attachment() is Some(fixture) && !(fixture is MountedTorch(_)) {
         let { x, y, z, .. } = delta
         let key = block_key(x, y, z)
         let pos = fixture.support(@schema.BlockPos(x, y, z))

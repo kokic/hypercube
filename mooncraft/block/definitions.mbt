@@ -327,30 +327,6 @@ fn create_lantern_group() -> Array[Block] {
 }
 
 ///|
-fn create_torch(
-  base : String,
-  state : UInt32,
-  faces : FixedArray[String],
-  shape : Shape,
-  id : BlockId,
-  luminance~ : Int32 = 0,
-  category~ : @item.Category = @item.Block,
-) -> Block {
-  Block::unsafe_create_with_specified_id(
-    @genus.Torch::unique_name(base, state),
-    occlusion_cull=false,
-    opacity=0,
-    alpha_mode=AlphaMode::Cutout,
-    luminance~,
-    state~,
-    shape~,
-    category~,
-    faces,
-    id,
-  )
-}
-
-///|
 fn create_torch_group(
   base : String,
   faces : FixedArray[String],
@@ -358,13 +334,21 @@ fn create_torch_group(
   luminance~ : Int32 = 0,
 ) -> Array[Block] {
   let id = alloc_block_id()
-  [
-    create_torch(base, 0, faces, shape, id, luminance~),
-    create_torch(base, 1, faces, shape, id, luminance~, category=@item.None),
-    create_torch(base, 2, faces, shape, id, luminance~, category=@item.None),
-    create_torch(base, 3, faces, shape, id, luminance~, category=@item.None),
-    create_torch(base, 4, faces, shape, id, luminance~, category=@item.None),
-  ]
+  Array::makei(@genus.torch_mounts.length(), i => {
+    let mount = @genus.torch_mounts[i]
+    Block::unsafe_create_with_specified_id(
+      mount.unique_name(base),
+      faces,
+      id,
+      state=mount.state,
+      shape~,
+      category=if mount.face is PosY { @item.Block } else { @item.None },
+      occlusion_cull=false,
+      opacity=0,
+      alpha_mode=AlphaMode::Cutout,
+      luminance~,
+    )
+  })
 }
 
 ///|

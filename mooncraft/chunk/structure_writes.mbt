@@ -22,6 +22,7 @@ fn unsupported(fixture : @block.Attachment) -> BlockEditError {
     Wheat => UnsupportedWheat
     Door => Door(Unsupported)
     StandingLantern | HangingLantern => UnsupportedLantern
+    MountedTorch(_) => UnsupportedTorch
     WallMount(_) => UnsupportedWallMount
   }
 }
@@ -37,6 +38,8 @@ fn ChunkRuntime::each_attachment(
   for face in @geometry.faces {
     let pos = face.name.neighbor(support)
     let { x, y, z } = pos
+    // Overrides outside the playable span are retained but never materialize.
+    guard self.world.can_edit_block(x, y, z) else { continue }
     let key = chunk_key_by_world(self.chunk_size, x, y, z)
     guard self.edits.chunks.get(key) is Some(changes) &&
       changes.get(block_edit_key(x, y, z)) is Some(delta) &&

@@ -2,24 +2,40 @@
 pub type Torch
 
 ///|
-pub fn Torch::unique_name(base : String, state : UInt32) -> String {
-  match state {
-    1 => "\{base}:north"
-    2 => "\{base}:south"
-    3 => "\{base}:west"
-    4 => "\{base}:east"
-    _ => "\{base}"
+pub struct TorchMount {
+  state : UInt32
+  face : @shape.FaceName
+}
+
+///|
+/// In saved state order. The face normal points away from the support,
+/// whereas the variant name identifies the side occupied by that support.
+pub let torch_mounts : ReadOnlyArray[TorchMount] = {
+  let faces : ReadOnlyArray[@shape.FaceName] = [PosY, PosZ, NegZ, PosX, NegX]
+  ReadOnlyArray::makei(faces.length(), i => {
+    { state: i.reinterpret_as_uint(), face: faces[i] }
+  })
+}
+
+///|
+pub fn TorchMount::unique_name(self : TorchMount, base : String) -> String {
+  match self.face {
+    PosZ => "\{base}:north"
+    NegZ => "\{base}:south"
+    PosX => "\{base}:west"
+    NegX => "\{base}:east"
+    _ => base
   }
 }
 
 ///|
-pub fn Torch::state_from_face(face : @shape.FaceName) -> UInt32 {
-  match face {
-    @shape.FaceName::PosZ => 1
-    @shape.FaceName::NegZ => 2
-    @shape.FaceName::PosX => 3
-    @shape.FaceName::NegX => 4
-    _ => 0
+pub fn TorchMount::from_face(face : @shape.FaceName) -> TorchMount? {
+  for mount in torch_mounts {
+    if mount.face.index() == face.index() {
+      break Some(mount)
+    }
+  } nobreak {
+    None
   }
 }
 

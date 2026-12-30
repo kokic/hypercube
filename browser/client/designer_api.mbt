@@ -121,6 +121,7 @@ fn GameRuntime::load_blueprint_into_world(
     Err(OccupiedContainer) => Err(@chunk.OCCUPIED_CONTAINER_HINT)
     Err(Door(error)) => Err(error.to_string())
     Err(UnsupportedLantern) => Err(@chunk.LANTERN_SUPPORT_HINT)
+    Err(UnsupportedTorch) => Err(@chunk.TORCH_SUPPORT_HINT)
     Err(UnsupportedWallMount) => Err(@chunk.WALL_MOUNT_SUPPORT_HINT)
     Err(UnsupportedWheat) => Err(@chunk.WHEAT_SUPPORT_HINT)
   }

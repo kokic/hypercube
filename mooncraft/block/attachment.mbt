@@ -30,6 +30,7 @@ pub enum Attachment {
   Door
   StandingLantern
   HangingLantern
+  MountedTorch(@genus.TorchMount)
   WallMount(@genus.HorizontalFacing)
 }
 
@@ -39,6 +40,8 @@ pub fn Block::attachment(self : Block) -> Attachment? {
     Plant(WheatShoot | WheatSprout | WheatHead | RipeWheat) => Some(Wheat)
     Door(panel) if !panel.is_upper => Some(Door)
     Lantern => Some(if self.state == 1 { HangingLantern } else { StandingLantern })
+    shape if shape.is_torch() =>
+      Some(MountedTorch(@genus.torch_mounts[self.state.reinterpret_as_int()]))
     Ladder(direction) | Trapdoor({ direction, .. }) => Some(WallMount(direction))
     _ => None
   }
@@ -55,6 +58,7 @@ pub fn Attachment::face(self : Attachment) -> @shape.FaceName {
   match self {
     Wheat | Door | StandingLantern => PosY
     HangingLantern => NegY
+    MountedTorch(mount) => mount.face
     WallMount(direction) => direction.face()
   }
 }
@@ -84,20 +88,15 @@ pub fn Attachment::supported_by(
 ) -> Bool {
   match self {
     Wheat => is_farmland(id)
+    MountedTorch(mount) => {
+      guard lookup_by_internal_id(id) is Some(support) && !support.shape.is_torch() else {
+        false
+      }
+      // A fence post covers the foot of a standing torch, not a full face.
+      support.covers_face(mount.face, @genus.Torch::shape_box_by_state(mount.state))
+    }
     _ => has_full_face(id, self.face())
   }
-}
-
-///|
-fn torch_placement(
-  support_id : @schema.InternalID,
-  face : @shape.FaceName,
-) -> UInt32? {
-  guard !(face is NegY) && lookup_by_internal_id(support_id) is Some(support) &&
-    !support.shape.is_torch() else { None }
-  let state = @genus.Torch::state_from_face(face)
-  guard support.covers_face(face, @genus.Torch::shape_box_by_state(state)) else { None }
-  Some(state)
 }
 
 ///|
