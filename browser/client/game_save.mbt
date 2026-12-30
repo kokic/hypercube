@@ -41,13 +41,18 @@ fn GameRuntime::load_save(
     self.player_runtime.entity_radius + 1.0
   }
   self.chunk_runtime.prepare_collision_columns(pos[0], pos[2], radius)
+  let structure_air = self.world.take_structure_air()
   guard self.player_runtime.restore(
+    self.world,
     pos,
     saved.yaw(),
     saved.pitch(),
     saved.vitals(),
     saved.velocity_y(),
     boating~,
+    filled_air=(x, y, z) =>
+      structure_air(x, y, z) && !self.chunk_runtime.has_block_edit(x, y, z),
+    prepare=site => self.chunk_runtime.prepare_landing(self.player_runtime, site),
   ) else { return false }
   self.player_runtime.set_camp_spawn(saved.camp_spawn())
   self.mob_runtime.restore_entities(payload.entities())

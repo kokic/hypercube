@@ -83,14 +83,33 @@ pub fn BlockInteraction::obstruction(
       None => self.block_at(pos).unwrap_or(@schema.AIR_ID)
     }
   }
+  self.body_overlap(after, changed=pos => writes.contains((pos.x, pos.y, pos.z)))
+}
+
+///|
+/// A restored body may overlap any existing block, not just a changed cell
+/// or a connection affected by its neighbor.
+pub fn BlockInteraction::embedded(self : BlockInteraction) -> Bool {
+  self.player_pos.length() >= 3 &&
+  self.body_overlap(pos => self.block_at(pos).unwrap_or(@schema.AIR_ID)) is Some(_)
+}
+
+///|
+fn BlockInteraction::body_overlap(
+  self : BlockInteraction,
+  after : (@schema.BlockPos) -> @schema.InternalID,
+  changed? : (@schema.BlockPos) -> Bool,
+) -> @block.Shape? {
   let p = self.player_pos
   let r = self.entity_radius
   for x in (p[0] - r).floor().to_int()..<(p[0] + r).ceil().to_int() {
     for y in p[1].floor().to_int()..<(p[1] + self.entity_height).ceil().to_int() {
       for z in (p[2] - r).floor().to_int()..<(p[2] + r).ceil().to_int() {
         let pos = @schema.BlockPos(x, y, z)
-        guard @block.lookup_by_internal_id(after(pos)) is Some(block) &&
-          (block.is_connected() || writes.contains((x, y, z))) else { continue }
+        guard @block.lookup_by_internal_id(after(pos)) is Some(block) else { continue }
+        if changed is Some(written) && !block.is_connected() && !written(pos) {
+          continue
+        }
         let bounds = block.bounds(face => after(face.neighbor(pos)))
         guard bounds.fits(p, self.entity_height, r, x, y, z) else {
           return Some(block.shape)

@@ -122,12 +122,15 @@ pub fn PlayerRuntime::add_look_intent(
 ///|
 pub fn PlayerRuntime::restore(
   self : PlayerRuntime,
+  world : @level.World,
   position : Array[Double],
   yaw : Double,
   pitch : Double,
   vitals : Vitals,
   velocity_y : Double,
   boating~ : Bool,
+  filled_air~ : (Int32, Int32, Int32) -> Bool,
+  prepare~ : (@schema.BlockPos) -> Bool,
 ) -> Bool {
   self.position = position
   self.yaw = yaw
@@ -139,11 +142,30 @@ pub fn PlayerRuntime::restore(
   self.injury = None
   self.vitals = vitals
   if boating {
-    guard self.can_resume_skiff() else { return false }
-    self.sit_in_skiff()
+    match self.saved_berth(filled_air~) {
+      Invalid => return false
+      Clear => {
+        self.sit_in_skiff()
+        return true
+      }
+      BlockedByTerrain =>
+        if self.nearby_berth(prepare) is Some(berth) {
+          self.position = berth
+          self.sit_in_skiff()
+          return true
+        }
+    }
   } else {
     self.refresh_posture()
+    if vitals.dead || self.inventory.snapshot.game_mode == "spectator" ||
+      !self.interaction(world).embedded() {
+      return true
+    }
   }
+  guard self.nearby_landing(world, prepare) is Some(site) else { return false }
+  self.position = site.position
+  self.velocity_y = 0.0
+  self.refresh_posture()
   true
 }
 

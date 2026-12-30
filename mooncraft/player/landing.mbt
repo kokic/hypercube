@@ -55,6 +55,68 @@ fn PlayerRuntime::stand_on(
 }
 
 ///|
+/// Bound recovery to the local terrain. The world spawn surface may be far
+/// away or many floors above a player who saved underground.
+const RECOVERY_RADIUS : Int32 = @level.CHUNK_X_SIZE / 2
+
+///|
+fn PlayerRuntime::nearby_berth(
+  self : PlayerRuntime,
+  prepare : (@schema.BlockPos) -> Bool,
+) -> Array[Double]? {
+  let hull = self.skiff_collider()
+  let x = self.position[0].floor().to_int()
+  let y = self.position[1]
+  let z = self.position[2].floor().to_int()
+  for distance in 0..<=RECOVERY_RADIUS {
+    for dx in -distance..<=distance {
+      let remaining = distance - dx.abs()
+      for dz in -remaining..<=remaining {
+        guard dz.abs() == remaining else { continue }
+        let cell = @schema.BlockPos(x + dx, y.floor().to_int(), z + dz)
+        guard prepare(cell) else { continue }
+        let pos = [cell.x.to_double() + 0.5, y, cell.z.to_double() + 0.5]
+        if hull.skiff_berth(pos) is Clear {
+          return Some(pos)
+        }
+      }
+    }
+  }
+  None
+}
+
+///|
+fn PlayerRuntime::nearby_landing(
+  self : PlayerRuntime,
+  world : @level.World,
+  prepare : (@schema.BlockPos) -> Bool,
+) -> SpawnLanding? {
+  let x = self.position[0].floor().to_int()
+  let y = self.position[1].round().to_int() - 1
+  let z = self.position[2].floor().to_int()
+  // Count vertical distance too, so a nearby doorway beats a distant roof.
+  for distance in 0..<=RECOVERY_RADIUS {
+    for dx in -distance..<=distance {
+      let remaining = distance - dx.abs()
+      for dz in -remaining..<=remaining {
+        let dy = remaining - dz.abs()
+        for wy in [y + dy, y - dy] {
+          let support = @schema.BlockPos(x + dx, wy, z + dz)
+          if prepare(support) && self.support_height(support) is Some(feet) &&
+            self.stand_on(world, support, feet) is Some(site) {
+            return Some(site)
+          }
+          if dy == 0 {
+            break
+          }
+        }
+      }
+    }
+  }
+  None
+}
+
+///|
 /// Binding requires clear space on the cot itself. Only respawning may
 /// load and try the four adjoining columns when that space is obstructed.
 pub fn PlayerRuntime::camp_landing(

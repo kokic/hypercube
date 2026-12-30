@@ -38,17 +38,29 @@ fn ChunkRuntime::world_landing(
 }
 
 ///|
+/// A fence or pane touching a landing can connect across the column edge.
+pub fn ChunkRuntime::prepare_landing(
+  self : ChunkRuntime,
+  player : @player.PlayerRuntime,
+  pos : @schema.BlockPos,
+) -> Bool {
+  guard can_stream_spawn(pos) && self.world.contains_y(pos.y) else { false }
+  self.prepare_collision_columns(
+    pos.x.to_double() + 0.5,
+    pos.z.to_double() + 0.5,
+    (player.entity_radius + 1.0).max(@player.SKIFF_RADIUS),
+  )
+  true
+}
+
+///|
 pub fn ChunkRuntime::respawn_player(
   self : ChunkRuntime,
   player : @player.PlayerRuntime,
 ) -> Result[String, String] {
   let camp = player.camp_spawn()
   fn prepare(pos : @schema.BlockPos) -> Bool {
-    guard can_stream_spawn(pos) && self.world.contains_y(pos.y) else { false }
-    self.prepare_collision_columns(
-      pos.x.to_double() + 0.5, pos.z.to_double() + 0.5, player.entity_radius,
-    )
-    true
+    self.prepare_landing(player, pos)
   }
   if camp is Some(pos) && prepare(pos) &&
     player.camp_landing(self.world, pos, prepare_side=prepare) is Some(site) {

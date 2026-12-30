@@ -86,7 +86,9 @@ pub fn launch_saved_game(
     false
   }
   let { seed, world_type, height, .. } = save.world
-  let world = @level.World::new(seed~, world_type~, height~)
+  let world = @level.World::new(
+    seed~, world_type~, height~, trace_structures=save.player().is_boating(),
+  )
   launch_world(world, Resume(save))
 }
 

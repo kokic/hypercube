@@ -45,24 +45,42 @@ fn PlayerCollider::skiff_cell(
 }
 
 ///|
-/// A swept face only visits newly entered cells. Recheck the starting volume
-/// as edits can also remove water or block the skiff while it is stationary.
-fn PlayerCollider::skiff_clear(
+priv enum SkiffBerth {
+  Clear
+  BlockedByTerrain
+  Invalid
+}
+
+///|
+/// A saved ride requires the entire water footprint. An obstruction must
+/// be traced to a structure filling air, not inferred from water below it.
+fn PlayerCollider::skiff_berth(
   self : PlayerCollider,
   pos : Array[Double],
-) -> Bool {
+  filled_air? : (Int32, Int32, Int32) -> Bool,
+) -> SkiffBerth {
   let (x0, x1) = self.span(pos, 0)
   let (y0, y1) = self.span(pos, 1)
   let (z0, z1) = self.span(pos, 2)
   let water_y = y0.floor().to_int()
+  let mut berth = Clear
   for x in x0.floor().to_int()..<x1.ceil().to_int() {
     for z in z0.floor().to_int()..<z1.ceil().to_int() {
       for y in water_y..<y1.ceil().to_int() {
-        guard self.skiff_cell(x, y, z, water_y) else { return false }
+        if self.skiff_cell(x, y, z, water_y) {
+          continue
+        }
+        guard y > water_y && filled_air is Some(filled) && filled(x, y, z) &&
+          @level.get_block_id(self.chunk_map, self.size, x, y, z)
+          .bind(@block.lookup_by_internal_id) is Some(block) &&
+          !(block.shape is Liquid) else {
+          return Invalid
+        }
+        berth = BlockedByTerrain
       }
     }
   }
-  true
+  berth
 }
 
 ///|
@@ -164,7 +182,7 @@ fn PlayerRuntime::board_skiff(
     hit.block.z.to_double() + z.to_double(),
   ]
   guard self.can_reach_skiff(target) &&
-    self.skiff_collider().skiff_clear(target) else { return false }
+    self.skiff_collider().skiff_berth(target) is Clear else { return false }
   self.position = target
   self.sit_in_skiff()
   true
@@ -174,10 +192,18 @@ fn PlayerRuntime::board_skiff(
 /// A terrain edit can invalidate a stationary hull between ticks. Check the
 /// same berth before writing a ride and before letting it suspend gravity.
 pub fn PlayerRuntime::can_resume_skiff(self : PlayerRuntime) -> Bool {
+  self.saved_berth() is Clear
+}
+
+///|
+fn PlayerRuntime::saved_berth(
+  self : PlayerRuntime,
+  filled_air? : (Int32, Int32, Int32) -> Bool,
+) -> SkiffBerth {
   let y = self.position[1]
-  self.can_use_skiff() && !self.flying && self.velocity_y == 0.0 &&
-  y == y.floor() + @genus.LIQUID_MAX_Y.to_double() &&
-  self.skiff_collider().skiff_clear(self.position)
+  guard self.can_use_skiff() && !self.flying && self.velocity_y == 0.0 &&
+    y == y.floor() + @genus.LIQUID_MAX_Y.to_double() else { return Invalid }
+  self.skiff_collider().skiff_berth(self.position, filled_air?)
 }
 
 ///|
@@ -229,7 +255,7 @@ fn PlayerRuntime::skiff_motion(
 ) -> PlayerMotion? {
   let hull = self.skiff_collider()
   let pos = self.position
-  guard hull.skiff_clear(pos) else { return None }
+  guard hull.skiff_berth(pos) is Clear else { return None }
   let speed = skiff.steer(self.move_intent, self.yaw, delta)
   let water_y = pos[1].floor().to_int()
   let dx = speed.vx * delta

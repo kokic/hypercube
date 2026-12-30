@@ -6,6 +6,7 @@ pub struct World {
   noise : @util.PerlinNoise
   terrain_noise : TerrainNoiseRouter
   priv pending_tree_blocks : @hashmap.HashMap[String, Array[BlockPlacement]]
+  priv mut structure_air : Map[(Int32, Int32, Int32), Bool]?
   priv mut clock_ticks : Double
   priv mut weather_mode : WeatherMode
 }
@@ -15,6 +16,7 @@ pub fn World::new(
   seed~ : UInt32 = @env.now().to_uint(),
   world_type~ : WorldType = WorldType::PreClassic,
   height~ : Int32 = INFINITE_WORLD_DEFAULT_HEIGHT,
+  trace_structures~ : Bool = false,
 ) -> World {
   let noise = @util.PerlinNoise::new(seed~)
   let terrain_noise = TerrainNoiseRouter::new(seed)
@@ -25,9 +27,21 @@ pub fn World::new(
     noise,
     terrain_noise,
     pending_tree_blocks: @hashmap.HashMap([]),
+    structure_air: if trace_structures { Some(Map([])) } else { None },
     clock_ticks: DAY_TICKS.to_double() / 4.0,
     weather_mode: Natural(None),
   }
+}
+
+///|
+/// Only the initial collision columns need provenance. Later streaming must
+/// neither change this answer nor retain a growing history of structure writes.
+pub fn World::take_structure_air(
+  self : World,
+) -> (Int32, Int32, Int32) -> Bool {
+  let captured = self.structure_air
+  self.structure_air = None
+  (x, y, z) => captured is Some(cells) && cells.get((x, y, z)) == Some(true)
 }
 
 ///|
