@@ -50,9 +50,3 @@ let shovel_profile : ItemProfile = {
   ..mining_profile(Shovel),
   use_on_action: shovel_use_on,
 }
-
-///|
-let apple_profile : ItemProfile = {
-  ..generic_profile,
-  food: Some({ nutrition: 4.0, saturation: 2.4 }),
-}

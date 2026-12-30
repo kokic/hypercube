@@ -6,21 +6,19 @@ pub struct SmeltingRecipe {
 }
 
 ///|
-fn SmeltingRecipe::new(
-  material : String,
-  product : String,
-  count~ : Int32 = 1,
-) -> SmeltingRecipe {
-  {
-    material: InventoryStack::new(material, Block),
-    product: InventoryStack::new(product, Block, count~),
-  }
-}
-
-///|
 pub let smelting_recipes : ReadOnlyArray[SmeltingRecipe] = [
-  SmeltingRecipe::new("sand", "glass"),
-  SmeltingRecipe::new("clay", "bricks", count=2),
+  {
+    material: InventoryStack::new("sand", Block),
+    product: InventoryStack::new("glass", Block),
+  },
+  {
+    material: InventoryStack::new("clay", Block),
+    product: InventoryStack::new("bricks", Block, count=2),
+  },
+  {
+    material: InventoryStack::new(@item.SALMON, Item),
+    product: InventoryStack::new(@item.COOKED_SALMON, Item),
+  },
 ]
 
 ///|

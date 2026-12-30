@@ -2,7 +2,10 @@
 pub const FISHING_ROD : @schema.UniqueID = "fishing_rod"
 
 ///|
-const SALMON : @schema.UniqueID = "salmon"
+pub const SALMON : @schema.UniqueID = "salmon"
+
+///|
+pub const COOKED_SALMON : @schema.UniqueID = "cooked_salmon"
 
 ///|
 pub const CAST_ROD_TEXTURE : String = "item/fishing_rod_cast"

@@ -1,17 +1,19 @@
 ///|
+fn Item::food(name : @schema.UniqueID, food : Food) -> Item {
+  Item::create(
+    name,
+    "item/" + name,
+    profile={ ..generic_profile, food: Some(food), },
+    stackable=true,
+  )
+}
+
+///|
 pub let items : Array[Item] = [
   Item::create("iron_shovel", "item/iron_shovel", profile=shovel_profile),
   ..bucket_items(),
-  Item::create("apple", "item/apple", profile=apple_profile, stackable=true),
-  Item::create(
-    "sweet_berries",
-    "item/sweet_berries",
-    profile={
-      ..generic_profile,
-      food: Some({ nutrition: 2.0, saturation: 1.0, }),
-    },
-    stackable=true,
-  ),
+  Item::food("apple", { nutrition: 4.0, saturation: 2.4, }),
+  Item::food("sweet_berries", { nutrition: 2.0, saturation: 1.0, }),
   Item::create(
     "iron_pickaxe",
     "item/iron_pickaxe",
@@ -23,15 +25,8 @@ pub let items : Array[Item] = [
     ..generic_profile,
     include_liquid: true,
   }),
-  Item::create(
-    SALMON,
-    "item/" + SALMON,
-    profile={
-      ..generic_profile,
-      food: Some({ nutrition: 3.0, saturation: 2.0, }),
-    },
-    stackable=true,
-  ),
+  Item::food(SALMON, { nutrition: 3.0, saturation: 2.0, }),
+  Item::food(COOKED_SALMON, { nutrition: 6.0, saturation: 4.0, }),
 ]
 
 ///|
