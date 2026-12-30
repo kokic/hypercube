@@ -32,7 +32,7 @@ pub fn PlayerRuntime::try_eat_selected(self : PlayerRuntime) -> Bool {
     self.vitals.eat(food) is Some(fed) else {
     false
   }
-  guard self.inventory.consume_selected() else { false }
+  guard self.take_selected() is Some(_) else { false }
   self.vitals = fed
   true
 }

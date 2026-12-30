@@ -59,7 +59,7 @@ fn GameRuntime::apply_use_on_action(
     self.chunk_runtime.mark_block_changed(pos.x, pos.y, pos.z)
     let kind : HandActionKind = match change.result {
       Placed(added~, face~) => {
-        ignore(self.player_runtime.consume_selected())
+        ignore(self.player_runtime.take_selected())
         self.emit_placement_dust(
           added,
           pos,

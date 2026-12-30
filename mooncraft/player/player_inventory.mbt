@@ -132,11 +132,6 @@ pub fn PlayerRuntime::interact_storage(
 }
 
 ///|
-pub fn PlayerRuntime::consume_selected(self : PlayerRuntime) -> Bool {
-  self.inventory.consume_selected()
-}
-
-///|
 pub fn PlayerRuntime::set_inventory_open(
   self : PlayerRuntime,
   open : Bool,

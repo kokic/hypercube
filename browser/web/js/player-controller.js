@@ -60,6 +60,10 @@ function createPlayerController({
       typeof window.mcTogglePlayerFlight === "function") {
       window.mcTogglePlayerFlight();
     }
+    if (key === "KeyQ" && !event.ctrlKey && !event.metaKey && !event.altKey &&
+      !event.shiftKey && !event.isComposing && !event.defaultPrevented) {
+      window.mcDropSelected();
+    }
   };
 
   const onMouseMove = (event) => {
