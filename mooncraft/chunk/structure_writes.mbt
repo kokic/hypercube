@@ -37,7 +37,7 @@ fn ChunkRuntime::each_attachment(
   for face in @geometry.faces {
     let pos = face.name.neighbor(support)
     let { x, y, z } = pos
-    let key = @level.BlockAddress::new(self.chunk_size, x, y, z).chunk_key()
+    let key = chunk_key_by_world(self.chunk_size, x, y, z)
     guard self.edits.chunks.get(key) is Some(changes) &&
       changes.get(block_edit_key(x, y, z)) is Some(delta) &&
       @block.lookup_by_name(delta.id) is Some(block) &&

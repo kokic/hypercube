@@ -16,11 +16,3 @@ fn chunk_key_by_world(
     @util.floor_div(wz, size),
   )
 }
-
-///|
-fn chunk_column_key_by_world(size : Int32, wx : Int32, wz : Int32) -> String {
-  @level.chunk_column_key_by_chunk_xz(
-    @util.floor_div(wx, size),
-    @util.floor_div(wz, size),
-  )
-}

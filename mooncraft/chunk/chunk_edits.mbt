@@ -1,15 +1,18 @@
 ///|
 /// Only called after preflight has resolved structures and occupied containers.
 /// A canvas reset can also discard overrides in non-resident columns.
-fn ChunkRuntime::commit_block_id(self : ChunkRuntime, write : BlockWrite) -> Bool {
+fn ChunkRuntime::commit_block_id(
+  self : ChunkRuntime,
+  write : BlockWrite,
+) -> @level.BlockAddress? {
   let { x, y, z, id, } = write
   let address = @level.BlockAddress::new(self.chunk_size, x, y, z)
-  guard self.chunk_map.get(address.chunk_key()) is Some(data) else { false }
+  guard self.chunk_map.get(address.chunk_key()) is Some(data) else { None }
   let index = address.index(self.chunk_size)
-  guard data[index] != id else { false }
+  guard data[index] != id else { None }
   data[index] = id
   @ffi.notify_block_changed(x, y, z, id)
-  true
+  Some(address)
 }
 
 ///|
@@ -107,25 +110,20 @@ fn ChunkRuntime::commit_block_writes(
     self.reset_design_canvas()
   }
   for write in writes {
-    if self.commit_block_id(write) {
-      self.mark_block_changed(write.x, write.y, write.z)
+    if self.commit_block_id(write) is Some(address) {
+      self.edits.record(self.chunk_size, write.to_delta())
+      self.mark_block_changed(write, address)
     }
   }
   Ok(())
 }
 
 ///|
-fn ChunkRuntime::record_block_delta(
-  self : ChunkRuntime,
-  x : Int32,
-  y : Int32,
-  z : Int32,
-  id : UInt32,
-) -> Unit {
-  let name = @block.lookup_by_internal_id(id)
+fn BlockWrite::to_delta(self : BlockWrite) -> @level.BlockDelta {
+  let name = @block.lookup_by_internal_id(self.id)
     .map(b => b.name)
     .unwrap_or(@schema.AIR_NAME)
-  self.edits.record(self.chunk_size, @level.BlockDelta::new(x, y, z, name))
+  @level.BlockDelta::new(self.x, self.y, self.z, name)
 }
 
 ///|
@@ -133,19 +131,17 @@ fn ChunkRuntime::record_block_delta(
 /// chunk is already resident.
 pub fn ChunkRuntime::load_block_delta(
   self : ChunkRuntime,
-  x : Int32,
-  y : Int32,
-  z : Int32,
-  id : String,
+  delta : @level.BlockDelta,
 ) -> Unit {
-  let delta = @level.BlockDelta::new(x, y, z, id)
   self.edits.record(self.chunk_size, delta)
   guard override_address(self.world, self.chunk_size, delta) is Some(address) &&
     self.chunk_map.get(address.chunk_key()) is Some(data) else {
     ()
   }
-  data[address.index(self.chunk_size)] = @block.name_to_internal_id(id)
-  self.mark_block_changed(x, y, z)
+  let { x, y, z, .. } = delta
+  let id = @block.name_to_internal_id(delta.id)
+  data[address.index(self.chunk_size)] = id
+  self.mark_block_changed({ x, y, z, id, }, address)
 }
 
 ///|
@@ -165,7 +161,7 @@ fn ChunkRuntime::reset_design_canvas(self : ChunkRuntime) -> Unit {
       let { x, y, z, .. } = delta
       if self.has_container_contents(x, y, z) {
         canvas.record(self.chunk_size, delta)
-      } else if self.commit_block_id({ x, y, z, id: @schema.AIR_ID }) {
+      } else if self.commit_block_id({ x, y, z, id: @schema.AIR_ID }) is Some(_) {
         ignore(self.lighting.light_cache.update_block(x, y, z, @schema.AIR_ID))
       }
     }
@@ -180,14 +176,13 @@ fn ChunkRuntime::reset_design_canvas(self : ChunkRuntime) -> Unit {
 }
 
 ///|
-/// Record a voxel mutation already applied to `chunk_map`, invalidating every
-/// section that can expose a changed face and the affected lighting region.
+/// Both edits and replay invalidate the live world, but only edits create deltas.
 fn ChunkRuntime::mark_block_changed(
   self : ChunkRuntime,
-  wx : Int32,
-  wy : Int32,
-  wz : Int32,
+  write : BlockWrite,
+  address : @level.BlockAddress,
 ) -> Unit {
+  let { x, y, z, id, } = write
   self.edit_revision += 1
   for
     offset in [
@@ -200,22 +195,15 @@ fn ChunkRuntime::mark_block_changed(
       (0, 0, 1),
     ] {
     let (dx, dy, dz) = offset
-    self.mark_section_by_world(wx + dx, wy + dy, wz + dz)
+    self.mark_section_by_world(x + dx, y + dy, z + dz)
   }
-  let key = chunk_key_by_world(self.chunk_size, wx, wy, wz)
-  let column_key = chunk_column_key_by_world(self.chunk_size, wx, wz)
-  if self.streaming.loaded_columns.contains(column_key) {
-    self.lighting.dirty_lights[key] = true
+  if self.streaming.loaded_columns.contains(address.column_key()) {
+    self.lighting.dirty_lights[address.chunk_key()] = true
   }
-  guard @level.get_block_id(self.chunk_map, self.chunk_size, wx, wy, wz)
-    is Some(id) else {
-    ()
-  }
-  if self.lighting.light_cache.update_block(wx, wy, wz, id) {
-    let (cx, _, cz) = @level.chunk_xyz_by_chunk_key(key)
+  if self.lighting.light_cache.update_block(x, y, z, id) {
+    let { cx, cz, .. } = address
     for cy in self.chunk_min_y..<=self.chunk_max_y {
       self.lighting.dirty_lights[@level.chunk_key_by_chunk_xyz(cx, cy, cz)] = true
     }
   }
-  self.record_block_delta(wx, wy, wz, id)
 }

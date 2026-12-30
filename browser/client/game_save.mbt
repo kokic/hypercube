@@ -26,7 +26,7 @@ fn GameRuntime::load_save(
 ) -> Bool {
   self.world.restore_clock(payload.world.clock)
   for delta in payload.block_deltas() {
-    self.chunk_runtime.load_block_delta(delta.x, delta.y, delta.z, delta.id)
+    self.chunk_runtime.load_block_delta(delta)
   }
   for contents in payload.container_inventories() {
     self.chunk_runtime.store_container(contents)
