@@ -35,6 +35,7 @@ pub fn PlayerRuntime::interact_container(
   slot : Int32,
   action : StorageAction,
 ) -> ContainerInventory? {
+  guard in_survival_mode(self.inventory.snapshot.game_mode) else { None }
   match contents {
     Barrel(barrel) => {
       guard BarrelIndex::parse(slot) is Some(index) else { None }

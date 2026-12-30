@@ -66,6 +66,7 @@ function createRecipeRow({ product, materials }, textures, onCraft) {
 
 function createInventoryUI({
   parent = document.body,
+  designer,
   textures,
   creativeItems,
   columns,
@@ -106,10 +107,11 @@ function createInventoryUI({
           (100vw - 50px) / (var(--columns) + var(--side-columns)) - var(--gap),
           max(18px, (100vh - 80px - var(--hint-height)) / var(--rows) - var(--gap)));
       }
-      .mc-inventory.survival {
+      .mc-inventory.tabbed, .mc-inventory.container {
         --side-columns: 0;
-        --hint-height: calc(3lh + 40px);
+        --hint-height: 40px;
       }
+      .mc-inventory:not(.catalog) { --hint-height: calc(3lh + 40px); }
       .mc-inventory[hidden] { display: none; }
       .mc-inventory .panel {
         position: relative;
@@ -120,7 +122,7 @@ function createInventoryUI({
         border-radius: 4px;
         box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
       }
-      .mc-inventory.survival .panel {
+      .mc-inventory:not(.catalog) .panel {
         width: min(100vw - 50px, var(--columns) * (52px + var(--gap)) - var(--gap));
       }
       .mc-inventory .slots {
@@ -129,7 +131,7 @@ function createInventoryUI({
         grid-template-columns: repeat(var(--columns), var(--size));
         gap: var(--gap);
       }
-      .mc-inventory.survival:not(.crafting, .container) .slots {
+      .mc-inventory:not(.catalog, .crafting, .container) .slots {
         grid-template-rows: calc(var(--size) + 2 * var(--gap));
       }
       .mc-inventory.container {
@@ -190,14 +192,14 @@ function createInventoryUI({
         left: calc(100% + 2 * var(--gap));
         font-size: 16px;
       }
-      .mc-inventory.survival .close {
+      .mc-inventory:is(.tabbed, .container) .close {
         left: auto;
         right: 18px;
         width: 28px;
         height: 28px;
       }
       .mc-inventory .pages, .mc-inventory .recipes { display: none; }
-      .mc-inventory.survival:not(.container) .pages {
+      .mc-inventory.tabbed .pages {
         display: flex;
         gap: var(--gap);
         margin: 0 34px 12px 0;
@@ -260,7 +262,7 @@ function createInventoryUI({
         height: 100%;
         image-rendering: pixelated;
       }
-      .mc-inventory.survival .slot[data-key]::after {
+      .mc-inventory:not(.catalog) .slot[data-key]::after {
         content: attr(data-key);
         position: absolute;
         top: 0;
@@ -268,7 +270,7 @@ function createInventoryUI({
         padding: 0 3px;
         background: rgba(0, 0, 0, 0.65);
       }
-      .mc-inventory.survival .slot.selected::after {
+      .mc-inventory:not(.catalog) .slot.selected::after {
         color: #111;
         background: #fff;
       }
@@ -278,7 +280,7 @@ function createInventoryUI({
         box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.25);
       }
       .mc-inventory .hints { display: none; }
-      .mc-inventory.survival .hints {
+      .mc-inventory:not(.catalog) .hints {
         display: grid;
         place-items: center;
         margin-top: 12px;
@@ -286,8 +288,8 @@ function createInventoryUI({
       }
       .mc-inventory .hints span { grid-area: 1 / 1; }
       @media (max-height: 260px) {
-        .mc-inventory.survival { --hint-height: 40px; }
-        .mc-inventory.survival .hints { display: none; }
+        .mc-inventory:not(.catalog) { --hint-height: 40px; }
+        .mc-inventory:not(.catalog) .hints { display: none; }
       }
       .mc-inventory.crafting .storage-hint,
       .mc-inventory:not(.crafting) .craft-hint { visibility: hidden; }
@@ -302,14 +304,24 @@ function createInventoryUI({
         white-space: nowrap;
         pointer-events: none;
       }
-      .mc-inventory .name:empty { display: none; }
+      .mc-inventory .notice {
+        position: fixed;
+        top: 0;
+        left: 50%;
+        transform: translateX(-50%);
+        padding: 2px 6px;
+        white-space: nowrap;
+        background: rgba(0, 0, 0, 0.9);
+        pointer-events: none;
+      }
+      .mc-inventory .name:empty, .mc-inventory .notice:empty { display: none; }
     </style>
     <div class="panel">
       <div class="name"></div>
       <strong class="container-title"></strong>
       <div class="pages" role="group" aria-label="Inventory pages">
-        <button type="button" class="storage">Inventory</button>
-        <button type="button" class="craft">Crafting</button>
+        <button type="button"></button>
+        <button type="button"></button>
       </div>
       <div class="recipes"></div>
       <div class="slots">
@@ -340,6 +352,7 @@ function createInventoryUI({
       </div>
       <button type="button" class="close" aria-label="Close inventory">X</button>
     </div>
+    <div class="notice" role="status"></div>
   `;
   const grid = host.querySelector(".slots");
   const containerTitle = host.querySelector(".container-title");
@@ -350,37 +363,46 @@ function createInventoryUI({
   const progress = furnacePanel.querySelector("progress");
   const burnTime = furnacePanel.querySelector(".smelting span");
   const nameLabel = host.querySelector(".name");
-  const storageButton = host.querySelector(".storage");
+  const [firstButton, secondButton] = host.querySelectorAll(".pages button");
   const storageControls = host.querySelector(".storage-controls");
-  const craftButton = host.querySelector(".craft");
+  const notice = host.querySelector(".notice");
+  let noticeTimer;
+  const clearNotice = () => {
+    clearTimeout(noticeTimer);
+    notice.textContent = "";
+  };
   const recipeList = host.querySelector(".recipes");
   const closeButton = host.querySelector(".close");
   closeButton.addEventListener("click", onToggle);
   parent.appendChild(host);
 
   // The cursor can inspect storage without changing the active hotbar slot.
+  let page;
   let cursor = 0;
-  // Arrows outrank a stationary pointer. A click alone never leaves a keyboard target.
-  let keyboardCursor = false;
-  const releaseCursor = () => { keyboardCursor = false; };
-  host.addEventListener("pointermove", releaseCursor);
-  host.addEventListener("pointerdown", releaseCursor);
+  let catalogCursor = 0;
+  // Reusing a cell on a different page must not turn a stationary pointer into a swap.
+  let cursorInput;
+  const releaseCursor = () => { cursorInput = undefined; };
+  const usePointer = () => { cursorInput = "pointer"; };
+  host.addEventListener("pointermove", usePointer);
+  host.addEventListener("pointerdown", usePointer);
   host.addEventListener("blur", releaseCursor);
   const slots = [];
   const creativeSlotCount = Math.ceil(creativeItems.length / columns) * columns;
-  const itemCount = (snapshot) => snapshot.game_mode === "creative"
+  const itemCount = (snapshot) => page === "catalog"
     ? creativeItems.length : snapshot.inventory_slots.length + (snapshot.container?.slots.length ?? 0);
   const itemAt = (snapshot, index) => {
-    if (snapshot.game_mode === "creative") return creativeItems[index];
+    if (page === "catalog") return creativeItems[index];
     const { inContainer, sourceIndex } = slots[index];
     return (inContainer ? snapshot.container.slots : snapshot.inventory_slots)[sourceIndex];
   };
-  const columnsFor = (snapshot) => snapshot.game_mode === "creative" ? columns : hotbarSize;
-  const canSwapStorage = (snapshot) => snapshot.game_mode === "survival" && !snapshot.container && swapStorage !== null;
+  const gridWidth = () => page === "catalog" ? columns : hotbarSize;
+  const canSwapStorage = (snapshot) => page === "storage" && !snapshot.container && !designer;
 
   const moveCursor = (index) => {
     slots[cursor].cell.classList.remove("cursor");
     cursor = index;
+    if (page === "catalog") catalogCursor = index;
     const { cell } = slots[cursor];
     cell.classList.add("cursor");
     nameLabel.textContent = itemDisplayName(itemAt(getInventorySnapshot(), cursor));
@@ -400,36 +422,40 @@ function createInventoryUI({
     });
   };
 
-  let crafting = false;
   const canScrollInventory = () => host.scrollHeight > host.clientHeight;
   const navigateTo = (index, byArrow = false) => {
-    keyboardCursor = byArrow;
+    if (byArrow) cursorInput = "keyboard";
+    else if (cursorInput === "keyboard") releaseCursor();
     moveCursor(index);
-    if (!crafting && canScrollInventory()) {
+    if (page !== "crafting" && canScrollInventory()) {
       slots[index].cell.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
   };
 
-  const showCrafting = (show) => {
-    crafting = show;
+  const showPage = (second, keepTabFocus = false) => {
+    const snapshot = getInventorySnapshot();
+    const creative = snapshot.game_mode === "creative";
+    page = creative ? (second ? "storage" : "catalog") : (second ? "crafting" : "storage");
     releaseCursor();
-    host.classList.toggle("crafting", show);
-    storageButton.setAttribute("aria-pressed", String(!show));
-    craftButton.setAttribute("aria-pressed", String(show));
-    if (show) {
-      syncRecipes();
-      moveCursor(getInventorySnapshot().selected_hotbar_index);
-    }
+    clearNotice();
+    host.classList.toggle("tabbed", !snapshot.container && !(creative && designer));
+    host.classList.toggle("catalog", page === "catalog");
+    host.classList.toggle("crafting", page === "crafting");
+    firstButton.textContent = creative ? "Catalog" : "Inventory";
+    secondButton.textContent = creative ? "Storage" : "Crafting";
+    firstButton.setAttribute("aria-pressed", String(!second));
+    secondButton.setAttribute("aria-pressed", String(second));
+    render(snapshot);
+    if (keepTabFocus || page === "crafting") (second ? secondButton : firstButton).focus();
+    else host.focus({ preventScroll: true });
   };
-  storageButton.addEventListener("click", () => {
-    showCrafting(false);
-    host.focus();
-  });
-  craftButton.addEventListener("click", () => showCrafting(true));
+  firstButton.addEventListener("click", () => showPage(false));
+  secondButton.addEventListener("click", () => showPage(true));
   // Keep native scrolling ahead of the window's hotbar handler, even at the ends.
   host.addEventListener("wheel", (event) => {
+    if (!canScrollInventory()) return;
     releaseCursor();
-    if (canScrollInventory()) event.stopPropagation();
+    event.stopPropagation();
   }, { passive: true });
   recipeList.addEventListener("wheel", (event) => event.stopPropagation(), { passive: true });
   recipeList.addEventListener("scroll", () => {
@@ -439,13 +465,14 @@ function createInventoryUI({
     const list = recipeList.getBoundingClientRect();
     // Enter must not spend materials on a recipe scrolled out of view.
     if (button.bottom <= list.top || button.top >= list.bottom) {
-      craftButton.focus({ preventScroll: true });
+      secondButton.focus({ preventScroll: true });
     }
   });
 
   const activate = (index, action) => {
     const snapshot = getInventorySnapshot();
-    if (snapshot.game_mode === "survival" && index >= hotbarSize) {
+    if (!snapshot.inventory_open || !canUseItems()) return;
+    if (page === "storage" && index >= hotbarSize) {
       moveCursor(index);
       const { inContainer, sourceIndex } = slots[index];
       const transfer = inContainer ? interactContainer : interactStorage;
@@ -453,21 +480,20 @@ function createInventoryUI({
       return;
     }
     if (action === "secondary") return;
-    if (snapshot.game_mode === "creative") {
+    if (page === "catalog") {
       const item = creativeItems[index];
       if (!item) return;
       moveCursor(index);
       onPickItem(item);
-    } else if (snapshot.game_mode === "survival") {
+    } else if (index < hotbarSize) {
       moveCursor(index);
       onSelectHotbar(index);
     }
   };
 
   const layout = (snapshot, count) => {
-    const width = columnsFor(snapshot);
+    const width = gridWidth();
     const { container } = snapshot;
-    host.classList.toggle("survival", snapshot.game_mode === "survival");
     host.classList.toggle("container", Boolean(container));
     storageControls.textContent = canSwapStorage(snapshot)
       ? `Hover or use arrows. 1–${hotbarSize}: swap stacks. Left-click: move or swap.`
@@ -520,27 +546,32 @@ function createInventoryUI({
   };
 
   host.addEventListener("contextmenu", (event) => {
-    if (getInventorySnapshot().game_mode === "survival") event.preventDefault();
+    if (page !== "catalog") event.preventDefault();
   });
 
   const sync = (previous) => {
     const snapshot = getInventorySnapshot();
     if (!snapshot.inventory_open) {
-      if (previous?.inventory_open) host.hidden = true;
+      if (previous?.inventory_open) {
+        host.hidden = true;
+        clearNotice();
+      }
       return;
     }
     const opening = !previous?.inventory_open || previous.game_mode !== snapshot.game_mode ||
       Boolean(previous.container) !== Boolean(snapshot.container) ||
       Boolean(previous.container?.furnace) !== Boolean(snapshot.container?.furnace);
-    const creative = snapshot.game_mode === "creative";
-    if (!opening && creative) return;
-    const count = creative ? creativeSlotCount : itemCount(snapshot);
     if (opening) {
-      showCrafting(false);
-      layout(snapshot, count);
       host.hidden = false;
-      host.focus();
+      showPage(false);
+    } else if (page !== "catalog") {
+      render(snapshot, previous);
     }
+  };
+
+  const render = (snapshot, previous) => {
+    const count = page === "catalog" ? creativeSlotCount : itemCount(snapshot);
+    if (!previous) layout(snapshot, count);
     const furnace = snapshot.container?.furnace;
     if (furnace) {
       if (furnaceLabel.textContent !== furnace.label) furnaceLabel.textContent = furnace.label;
@@ -551,17 +582,17 @@ function createInventoryUI({
     let stacksChanged = false;
     for (let i = 0; i < count; i += 1) {
       const item = itemAt(snapshot, i);
-      const before = opening ? null : itemAt(previous, i);
-      if (!opening && sameSlotImage(item, before)) continue;
-      if (opening || !sameStack(item, before)) stacksChanged = true;
+      const before = previous && itemAt(previous, i);
+      if (previous && sameSlotImage(item, before)) continue;
+      if (!previous || !sameStack(item, before)) stacksChanged = true;
       drawItemSlot(slots[i].canvas, textures, item, { alpha: false });
     }
-    if (crafting && stacksChanged) syncRecipes();
+    if (page === "crafting" && stacksChanged) syncRecipes();
     const selected = snapshot.selected_hotbar_index;
-    if (creative) {
-      navigateTo(cursor < creativeItems.length ? cursor : 0);
-    } else if (opening || previous.selected_hotbar_index !== selected) {
-      if (!opening) slots[previous.selected_hotbar_index].cell.classList.remove("selected");
+    if (page === "catalog") {
+      navigateTo(catalogCursor);
+    } else if (previous?.selected_hotbar_index !== selected) {
+      if (previous) slots[previous.selected_hotbar_index].cell.classList.remove("selected");
       slots[selected].cell.classList.add("selected");
       navigateTo(selected);
     } else if (!sameStack(itemAt(snapshot, cursor), itemAt(previous, cursor))) {
@@ -571,7 +602,7 @@ function createInventoryUI({
 
   const step = (dx, dy) => {
     const snapshot = getInventorySnapshot();
-    const width = columnsFor(snapshot);
+    const width = gridWidth();
     const { inContainer, sourceIndex } = slots[cursor];
     if (snapshot.container?.furnace) {
       const storageStart = hotbarSize + snapshot.container.slots.length;
@@ -599,12 +630,12 @@ function createInventoryUI({
     const column = sourceIndex % width + dx;
     if (column < 0 || column >= width) return;
     const next = cursor + dx + dy * width;
-    if (next >= 0 && next < (crafting ? hotbarSize : itemCount(snapshot))) navigateTo(next, true);
+    if (next >= 0 && next < (page === "crafting" ? hotbarSize : itemCount(snapshot))) navigateTo(next, true);
   };
 
   const pressHotbarKey = (snapshot, index) => {
-    if (snapshot.inventory_open && !crafting && canSwapStorage(snapshot)) {
-      const slot = keyboardCursor ? slots[cursor] : slots.find(({ cell }) => cell.matches(":hover"));
+    if (snapshot.inventory_open && canSwapStorage(snapshot) && cursorInput) {
+      const slot = cursorInput === "keyboard" ? slots[cursor] : slots.find(({ cell }) => cell.matches(":hover"));
       if (slot && slot.sourceIndex >= hotbarSize) {
         swapStorage(slot.sourceIndex, index);
         return;
@@ -643,19 +674,19 @@ function createInventoryUI({
       return;
     } else if (code === "Escape" || (code === "KeyX" && snapshot.container)) {
       onToggle();
-    } else if (crafting && code === "ArrowDown") {
+    } else if (page === "crafting" && code === "ArrowDown") {
       const row = target.closest(".recipe");
       const next = row ? row.nextElementSibling : recipeList.firstElementChild;
       next?.querySelector("button").focus();
-    } else if (crafting && code === "ArrowUp") {
+    } else if (page === "crafting" && code === "ArrowUp") {
       const previous = target.closest(".recipe")?.previousElementSibling;
-      (previous?.querySelector("button") ?? craftButton).focus();
-    } else if (target === storageButton || target === craftButton) {
+      (previous?.querySelector("button") ?? secondButton).focus();
+    } else if (target === firstButton || target === secondButton) {
       if (code === "ArrowLeft" || code === "ArrowRight") {
-        showCrafting(code === "ArrowRight");
-        (crafting ? craftButton : storageButton).focus();
+        if (!event.repeat) showPage(code === "ArrowRight", true);
       } else if (code === "ArrowDown") {
-        host.focus();
+        host.focus({ preventScroll: true });
+        navigateTo(cursor);
       } else return;
     } else if (target.matches("button")) {
       return;
@@ -679,8 +710,13 @@ function createInventoryUI({
 
   return {
     sync,
-    showLabel: (text) => { nameLabel.textContent = text; },
+    showLabel: (text) => {
+      clearTimeout(noticeTimer);
+      notice.textContent = text;
+      noticeTimer = setTimeout(clearNotice, 2000);
+    },
     dispose: () => {
+      clearNotice();
       window.removeEventListener("keydown", onKeyDown, { capture: true });
       host.remove();
     },

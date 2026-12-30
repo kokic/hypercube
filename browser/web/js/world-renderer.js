@@ -332,6 +332,7 @@ async function renderTestChunk({
   const creativeItems = window.mcCollectInventoryItems();
   reportMissingTextures(creativeItems, "inventory");
   const inventory = createInventoryUI({
+    designer,
     textures,
     creativeItems,
     columns: window.mcInventoryGridX,
@@ -339,7 +340,7 @@ async function renderTestChunk({
     getInventorySnapshot,
     onSelectHotbar: selectHotbarIndex,
     interactStorage: (index, action) => syncInventorySnapshot(window.mcInteractPlayerStorage(index, action)),
-    swapStorage: designer ? null : (index, hotbar) => syncInventorySnapshot(window.mcSwapPlayerStorage(index, hotbar)),
+    swapStorage: (index, hotbar) => syncInventorySnapshot(window.mcSwapPlayerStorage(index, hotbar)),
     interactContainer: (index, action) => syncInventorySnapshot(window.mcInteractContainer(index, action)),
     getCraftRecipes: window.mcPlayerCraftRecipes,
     onCraft: (name, maximum) => syncInventorySnapshot(window.mcCraftPlayerItem(name, maximum)),

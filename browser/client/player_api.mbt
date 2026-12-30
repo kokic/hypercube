@@ -45,6 +45,7 @@ fn GameRuntime::pick(self : GameRuntime, source : @player.PickSource) -> Invento
 ///|
 /// Player input, hotbar, and inventory state.
 fn register_player_api(game : GameRuntime) -> Unit {
+  let designer = game.world.world_type() is @level.WorldType::Design
   @ffi.cast_global_set("mcCollectInventoryItems", () => inventory_items)
   @ffi.cast_global_set("mcHotbarSlotCount", @player.HOTBAR_SLOT_COUNT)
   @ffi.cast_global_set("mcPlayerSnapshot", () => game.player_runtime.snapshot())
@@ -77,15 +78,15 @@ fn register_player_api(game : GameRuntime) -> Unit {
     game.inventory_view()
   })
   @ffi.cast_global_set("mcInteractPlayerStorage", (value : Double, tag : String) => {
-    if slot_index(value).bind(@player.StorageIndex::parse) is Some(index) &&
+    if (!designer || game.player_runtime.inventory_snapshot().game_mode == "survival") &&
+      slot_index(value).bind(@player.StorageIndex::parse) is Some(index) &&
       storage_action(tag) is Some(action) {
       game.player_runtime.interact_storage(index, action)
     }
     game.inventory_view()
   })
   @ffi.cast_global_set("mcSwapPlayerStorage", (source : Double, target : Double) => {
-    if game.open_container is None &&
-      !(game.world.world_type() is @level.WorldType::Design) &&
+    if game.open_container is None && !designer &&
       slot_index(source).bind(@player.StorageIndex::parse) is Some(index) &&
       slot_index(target).bind(@player.HotbarIndex::parse) is Some(hotbar) {
       game.player_runtime.swap_storage(index, hotbar)

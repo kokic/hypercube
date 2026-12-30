@@ -149,40 +149,36 @@ pub fn PlayerRuntime::pick(self : PlayerRuntime, source : PickSource) -> PickRes
     if source is WorldBlock(_) {
       ignore(self.select_hotbar({ value: index, }))
     } else {
-      self.swap_into_hand(index)
+      self.swap_into_hand(index, selected)
     }
     return Picked
   }
-  // Middle-click can select an empty slot. The catalog targets the current
-  // slot, so prefer a whole-stack swap even when the hotbar has room.
+  // Creative middle-click prefers an empty slot, but still takes an existing
+  // stack before creating a material. The catalog always targets the hand.
   let empty = if held is None {
     Some(selected.value)
   } else {
     hotbar.search_by(slot => slot is None)
   }
-  if !creative || source is CreativeCatalog(_) || empty is None {
-    let storage = inventory.slots[HOTBAR_SLOT_COUNT:]
-    if storage.search_by(matches) is Some(index) {
-      self.swap_into_hand(HOTBAR_SLOT_COUNT + index)
-      return Picked
-    }
+  let destination : HotbarIndex = match (source, empty) {
+    (WorldBlock(_), Some(index)) if creative => { value: index, }
+    _ => selected
+  }
+  let storage = inventory.slots[HOTBAR_SLOT_COUNT:]
+  if storage.search_by(matches) is Some(index) {
+    self.swap_into_hand(HOTBAR_SLOT_COUNT + index, destination)
+    return Picked
   }
   guard creative else { Unchanged }
   let slots = inventory.slots.copy()
-  let destination : HotbarIndex = match (source, empty) {
-    (WorldBlock(_), Some(index)) => { value: index, }
-    _ => {
-      if held is Some(stack) {
-        if empty is Some(index) {
-          slots[index] = held
-        } else {
-          let storage = slots.mut_view(start=HOTBAR_SLOT_COUNT)
-          guard insert_into_slots(storage, stack, stack.count) == 0 else {
-            return InventoryFull
-          }
-        }
+  if slots[destination.value] is Some(stack) {
+    if empty is Some(index) {
+      slots[index] = Some(stack)
+    } else {
+      let storage = slots.mut_view(start=HOTBAR_SLOT_COUNT)
+      guard insert_into_slots(storage, stack, stack.count) == 0 else {
+        return InventoryFull
       }
-      selected
     }
   }
   slots[destination.value] = Some({ target, count: 1, })
@@ -192,12 +188,16 @@ pub fn PlayerRuntime::pick(self : PlayerRuntime, source : PickSource) -> PickRes
 }
 
 ///|
-fn PlayerRuntime::swap_into_hand(self : PlayerRuntime, index : Int32) -> Unit {
+fn PlayerRuntime::swap_into_hand(
+  self : PlayerRuntime,
+  index : Int32,
+  destination : HotbarIndex,
+) -> Unit {
   let inventory = self.inventory.snapshot
   let slots = inventory.slots.copy()
-  slots.swap(index, inventory.selected_hotbar_index.value)
+  slots.swap(index, destination.value)
   self.release_secondary()
-  self.inventory.snapshot = { ..inventory, slots, }
+  self.inventory.snapshot = { ..inventory, slots, selected_hotbar_index: destination, }
 }
 
 ///|
@@ -242,7 +242,8 @@ priv struct StorageTransfer {
 ///|
 fn PlayerRuntime::can_access_storage(self : PlayerRuntime) -> Bool {
   let snapshot = self.inventory.snapshot
-  snapshot.inventory_open && in_survival_mode(snapshot.game_mode) && !self.vitals.dead
+  snapshot.inventory_open && !self.vitals.dead &&
+    (in_survival_mode(snapshot.game_mode) || snapshot.game_mode == "creative")
 }
 
 ///|

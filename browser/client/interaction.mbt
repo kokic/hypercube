@@ -47,7 +47,7 @@ fn GameRuntime::refresh_inventory_access(
 ) -> @player.ContainerInventory? {
   let inventory = self.player_runtime.inventory_snapshot()
   guard inventory.inventory_open else { None }
-  if self.player_runtime.vitals().dead {
+  if self.player_runtime.vitals().dead || inventory.game_mode == "spectator" {
     self.close_inventory()
     return None
   }
