@@ -164,6 +164,18 @@ fn GltfRenderer::create_instance(
 }
 
 ///|
+/// Asset loading can outlive an entity. Remove its queued config too, so a
+/// completed fetch cannot reintroduce a resident of an unloaded column.
+pub fn GltfRenderer::remove_entity(self : GltfRenderer, id : String) -> Unit {
+  self.instances.retain(instance => instance.id != id)
+  for slot in self.assets.values() {
+    if slot is Loading(pending) {
+      pending.retain(entity => entity.config.id != id)
+    }
+  }
+}
+
+///|
 fn GltfRenderer::find_instance(
   self : GltfRenderer,
   id : String,

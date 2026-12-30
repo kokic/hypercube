@@ -69,7 +69,7 @@ fn Glance::for_mob(kind : @entity.MobKind) -> Glance? {
   let rig = match kind {
     Rabbit => rabbit_head
     Snowman => snowman_head
-    Zombie | Moonbit => return None
+    Zombie | Moonbit | Woodhen => return None
   }
   Some({ rig, attention: Ready, })
 }

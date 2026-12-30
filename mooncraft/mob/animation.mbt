@@ -30,7 +30,7 @@ fn MobSpec::orders(
       register(SNOWMAN_WALK_ANIMATION)
       register(SNOWMAN_STRONGER_ANIMATION)
     }
-    Rabbit | Moonbit => ()
+    Rabbit | Moonbit | Woodhen => ()
   }
   {
     height: navigation_height(kind, scale_y),

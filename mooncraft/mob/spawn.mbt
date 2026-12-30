@@ -30,6 +30,7 @@ fn navigation_height(kind : @entity.MobKind, scale_y : Double) -> Int32 {
   match kind {
     Moonbit => (2.08 * scale_y.abs()).ceil().to_int().max(1)
     Rabbit => (1.21 * scale_y.abs()).ceil().to_int().max(1)
+    Woodhen => scale_y.abs().ceil().to_int().max(1)
     Snowman => 3
     Zombie => 2
   }
@@ -51,19 +52,20 @@ pub fn MobRuntime::spawn(self : MobRuntime, request : MobSpawnRequest) -> Bool {
     yaw=request.yaw,
   )
   guard self.entity_runtime.spawn(spawn) else { false }
-  self.commandable[spawn.id] = spec.orders(request.kind, request.scale[1])
-  self.pending_render_configs.push(
-    spec.render_config(
-      spawn.id,
-      request.kind,
-      spawn.position,
-      spawn.render_y_offset,
-      spawn.yaw,
-      spawn.upside_down,
-      request.scale,
-      request.animation,
-    ),
+  if !spawn.kind.is_wild() {
+    self.commandable[spawn.id] = spec.orders(request.kind, request.scale[1])
+  }
+  let config = spec.render_config(
+    spawn.id,
+    request.kind,
+    spawn.position,
+    spawn.render_y_offset,
+    spawn.yaw,
+    spawn.upside_down,
+    request.scale,
+    request.animation,
   )
+  self.pending_render.push(Spawn(config))
   true
 }
 
@@ -95,17 +97,16 @@ pub fn MobRuntime::restore_entities(
         spec.idle_animation
       }
     }
-    self.pending_render_configs.push(
-      spec.render_config(
-        entity.id,
-        kind,
-        entity.position,
-        entity.render_y_offset,
-        entity.yaw,
-        entity.upside_down,
-        scale,
-        animation,
-      ),
+    let config = spec.render_config(
+      entity.id,
+      kind,
+      entity.position,
+      entity.render_y_offset,
+      entity.yaw,
+      entity.upside_down,
+      scale,
+      animation,
     )
+    self.pending_render.push(Spawn(config))
   }
 }

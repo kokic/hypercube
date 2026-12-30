@@ -41,14 +41,20 @@ pub struct MobSpec {
 }
 
 ///|
-/// Owns all per-world mob runtime state: entities, navigation, pathfinding,
-/// and pending render configs. Construct one instance per world.
+priv enum RenderChange {
+  Spawn(@gltf.GltfEntityConfig)
+  Despawn(String)
+}
+
+///|
+/// Owns the entities, navigation and render queue of a single world.
 struct MobRuntime {
   entity_runtime : @entity.EntityRuntime
   commandable : Map[String, MobOrders]
   navigation_requests : @hashmap.HashMap[String, NavigationRequest]
   path_searches : @hashmap.HashMap[String, PathSearch]
-  pending_render_configs : Array[@gltf.GltfEntityConfig]
+  pending_render : Array[RenderChange]
+  mut wildlife : WoodhenHabitat
   animation_requests : Map[String, @gltf.AnimationRequest]
   mut zombie_attack_remaining : Double
 }
@@ -60,7 +66,8 @@ pub fn MobRuntime::new() -> MobRuntime {
     commandable: {},
     navigation_requests: @hashmap.HashMap([]),
     path_searches: @hashmap.HashMap([]),
-    pending_render_configs: [],
+    pending_render: [],
+    wildlife: WoodhenHabitat::new(),
     animation_requests: {},
     zombie_attack_remaining: 0.0,
   }
@@ -73,5 +80,6 @@ pub fn mob_spec(kind : @entity.MobKind) -> MobSpec {
     Rabbit => rabbit_spec()
     Moonbit => moonbit_spec()
     Snowman => snowman_spec()
+    Woodhen => woodhen_spec()
   }
 }

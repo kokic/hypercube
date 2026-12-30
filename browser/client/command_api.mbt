@@ -27,7 +27,9 @@ fn register_command_api(game : GameRuntime) -> Unit {
   @ffi.cast_global_set("mcTickEntityRuntime", (
     renderer : @gltf.GltfRenderer,
     delta : Double,
-  ) => game.mob_runtime.tick(renderer, delta))
+  ) => game.mob_runtime.tick(
+    renderer, game.chunk_runtime, game.player_runtime, delta,
+  ))
 }
 
 ///|

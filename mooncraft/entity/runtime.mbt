@@ -58,6 +58,12 @@ pub fn EntityRuntime::spawn(self : EntityRuntime, spawn : EntitySpawn) -> Bool {
 }
 
 ///|
+pub fn EntityRuntime::despawn(self : EntityRuntime, id : String) -> Unit {
+  self.followers.retain((actor_id, pair) => actor_id != id && pair.leader.id != id)
+  self.entities.remove(id)
+}
+
+///|
 pub fn EntityRuntime::kind(self : EntityRuntime, id : String) -> EntityKind? {
   self.entities.get(id).map(entity => entity.kind)
 }
@@ -138,7 +144,11 @@ pub fn EntityRuntime::snapshots(self : EntityRuntime) -> Array[EntitySnapshot] {
 
 ///|
 pub fn EntityRuntime::save_entities(self : EntityRuntime) -> Array[EntitySave] {
-  self.entities.values().map(entity => entity.save()).to_array()
+  self.entities
+  .values()
+  .filter(entity => !entity.kind.is_wild())
+  .map(entity => entity.save())
+  .to_array()
 }
 
 ///|

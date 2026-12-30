@@ -31,6 +31,7 @@ pub(all) enum MobKind {
   Rabbit
   Snowman
   Moonbit
+  Woodhen
 }
 
 ///|
@@ -87,6 +88,12 @@ pub extend EntityKind with ToJson::{to_json}
 
 ///|
 pub extend EntityKind with FromJson::{from_json}
+
+///|
+/// Wild residents are reconstructed from nearby habitat, never from a save.
+pub fn EntityKind::is_wild(self : EntityKind) -> Bool {
+  self is Mob(Woodhen)
+}
 
 ///|
 #derive(Debug)

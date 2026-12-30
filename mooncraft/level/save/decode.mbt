@@ -108,6 +108,9 @@ pub fn decode_save_payload(text : String) -> SavePayload? {
         }
       }
     }
+    if payload.entities.any(entity => entity.kind.is_wild()) {
+      return None
+    }
     // EntityRuntime restores by ID, so duplicates would overwrite one another.
     let ids = @hashset.from_iter(payload.entities.iter().map(entity => entity.id))
     guard ids.length() == payload.entities.length() else { None }

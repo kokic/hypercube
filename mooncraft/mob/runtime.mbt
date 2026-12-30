@@ -1,7 +1,7 @@
 ///|
 /// CPU output of one mob update. Rendering consumes this after simulation.
 priv struct MobFrame {
-  spawns : Array[@gltf.GltfEntityConfig]
+  changes : Array[RenderChange]
   snapshots : Array[@entity.EntitySnapshot]
   requests : Array[(String, @gltf.AnimationRequest)]
   animations : Array[(String, String)]
@@ -21,8 +21,8 @@ pub fn MobRuntime::stride_paused(self : MobRuntime, id : String) -> Bool {
 
 ///|
 fn MobRuntime::advance(self : MobRuntime, delta : Double) -> MobFrame {
-  let spawns = self.pending_render_configs.copy()
-  self.pending_render_configs.clear()
+  let changes = self.pending_render.copy()
+  self.pending_render.clear()
   let requests = self.animation_requests.iter().to_array()
   self.animation_requests.clear()
   let animations : Array[(String, String)] = []
@@ -57,15 +57,20 @@ fn MobRuntime::advance(self : MobRuntime, delta : Double) -> MobFrame {
     }
     animations.push((id, animation))
   }
-  { spawns, snapshots: self.entity_runtime.snapshots(), requests, animations, }
+  { changes, snapshots: self.entity_runtime.snapshots(), requests, animations, }
 }
 
 ///|
 pub fn MobRuntime::tick(
   self : MobRuntime,
   renderer : @gltf.GltfRenderer,
+  terrain : @chunk.ChunkRuntime,
+  player : @player.PlayerRuntime,
   delta : Double,
 ) -> Unit {
+  if delta > 0.0 && terrain.world.world_type() is (Infinite | Finite) {
+    self.tick_woodhens(WildlifeView::new(terrain, player), delta)
+  }
   self.advance(delta).apply(renderer)
   self.render_demo_ride(renderer)
 }

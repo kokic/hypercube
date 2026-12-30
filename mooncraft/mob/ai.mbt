@@ -22,7 +22,8 @@ fn MobRuntime::reset(self : MobRuntime) -> Unit {
   self.commandable.clear()
   self.navigation_requests.clear()
   self.path_searches.clear()
-  self.pending_render_configs.clear()
+  self.pending_render.clear()
+  self.wildlife = WoodhenHabitat::new()
   self.animation_requests.clear()
   self.zombie_attack_remaining = 0.0
 }

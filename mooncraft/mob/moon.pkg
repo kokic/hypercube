@@ -4,6 +4,7 @@ import {
   "kokic/cubical/core/schema",
   "kokic/cubical/gltf",
   "kokic/mooncraft/level",
+  "kokic/mooncraft/chunk",
   "kokic/mooncraft/player",
   "kokic/cubical/ffi",
   "kokic/mooncraft/block",

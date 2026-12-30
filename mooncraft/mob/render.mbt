@@ -3,7 +3,8 @@ fn model_yaw(kind : @entity.EntityKind, yaw : Double) -> Double {
   // Local -Z becomes +Z after the renderer's half turn. Navigation
   // measures yaw from +X towards +Z.
   match kind {
-    Mob(Snowman) | Mob(Rabbit) | Mob(Moonbit) => @math.PI / 2.0 - yaw
+    Mob(Snowman) | Mob(Rabbit) | Mob(Moonbit) | Mob(Woodhen) =>
+      @math.PI / 2.0 - yaw
     _ => yaw
   }
 }
@@ -18,8 +19,11 @@ fn mob_rotation(yaw : Double, upside_down : Bool) -> Array[Double] {
 
 ///|
 fn MobFrame::apply(self : MobFrame, renderer : @gltf.GltfRenderer) -> Unit {
-  for config in self.spawns {
-    renderer.add_entity(config)
+  for change in self.changes {
+    match change {
+      Spawn(config) => renderer.add_entity(config)
+      Despawn(id) => renderer.remove_entity(id)
+    }
   }
   // A movement transition in this same frame takes precedence over a preview.
   for (id, request) in self.requests {

@@ -113,6 +113,27 @@ fn SectionMeshes::is_rendered(
 }
 
 ///|
+/// A loaded column may still be waiting on lighting and its first mesh.
+pub fn ChunkRuntime::has_rendered_section(
+  self : ChunkRuntime,
+  wx : Int32,
+  wy : Int32,
+  wz : Int32,
+) -> Bool {
+  let address = @level.BlockAddress::new(self.chunk_size, wx, wy, wz)
+  let key = address.chunk_key()
+  self.meshes.is_rendered(
+    key,
+    section_key(
+      key,
+      address.x / self.section_size,
+      address.y / self.section_size,
+      address.z / self.section_size,
+    ),
+  )
+}
+
+///|
 fn ChunkRuntime::section_in_mesh_window(
   self : ChunkRuntime,
   section : ChunkSection,
