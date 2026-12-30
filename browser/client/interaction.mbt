@@ -32,6 +32,15 @@ fn GameRuntime::apply_use_action(
         self.spawn_drop(stack, wx, wy, wz)
       }
       self.emit_block_debris(id, wx, wy, wz)
+      if @level.get_block_id(map, size, wx, wy + 1, wz) is Some(above) &&
+        @block.lookup_by_internal_id(above) is Some(sapling) &&
+        sapling.shape is Sapling && sapling.can_place_on(id, PosY) {
+        let detached = self.chunk_runtime.set_block(wx, wy + 1, wz, @schema.AIR_ID)
+        if detached && drop is Some(_) {
+          let stack = @player.InventoryStack::new(sapling.name, sapling.category)
+          self.spawn_drop(stack, wx, wy + 1, wz)
+        }
+      }
       keys
     }
   }

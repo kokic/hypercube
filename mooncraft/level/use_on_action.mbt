@@ -107,11 +107,12 @@ fn BlockInteraction::apply_use_on_action(
       require_air~,
       click~,
     ) => {
-      guard resolve_block_internal_id(name) is Some(base_id) else { [] }
+      guard @block.lookup_by_name(name) is Some(base) else { [] }
       guard self.block_at(target_wx, target_wy, target_wz) is Some(target) &&
-        @block.supports_placement(base_id, target, face) else {
+        base.can_place_on(target, face) else {
         []
       }
+      let base_id = base.internal_id()
       let target_merge = @block.merge_slab_on_face(base_id, target, face)
       let (wx, wy, wz, internal_id, added) = if target_merge
         is Some((merged, half)) {
@@ -122,6 +123,9 @@ fn BlockInteraction::apply_use_on_action(
         let place_wy = target_wy + dy
         let place_wz = target_wz + dz
         guard self.block_at(place_wx, place_wy, place_wz) is Some(existing) else {
+          return []
+        }
+        guard !(base.shape is Sapling) || existing == @schema.AIR_ID else {
           return []
         }
         let placement_state = @block.compute_placement_state(

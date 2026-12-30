@@ -3,11 +3,15 @@
 /// delta; generation reads only the overrides belonging to its chunk.
 priv struct BlockEdits {
   chunks : @hashmap.HashMap[String, @hashmap.HashMap[String, @level.BlockDelta]]
+  saplings : FixedArray[Map[String, @schema.BlockPos]]
 }
 
 ///|
 fn BlockEdits::new() -> BlockEdits {
-  { chunks: @hashmap.HashMap([]), }
+  {
+    chunks: @hashmap.HashMap([]),
+    saplings: FixedArray::makei(30, _ => Map([])),
+  }
 }
 
 ///|
@@ -18,6 +22,14 @@ fn BlockEdits::record(
 ) -> Unit {
   let chunk_key = @level.BlockAddress::new(size, delta.x, delta.y, delta.z).chunk_key()
   let block_key = "\{delta.x},\{delta.y},\{delta.z}"
+  // Replaying the same edits restores each root to the same growth phase.
+  let offset = delta.x * 7 + delta.z * 11 + delta.y
+  let phase = (offset % self.saplings.length()).abs()
+  if delta.id == "oak_sapling" {
+    self.saplings[phase][block_key] = @schema.BlockPos(delta.x, delta.y, delta.z)
+  } else {
+    self.saplings[phase].remove(block_key)
+  }
   if self.chunks.get(chunk_key) is Some(changes) {
     changes[block_key] = delta
   } else {

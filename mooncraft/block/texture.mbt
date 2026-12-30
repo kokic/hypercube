@@ -11,10 +11,13 @@ pub struct TextureNames {
 }
 
 ///|
-/// Torches use their block texture as a generated item rather than the
-/// standing or wall-mounted geometry used after placement.
+/// Generated items use the texture silhouette, not the placed geometry.
 pub fn Block::item_sprite(self : Block) -> String? {
-  if self.shape.is_torch() { self.faces.pos_x } else { None }
+  if self.shape.is_torch() || self.shape is Sapling {
+    self.faces.pos_x
+  } else {
+    None
+  }
 }
 
 ///|

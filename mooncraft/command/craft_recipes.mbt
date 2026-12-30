@@ -17,6 +17,7 @@ let craft_recipes : Map[String, CraftRecipe] = {
     recipes[product.target.name()] = { material, product, }
   }
   add(AnyLog, block("oak_planks", 3))
+  add(ingredient("oak_leaves", 4), block("oak_sapling", 1))
   add(ingredient("oak_planks", 1), block("torch", 2))
   add(
     ingredient("classic.iron_ore", 1),

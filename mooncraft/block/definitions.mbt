@@ -217,6 +217,16 @@ pub let blocks : Array[Block] = [
     "sandstone_top", "sandstone_bottom", "sandstone_carved",
   ]),
 
+  Block::create(
+    "oak_sapling",
+    ["oak_sapling"],
+    shape=Shape::Sapling,
+    occlusion_cull=false,
+    same_block_cull=false,
+    opacity=0,
+    alpha_mode=AlphaMode::Cutout,
+  ),
+
   // glTF model block (demo): geometry is baked from ./assets/models/zombie.gltf
   // into the chunk mesh. "zombie" packs at its native 64x32 resolution in the
   // arbitrary-resolution texture atlas.

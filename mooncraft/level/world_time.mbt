@@ -3,7 +3,7 @@
 pub const DAY_TICKS : Int32 = 24000
 
 ///|
-const TICKS_PER_SECOND : Double = 20.0
+pub const TICKS_PER_SECOND : Int32 = 20
 
 ///|
 pub fn World::day_ticks(self : World) -> Double {
@@ -27,6 +27,6 @@ pub fn World::set_day_ticks(self : World, ticks : Double) -> Unit {
 /// Advance by simulation seconds, preserving partial ticks between frames.
 pub fn World::advance_time(self : World, delta : Double) -> Unit {
   if delta > 0.0 {
-    self.set_day_ticks(self.day_ticks + delta * TICKS_PER_SECOND)
+    self.set_day_ticks(self.day_ticks + delta * TICKS_PER_SECOND.to_double())
   }
 }

@@ -192,6 +192,17 @@ let cactus_profile : BlockProfile = {
 }
 
 ///|
+let sapling_profile : BlockProfile = {
+  model: @genus.sapling_model,
+  collision_boxes: no_boxes,
+  raycast_boxes: @genus.sapling_boxes,
+  outline_boxes: @genus.sapling_boxes,
+  selectable: true,
+  raycast_mode: RaycastMode::Bounds,
+  placement_state: default_placement_state,
+}
+
+///|
 let slab_profile : BlockProfile = {
   model: @genus.slab_model,
   collision_boxes: slab_boxes,
@@ -292,6 +303,7 @@ fn profile_by_block(block : Block) -> BlockProfile {
     Shape::VerticalSlab => vertical_slab_profile
     Shape::Liquid => liquid_profile
     Shape::Cactus => cactus_profile
+    Shape::Sapling => sapling_profile
     Shape::Torch => torch_profile(@genus.torch_model)
     Shape::RedstoneTorch => torch_profile(@genus.redstone_torch_model)
     Shape::RedstoneTorchClassic =>

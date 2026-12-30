@@ -7,21 +7,24 @@ fn Shape::is_torch(self : Shape) -> Bool {
 }
 
 ///|
-/// The face points from the support voxel into the placement voxel. One
-/// collision box must reach their shared plane and cover the torch footprint.
-pub fn supports_placement(
-  held_id : UInt32,
+/// The face points from the support voxel into the placement voxel.
+pub fn Block::can_place_on(
+  self : Block,
   support_id : UInt32,
   face : @shape.FaceName,
 ) -> Bool {
-  guard lookup_by_internal_id(held_id) is Some(held) else { false }
-  guard held.shape.is_torch() else { true }
+  if self.shape is Sapling {
+    return face is PosY && lookup_by_internal_id(support_id) is Some(soil) &&
+      soil.name is ("grass" | "pre-classic.grass" | "dirt")
+  }
+  guard self.shape.is_torch() else { true }
   guard !(face is NegY) else { false }
   guard lookup_by_internal_id(support_id) is Some(support) else { false }
   guard !support.shape.is_torch() else { false }
   let (x, y, z) = face.normal()
   let normal = [x, y, z]
   let state = @genus.Torch::state_from_face(face)
+  // One collision box must reach the shared plane and cover the torch footprint.
   let torch = @genus.Torch::shape_box_by_state(state)
   support
   .collision_boxes()

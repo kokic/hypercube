@@ -38,7 +38,7 @@ pub fn mining_seconds(
       Some(2.4)
     _ =>
       match base.shape {
-        Torch | RedstoneTorch | RedstoneTorchClassic => Some(0.16)
+        Sapling | Torch | RedstoneTorch | RedstoneTorchClassic => Some(0.16)
         Cactus => Some(0.4)
         _ => Some(1.2)
       }

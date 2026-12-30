@@ -27,6 +27,12 @@ fn GameRuntime::tick(
     self.hand_action = action.advance(self.player_runtime, delta)
   }
   self.mining = self.advance_mining(delta)
+  self.chunk_runtime.grow_saplings(
+    previous_tick,
+    player.position,
+    player.entity_height,
+    player.entity_radius,
+  )
   self.emit_water_particles(before, fall_speed, player, delta)
   let sunlight = Sunlight::at(self.world.day_ticks())
   self.emit_vegetation_particles(player.position, previous_tick, sunlight)
