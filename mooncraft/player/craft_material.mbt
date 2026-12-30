@@ -1,16 +1,20 @@
 ///|
 pub(all) enum CraftMaterial {
   Exact(InventoryStack)
-  AnyLog
-  AnyGrass
+  AnyLog(Int32)
+  AnyPlanks(Int32)
+  AnyLeaves(Int32)
+  AnyGrass(Int32)
 }
 
 ///|
 pub fn CraftMaterial::name(self : CraftMaterial) -> String {
   match self {
     Exact(stack) => stack.target.name()
-    AnyLog => "any_log"
-    AnyGrass => "any_grass"
+    AnyLog(_) => "any_log"
+    AnyPlanks(_) => "any_planks"
+    AnyLeaves(_) => "any_leaves"
+    AnyGrass(_) => "any_grass"
   }
 }
 
@@ -18,8 +22,7 @@ pub fn CraftMaterial::name(self : CraftMaterial) -> String {
 pub fn CraftMaterial::count(self : CraftMaterial) -> Int32 {
   match self {
     Exact(stack) => stack.count
-    AnyLog => 1
-    AnyGrass => 2
+    AnyLog(n) | AnyPlanks(n) | AnyLeaves(n) | AnyGrass(n) => n
   }
 }
 
@@ -27,8 +30,13 @@ pub fn CraftMaterial::count(self : CraftMaterial) -> Int32 {
 fn CraftMaterial::matches(self : CraftMaterial, stack : InventoryStack) -> Bool {
   match self {
     Exact(material) => stack.same_item(material)
-    AnyLog => stack.target is KnownBlock(name) && @block.is_log(name)
-    AnyGrass => stack.target is KnownBlock(name) && @block.is_grass(name)
+    AnyLog(_) => stack.target is KnownBlock(name) && @block.is_log(name)
+    AnyPlanks(_) => stack.target is KnownBlock(name) && @block.is_planks(name)
+    AnyLeaves(_) =>
+      stack.target is KnownBlock(name) &&
+      @block.lookup_by_name(name)
+      is Some({ category: Block, material: TintedLeaf, .. })
+    AnyGrass(_) => stack.target is KnownBlock(name) && @block.is_grass(name)
   }
 }
 

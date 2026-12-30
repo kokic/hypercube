@@ -291,14 +291,7 @@ pub fn World::tree(
   species : @block.TreeSpecies,
   soil : @schema.BlockPos,
 ) -> Tree {
-  let name = match species {
-    Oak => "classic.oak_log"
-    Birch => "classic.birch_log"
-    Spruce => "classic.spruce_log"
-    Acacia => "classic.acacia_log"
-    Jungle => "classic.jungle_log"
-  }
-  let log = @block.lookup_by_name(name).unwrap()
+  let log = @block.lookup_by_name(species.wood().log).unwrap()
   let blocks : Array[TreeBlock] = []
   let emit = (x, y, z, id) => blocks.push({ x, y, z, id, })
   let { x, y, z } = soil

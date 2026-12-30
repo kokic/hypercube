@@ -97,8 +97,8 @@ fn mining_time(
     _ if material is TintedLeaf => Fixed(0.24, Soft)
     "glass" | "glass_pane" => Fixed(0.24, Hard)
     _ if name.has_suffix("_wool") => Fixed(1.2, Soft)
-    "oak_planks" => Wood
-    _ if is_log(name) || name == ContainerKind::Barrel.name() => Wood
+    _ if is_log(name) || is_planks(name) || name == ContainerKind::Barrel.name() =>
+      Wood
     "obsidian" | "classic.obsidian" | "crying_obsidian" | "glowing_obsidian" =>
       Rock(2.4)
     "classic.coal_ore" | "classic.iron_ore" | "classic.gold_ore" |

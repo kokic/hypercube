@@ -2,24 +2,6 @@
 pub using @genus {type Waymark, waymarks}
 
 ///|
-let log_species : Array[String] = [
-  "oak", "dark_oak", "birch", "acacia", "jungle", "spruce",
-]
-
-///|
-fn log_name(species : String) -> String {
-  "classic.\{species}_log"
-}
-
-///|
-let log_names : Array[String] = log_species.map(log_name)
-
-///|
-pub fn is_log(name : @schema.UniqueID) -> Bool {
-  log_names.contains(name)
-}
-
-///|
 // STATUS: INCOMPLETE - this is not a full Minecraft registry; many categories
 // and block behaviors are data-only or absent.
 let base_blocks : Array[Block] = [
@@ -144,17 +126,9 @@ let base_blocks : Array[Block] = [
   Block::create("tnt", ["tnt_top", "tnt_bottom", "tnt_side"]),
 
   // Trees
-  ..log_species
-  .map(v => {
-    create_facing_group(
-      log_name(v),
-      ["classic/\{v}_log_top", "classic/\{v}_log"],
-      facing=Facing::Axis,
-    )
-  })
-  .flatten(),
+  ..wood_families.iter().flat_map(wood => wood.create_logs().iter()).to_array(),
   ..create_oak_leaves_group(),
-  Block::create("oak_planks", ["classic/oak_planks"]),
+  oak_wood.create_planks(),
 
   // Wool
   ..[
@@ -197,38 +171,45 @@ pub struct SlabFamily {
 }
 
 ///|
-fn SlabFamily::new(source : String, stem : String) -> SlabFamily {
+fn SlabFamily::new(source : Block, stem : String) -> SlabFamily {
   {
-    source: base_blocks.iter().find_first(b => b.name == source).unwrap(),
+    source,
     horizontal: "\{stem}_slab",
     vertical: "\{stem}_vertical_slab",
   }
 }
 
 ///|
-pub let slab_families : Array[SlabFamily] = [
-  SlabFamily::new("stone", "stone"),
-  SlabFamily::new("deepslate", "deepslate"),
-  SlabFamily::new("oak_planks", "oak"),
-  SlabFamily::new("cobblestone", "cobblestone"),
-  SlabFamily::new("bricks", "brick"),
-  SlabFamily::new("sandstone", "sandstone"),
-  SlabFamily::new("sandstone_smooth", "smooth_sandstone"),
-  SlabFamily::new("sandstone_carved", "cut_sandstone"),
-]
+let initial_slab_families : Array[SlabFamily] = {
+  fn family(name : String, stem : String) -> SlabFamily {
+    let source = base_blocks.iter().find_first(b => b.name == name).unwrap()
+    SlabFamily::new(source, stem)
+  }
+
+  [
+    family("stone", "stone"),
+    family("deepslate", "deepslate"),
+    family(oak_wood.planks, oak_wood.stem),
+    family("cobblestone", "cobblestone"),
+    family("bricks", "brick"),
+    family("sandstone", "sandstone"),
+    family("sandstone_smooth", "smooth_sandstone"),
+    family("sandstone_carved", "cut_sandstone"),
+  ]
+}
 
 ///|
-pub let blocks : Array[Block] = [
+let initial_blocks : Array[Block] = [
   ..base_blocks,
   // Keep the existing ID order: all horizontal slabs, then all vertical slabs.
-  ..slab_families.map(create_slab_group).flatten(),
-  ..slab_families.map(create_vertical_slab_group).flatten(),
+  ..initial_slab_families.map(create_slab_group).flatten(),
+  ..initial_slab_families.map(create_vertical_slab_group).flatten(),
 
   create_sapling(Oak, "oak_sapling", "oak_sapling"),
   ..create_berry_bush_group(),
   Block::create("barrel", ["barrel_top", "barrel_bottom", "barrel_side"]),
-  ..create_panel_group("oak_fence_gate", panel => FenceGate(panel)),
-  ..create_door_group("oak_door", ["classic/oak_planks"]),
+  ..oak_wood.create_fence_gate(),
+  ..oak_wood.create_door(),
   ..create_facing_group(
     "furnace",
     [
@@ -239,18 +220,13 @@ pub let blocks : Array[Block] = [
   ),
   ..create_facing_group(
     "camp_cot",
-    ["cyan_wool", "white_wool", "classic/oak_planks"],
+    ["cyan_wool", "white_wool", oak_wood.texture],
     facing=Horizontal,
     shape=CampCot,
   ),
   ..create_lantern_group(),
   ..create_ladder_group(),
-  ..create_facing_group(
-    "oak_stairs",
-    ["classic/oak_planks"],
-    facing=Horizontal,
-    shape=Stairs,
-  ),
+  ..oak_wood.create_stairs(),
   Block::create(
     "farmland",
     ["farmland_moist", "dirt", "dirt"],
@@ -258,14 +234,7 @@ pub let blocks : Array[Block] = [
   ),
   ..create_wheat_group(),
   create_leaves("classic.spruce_leaves", "classic/spruce_leaves"),
-  Block::create(
-    "oak_fence",
-    ["classic/oak_planks"],
-    shape=Fence,
-    occlusion_cull=false,
-    same_block_cull=false,
-    opacity=0,
-  ),
+  oak_wood.create_fence(),
   Block::create(
     "glass_pane",
     ["glass_pane_top", "glass"],
@@ -276,7 +245,7 @@ pub let blocks : Array[Block] = [
   ),
 
   create_sapling(Spruce, "classic.spruce_sapling", "classic/spruce_sapling"),
-  ..create_panel_group("oak_trapdoor", panel => Trapdoor(panel)),
+  ..oak_wood.create_trapdoor(),
   ..waymarks.iter().flat_map(kind => {
     let symbol = match kind {
       Mine => "light_gray_wool"
@@ -285,7 +254,7 @@ pub let blocks : Array[Block] = [
     }
     create_facing_group(
       kind.name(),
-      [symbol, "gray_wool", "classic/oak_planks"],
+      [symbol, "gray_wool", oak_wood.texture],
       facing=Horizontal,
       shape=Shape::Waymark(kind),
     ).iter()
@@ -303,6 +272,41 @@ pub let blocks : Array[Block] = [
   //   alpha_mode=AlphaMode::Cutout,
   // ),
 ]
+
+///|
+priv struct BlockCatalog {
+  blocks : Array[Block]
+  slab_families : Array[SlabFamily]
+  lit_furnace_id : BlockId
+}
+
+///|
+let catalog : BlockCatalog = {
+  let blocks = initial_blocks.copy()
+  let slab_families = initial_slab_families.copy()
+  // The render-only furnace variant precedes all later additions in ID order.
+  let lit_furnace_id = alloc_block_id()
+  for wood in additional_woods {
+    let planks = wood.create_planks()
+    let slabs = SlabFamily::new(planks, wood.stem)
+    slab_families.push(slabs)
+    blocks.push(planks)
+    blocks.append(create_slab_group(slabs))
+    blocks.append(create_vertical_slab_group(slabs))
+    blocks.append(wood.create_stairs())
+    blocks.push(wood.create_fence())
+    blocks.append(wood.create_fence_gate())
+    blocks.append(wood.create_trapdoor())
+    blocks.append(wood.create_door())
+  }
+  { blocks, slab_families, lit_furnace_id, }
+}
+
+///|
+pub let blocks : Array[Block] = catalog.blocks
+
+///|
+pub let slab_families : Array[SlabFamily] = catalog.slab_families
 
 ///|
 fn create_ladder_group() -> Array[Block] {
@@ -442,6 +446,7 @@ fn create_facing_group(
 ///|
 fn create_panel_group(
   base : String,
+  faces : FixedArray[String],
   shape : (@genus.HingedPanel) -> Shape,
 ) -> Array[Block] {
   let id = alloc_block_id()
@@ -449,7 +454,7 @@ fn create_panel_group(
     let state = panel.state()
     Block::unsafe_create_with_specified_id(
       panel.unique_name(base),
-      ["classic/oak_planks"],
+      faces,
       id,
       state~,
       shape=shape(panel),

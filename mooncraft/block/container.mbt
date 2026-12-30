@@ -34,17 +34,14 @@ pub fn Block::container_kind(self : Block) -> ContainerKind? {
 ///|
 /// Mesh and light share a derived variant. The voxel carries facing,
 /// and the inventory alone determines whether the fire is lit.
-let lit_furnaces : Array[Block] = {
-  let id = alloc_block_id()
-  blocks.filter(block => block.id == furnace_id).map(cold => {
-    {
-      ..cold,
-      id,
-      luminance: 13,
-      faces: { ..cold.faces, pos_x: Some("furnace_front_on"), },
-    }
+let lit_furnaces : Array[Block] = blocks
+  .filter(block => block.id == furnace_id)
+  .map(cold => {
+    ..cold,
+    id: catalog.lit_furnace_id,
+    luminance: 13,
+    faces: { ..cold.faces, pos_x: Some("furnace_front_on"), },
   })
-}
 
 ///|
 pub fn lit_furnace_render_id(cold : @schema.InternalID) -> @schema.InternalID {

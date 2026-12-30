@@ -13,11 +13,8 @@ pub let furnace_fuels : ReadOnlyArray[FurnaceFuelRule] = [
     material: Exact(InventoryStack::new("classic.coal_ore", Block)),
     ticks: 60 * @level.TICKS_PER_SECOND,
   },
-  {
-    material: Exact(InventoryStack::new("oak_planks", Block)),
-    ticks: 10 * @level.TICKS_PER_SECOND,
-  },
-  { material: AnyLog, ticks: 30 * @level.TICKS_PER_SECOND, },
+  { material: AnyPlanks(1), ticks: 10 * @level.TICKS_PER_SECOND, },
+  { material: AnyLog(1), ticks: 30 * @level.TICKS_PER_SECOND, },
 ]
 
 ///|

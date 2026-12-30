@@ -32,6 +32,12 @@ pub fn CraftRecipe::new(
   product : InventoryStack,
 ) -> CraftRecipe {
   guard !materials.is_empty() else { abort("Crafting requires materials") }
+  for material in materials {
+    let count = material.count()
+    guard count > 0 && count <= STACK_LIMIT else {
+      abort("Invalid ingredient count")
+    }
+  }
   { materials, product, }
 }
 
