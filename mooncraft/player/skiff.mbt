@@ -47,17 +47,37 @@ fn PlayerCollider::skiff_cell(
 ///|
 priv enum SkiffBerth {
   Clear
-  BlockedByTerrain
+  BlockedByFeature
   Invalid
 }
 
 ///|
-/// A saved ride requires the entire water footprint. An obstruction must
-/// be traced to a structure filling air, not inferred from water below it.
+/// The saved hull can overlap the spawn column, generated before the player
+/// is constructed. Only its overhead cells need generation provenance.
+pub fn skiff_clearance(pos : Array[Double]) -> Array[@schema.BlockPos] {
+  let cells : Array[@schema.BlockPos] = []
+  let x0 = body_edge(pos[0], -SKIFF_RADIUS).floor().to_int()
+  let x1 = body_edge(pos[0], SKIFF_RADIUS).ceil().to_int()
+  let z0 = body_edge(pos[2], -SKIFF_RADIUS).floor().to_int()
+  let z1 = body_edge(pos[2], SKIFF_RADIUS).ceil().to_int()
+  let top = body_edge(pos[1], PLAYER_HEIGHT).ceil().to_int()
+  for x in x0..<x1 {
+    for z in z0..<z1 {
+      for y in (pos[1].floor().to_int() + 1)..<top {
+        cells.push(@schema.BlockPos(x, y, z))
+      }
+    }
+  }
+  cells
+}
+
+///|
+/// Only overhead features can warrant relocation. Even then the entire
+/// water footprint must still support the hull.
 fn PlayerCollider::skiff_berth(
   self : PlayerCollider,
   pos : Array[Double],
-  filled_air? : (Int32, Int32, Int32) -> Bool,
+  natural_feature? : (Int32, Int32, Int32) -> Bool,
 ) -> SkiffBerth {
   let (x0, x1) = self.span(pos, 0)
   let (y0, y1) = self.span(pos, 1)
@@ -70,13 +90,13 @@ fn PlayerCollider::skiff_berth(
         if self.skiff_cell(x, y, z, water_y) {
           continue
         }
-        guard y > water_y && filled_air is Some(filled) && filled(x, y, z) &&
+        guard y > water_y && natural_feature is Some(feature) && feature(x, y, z) &&
           @level.get_block_id(self.chunk_map, self.size, x, y, z)
           .bind(@block.lookup_by_internal_id) is Some(block) &&
           !(block.shape is Liquid) else {
           return Invalid
         }
-        berth = BlockedByTerrain
+        berth = BlockedByFeature
       }
     }
   }
@@ -198,12 +218,12 @@ pub fn PlayerRuntime::can_resume_skiff(self : PlayerRuntime) -> Bool {
 ///|
 fn PlayerRuntime::saved_berth(
   self : PlayerRuntime,
-  filled_air? : (Int32, Int32, Int32) -> Bool,
+  natural_feature? : (Int32, Int32, Int32) -> Bool,
 ) -> SkiffBerth {
   let y = self.position[1]
   guard self.can_use_skiff() && !self.flying && self.velocity_y == 0.0 &&
     y == y.floor() + @genus.LIQUID_MAX_Y.to_double() else { return Invalid }
-  self.skiff_collider().skiff_berth(self.position, filled_air?)
+  self.skiff_collider().skiff_berth(self.position, natural_feature?)
 }
 
 ///|

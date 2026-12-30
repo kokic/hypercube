@@ -40,6 +40,9 @@ fn idle_move_input() -> MoveInput {
 }
 
 ///|
+const PLAYER_HEIGHT : Double = 1.8
+
+///|
 pub fn PlayerRuntime::new(
   chunk_map : @hashmap.HashMap[String, Array[UInt32]],
   chunk_size : Int32,
@@ -49,7 +52,7 @@ pub fn PlayerRuntime::new(
   yaw : Double,
   pitch : Double,
   speed~ : Double = 8.0,
-  entity_height~ : Double = 1.8,
+  entity_height~ : Double = PLAYER_HEIGHT,
   entity_radius~ : Double = 0.3,
 ) -> PlayerRuntime {
   let position = if position.length() >= 3 {
@@ -135,7 +138,7 @@ pub fn PlayerRuntime::restore(
   vitals : Vitals,
   velocity_y : Double,
   boating~ : Bool,
-  filled_air~ : (Int32, Int32, Int32) -> Bool,
+  natural_feature~ : (Int32, Int32, Int32) -> Bool,
   prepare~ : (@schema.BlockPos) -> Bool,
 ) -> Unit raise RestoreError {
   self.position = position
@@ -148,10 +151,10 @@ pub fn PlayerRuntime::restore(
   self.injury = None
   self.vitals = vitals
   if boating {
-    match self.saved_berth(filled_air~) {
+    match self.saved_berth(natural_feature~) {
       Invalid => raise RestoreError::InvalidBerth
       Clear => return self.sit_in_skiff()
-      BlockedByTerrain =>
+      BlockedByFeature =>
         if self.nearby_berth(prepare) is Some(berth) {
           self.position = berth
           return self.sit_in_skiff()

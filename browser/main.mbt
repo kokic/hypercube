@@ -97,9 +97,10 @@ pub fn try_launch_saved_game(
     "invalid-data"
   }
   let { seed, world_type, height, .. } = save.world
-  let world = @level.World::new(
-    seed~, world_type~, height~, trace_structures=save.player().is_boating(),
-  )
+  let world = @level.World::new(seed~, world_type~, height~)
+  if save.player().is_boating() {
+    world.trace_surface_features(@player.skiff_clearance(save.player().position()))
+  }
   launch_world(world, Resume(save)) catch {
     InvalidBerth => return "invalid-data"
     NoSafePosition => return "no-safe-position"

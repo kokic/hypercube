@@ -75,7 +75,6 @@ pub fn Chunk::set_block(
   wy : Int32,
   wz : Int32,
   internal_id : UInt32,
-  structure_air~ : Map[(Int32, Int32, Int32), Bool]? = None,
 ) -> Unit {
   let base_x = chunk.x * CHUNK_X_SIZE
   let base_y = chunk.y * CHUNK_Y_SIZE
@@ -86,13 +85,5 @@ pub fn Chunk::set_block(
   let rx = wx - base_x
   let ry = wy - base_y
   let rz = wz - base_z
-  if structure_air is Some(cells) {
-    // A foundation may cut into a bank before placing a wall in the same
-    // cell. Only its contents before the first write establish prior air.
-    let key = (wx, wy, wz)
-    if !cells.contains(key) {
-      cells[key] = chunk.get_tile(rx, ry, rz) == @schema.AIR_ID
-    }
-  }
   chunk.update_tile_map(rx, ry, rz, internal_id)
 }

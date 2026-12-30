@@ -87,9 +87,7 @@ fn Waystation::place(
   fn put(dx : Int32, dy : Int32, dz : Int32, id : UInt32) -> Unit {
     let layer = ((y + dy) >> SHIFT_Y) - chunks[0].y
     if layer >= 0 && layer < chunks.length() {
-      chunks[layer].set_block(
-        x + dx, y + dy, z + dz, id, structure_air=world.structure_air,
-      )
+      chunks[layer].set_block(x + dx, y + dy, z + dz, id)
     }
   }
   // A low spot already supports the floor from one block below. Lower

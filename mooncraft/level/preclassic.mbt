@@ -219,6 +219,9 @@ fn fill_preclassic(world : World, chunk : Chunk) -> Chunk {
       }
     }
   }
+  if world.feature_trace is Some(trace) {
+    trace.capture([chunk])
+  }
   place_oak_trees_in_chunk(world, chunk, is_grass=internal_id => {
     internal_id == grass
   })

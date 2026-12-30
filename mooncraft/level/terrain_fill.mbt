@@ -427,6 +427,9 @@ fn place_terrain_features(
   columns : Array[TerrainColumnSample],
   palette : TerrainBlockPalette,
 ) -> Unit {
+  if world.feature_trace is Some(trace) {
+    trace.capture(chunks, cactus=palette.cactus)
+  }
   let station = waystation_site(world, chunks[0], columns)
   place_biome_trees(world, chunks, columns, palette, station)
   if station is Some(site) {
