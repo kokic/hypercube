@@ -104,6 +104,15 @@ fn register_player_api(game : GameRuntime) -> Unit {
     }
     game.inventory_view()
   })
+  @ffi.cast_global_set("mcTransferBarrelStack", (source : String, value : Double) => {
+    if game.refresh_inventory_access() is Some(Barrel(barrel)) &&
+      slot_index(value) is Some(index) &&
+      @player.BarrelTransferSource::parse(source, index) is Some(slot) &&
+      game.player_runtime.transfer_barrel_stack(barrel, slot) is Some(updated) {
+      game.chunk_runtime.store_container(Barrel(updated))
+    }
+    game.inventory_view()
+  })
   @ffi.cast_global_set("mcPickCreativeItem", (name : String, category : String) => {
     guard game.inventory_panel is Backpack &&
       @item.Category::from_tag(category) is Some(kind) &&

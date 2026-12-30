@@ -98,6 +98,7 @@ function createInventoryUI({
   interactStorage,
   swapStorage,
   interactContainer,
+  transferBarrelStack,
   getCraftRecipes,
   onCraft,
   onPickItem,
@@ -456,6 +457,7 @@ function createInventoryUI({
   };
   const gridWidth = () => page === "catalog" ? columns : hotbarSize;
   const canSwapStorage = (snapshot) => page === "storage" && !snapshot.container && !designer;
+  const inBarrel = (snapshot) => page === "storage" && snapshot.container && !snapshot.container.furnace;
 
   const moveCursor = (index) => {
     slots[cursor].cell.classList.remove("cursor");
@@ -530,11 +532,15 @@ function createInventoryUI({
   const activate = (index, action) => {
     const snapshot = getInventorySnapshot();
     if (!snapshot.inventory_open || !canUseItems()) return;
-    if (page === "storage" && index >= hotbarSize) {
+    if (page === "storage" && (index >= hotbarSize || action === "transfer")) {
       moveCursor(index);
       const { inContainer, sourceIndex } = slots[index];
-      const transfer = inContainer ? interactContainer : interactStorage;
-      transfer(sourceIndex, action);
+      if (action === "transfer") {
+        transferBarrelStack(inContainer ? "barrel" : "player", sourceIndex);
+      } else {
+        const transfer = inContainer ? interactContainer : interactStorage;
+        transfer(sourceIndex, action);
+      }
       return;
     }
     if (action === "secondary") return;
@@ -553,9 +559,13 @@ function createInventoryUI({
     const width = gridWidth();
     const { container } = snapshot;
     host.classList.toggle("container", Boolean(container));
-    storageControls.textContent = canSwapStorage(snapshot)
-      ? `Hover or use arrows. 1–${hotbarSize}: swap stacks. Left-click: move or swap.`
-      : "Select a hotbar slot. Left-click below to move or swap.";
+    if (inBarrel(snapshot)) {
+      storageControls.textContent = "Click: select hotbar or swap. Ctrl+click or Ctrl+Enter: move stack.";
+    } else if (canSwapStorage(snapshot)) {
+      storageControls.textContent = `Hover or use arrows. 1–${hotbarSize}: swap stacks. Left-click: move or swap.`;
+    } else {
+      storageControls.textContent = "Select a hotbar slot. Left-click below to move or swap.";
+    }
     closeButton.textContent = container ? "×" : "X";
     closeButton.setAttribute("aria-label", container ? `Close ${container.title}` : "Close inventory");
     host.style.setProperty("--columns", width);
@@ -570,7 +580,11 @@ function createInventoryUI({
       cell.addEventListener("click", (event) => {
         if (event.button !== 0) return;
         event.stopPropagation();
-        activate(index, event.shiftKey ? "take-one" : "primary");
+        if (event.ctrlKey && !event.shiftKey && !event.altKey && !event.metaKey && inBarrel(getInventorySnapshot())) {
+          activate(index, "transfer");
+        } else {
+          activate(index, event.shiftKey ? "take-one" : "primary");
+        }
       });
       cell.addEventListener("auxclick", (event) => {
         if (event.button !== 2 || event.shiftKey) return;
@@ -726,7 +740,9 @@ function createInventoryUI({
     }
     if (code !== "Escape") {
       if (snapshot.field_map) return;
-      if (event.isComposing || event.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.isComposing || event.keyCode === 229 || event.altKey || event.metaKey) return;
+      if (event.ctrlKey && !(open && target === host && inBarrel(snapshot) &&
+        (code === "Enter" || code === "NumpadEnter"))) return;
       if (!host.contains(target) &&
         (target.isContentEditable || target.matches("input, textarea, select, button"))) return;
     }
@@ -769,7 +785,7 @@ function createInventoryUI({
         case "ArrowDown": step(0, 1); break;
         case "Enter":
         case "NumpadEnter":
-          if (!event.repeat) activate(cursor, "primary");
+          if (!event.repeat) activate(cursor, event.ctrlKey ? "transfer" : "primary");
           break;
         default: return;
       }
