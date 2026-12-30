@@ -117,6 +117,28 @@ pub fn PlayerRuntime::drop_selected(self : PlayerRuntime) -> DroppedItem? {
 }
 
 ///|
+fn PlayerCollider::drop_sweep_clear(
+  self : PlayerCollider,
+  pos : Array[Double],
+  axis : Int32,
+  delta : Double,
+  lateral : Double,
+) -> Bool {
+  let (_, hit) = self.move_axis(pos, axis, delta, lateral~)
+  hit.map_or(true, contact => contact.time == 1.0)
+}
+
+///|
+fn PlayerCollider::drop_across_clear(
+  self : PlayerCollider,
+  pos : Array[Double],
+  dx : Double,
+  dz : Double,
+) -> Bool {
+  self.drop_sweep_clear(pos, 0, dx, dz) && self.drop_sweep_clear(pos, 2, dz, dx)
+}
+
+///|
 fn DroppedItem::within_reach(
   self : DroppedItem,
   player : PlayerRuntime,
@@ -134,29 +156,23 @@ fn DroppedItem::within_reach(
   // Cross at the higher end so a supporting step is not an obstruction.
   // Outside the player's height, the vertical leg must also clear the floor
   // or ceiling. Sweep the drop itself, without sliding around corners.
-  fn clear(
-    pos : Array[Double],
-    axis : Int32,
-    delta : Double,
-    lateral : Double,
-  ) -> Bool {
-    let (_, hit) = collider.move_axis(pos, axis, delta, lateral~)
-    hit.map_or(true, contact => contact.time == 1.0)
-  }
   if self.y < feet {
-    guard clear([self.x, self.y, self.z], 1, feet - self.y, 0.0) else {
+    let base = [self.x, self.y, self.z]
+    guard collider.drop_sweep_clear(base, 1, feet - self.y, 0.0) else {
       return false
     }
   } else if self.y + DROP_SIZE > head {
     let top = [player.position[0], head - DROP_SIZE, player.position[2]]
-    guard clear(top, 1, self.y - top[1], 0.0) else { return false }
+    guard collider.drop_sweep_clear(top, 1, self.y - top[1], 0.0) else {
+      return false
+    }
   }
   let across = [self.x, self.y.max(feet), self.z]
-  clear(across, 0, dx, dz) && clear(across, 2, dz, dx)
+  collider.drop_across_clear(across, dx, dz)
 }
 
 ///|
-/// An unloaded neighbour blocks a throw or push, not gravity or pickup in
+/// An unloaded neighbour blocks a throw, push or merge, not gravity or pickup in
 /// the current column. At render distance zero it may never stream in.
 fn PlayerCollider::drop_path_loaded(
   self : PlayerCollider,
@@ -164,11 +180,12 @@ fn PlayerCollider::drop_path_loaded(
   pos : Array[Double],
   x : Double,
   z : Double,
+  radius~ : Double = self.entity_radius,
 ) -> Bool {
   let size = self.size.to_double()
   fn span(start : Double, end : Double) -> (Int32, Int32) {
-    let lo = start.min(end) - self.entity_radius
-    let hi = start.max(end) + self.entity_radius
+    let lo = start.min(end) - radius
+    let hi = start.max(end) + radius
     ((lo / size).floor().to_int(), (hi / size).ceil().to_int())
   }
   let (x0, x1) = span(pos[0], x)
@@ -294,48 +311,157 @@ fn DroppedItem::move_horizontal(
 }
 
 ///|
-pub fn DroppedItem::tick(
-  self : DroppedItem,
-  player : PlayerRuntime,
+/// A neighbour can unload after this pass. Don't consolidate onto a footprint
+/// straddling two columns or a border support whose shape can then change.
+fn PlayerCollider::drop_floor_is_local(
+  self : PlayerCollider,
+  column : @level.BlockAddress,
+  pos : Array[Double],
+) -> Bool {
+  let (x0, x1) = self.span(pos, 0)
+  let (z0, z1) = self.span(pos, 2)
+  let y = pos[1].ceil().to_int() - 1
+  let last = self.size - 1
+  for x in x0.floor().to_int()..<x1.ceil().to_int() {
+    for z in z0.floor().to_int()..<z1.ceil().to_int() {
+      let floor = @level.BlockAddress::new(self.size, x, y, z)
+      guard floor.cx == column.cx && floor.cz == column.cz else { return false }
+      if (floor.x == 0 || floor.x == last || floor.z == 0 || floor.z == last) &&
+        @level.get_block_id(self.chunk_map, self.size, x, y, z) is Some(id) &&
+        @block.lookup_by_internal_id(id) is Some(block) && block.is_connected() {
+        return false
+      }
+    }
+  }
+  true
+}
+
+///|
+#derive(Eq, Hash)
+priv struct DropCell {
+  x : Int32
+  y : Int32
+  z : Int32
+  name : @schema.UniqueID
+}
+
+///|
+/// Only earlier, unfilled stacks are indexed. Filling a stack retires its
+/// index; a partial transfer never moves the remainder from its own position.
+fn PlayerCollider::merge_drop(
+  self : PlayerCollider,
+  drop : DroppedItem,
+  pos : Array[Double],
+  cells : Map[DropCell, Array[Int]],
+  kept : Array[DroppedItem],
+) -> Unit {
+  let cell = DropCell::{
+    x: drop.x.floor().to_int(),
+    y: drop.y.floor().to_int(),
+    z: drop.z.floor().to_int(),
+    name: drop.stack.target.name(),
+  }
+  let limit = drop.stack.stack_limit()
+  let mut left = drop.stack.count
+  for x in (cell.x - 1)..=(cell.x + 1) {
+    for z in (cell.z - 1)..=(cell.z + 1) {
+      guard cells.get({ ..cell, x, z, }) is Some(indices) else { continue }
+      for i = indices.length() - 1; i >= 0; i = i - 1 {
+        let index = indices[i]
+        let other = kept[index]
+        let dx = other.x - drop.x
+        let dz = other.z - drop.z
+        guard other.y == drop.y && dx * dx + dz * dz <= 1.0 &&
+          other.stack.can_merge(drop.stack) && self.drop_across_clear(pos, dx, dz) else { continue }
+        let moved = left.min(limit - other.stack.count)
+        let count = other.stack.count + moved
+        kept[index] = { ..other, stack: { ..other.stack, count, }, }
+        if count == limit {
+          ignore(indices.remove(i))
+        }
+        left -= moved
+        if left == 0 {
+          return
+        }
+      }
+    }
+  }
+  cells.get_or_init(cell, () => []).push(kept.length())
+  if left == drop.stack.count {
+    kept.push(drop)
+  } else {
+    kept.push({ ..drop, stack: { ..drop.stack, count: left, }, })
+  }
+}
+
+///|
+pub fn PlayerRuntime::tick_dropped_items(
+  self : PlayerRuntime,
+  drops : Array[DroppedItem],
   delta : Double,
   on_pickup : () -> Unit,
-) -> DroppedItem? {
-  // Columns stream as a unit. Never mistake an evicted floor for empty space
-  // or request distant terrain just to simulate a drop.
-  let column = @level.BlockAddress::new(
-    player.chunk_size,
-    self.x.floor().to_int(),
-    player.world_min_y,
-    self.z.floor().to_int(),
-  )
-  guard player.chunk_map.contains(column.chunk_key()) else { return Some(self) }
+  merge~ : Bool,
+) -> Array[DroppedItem] {
   let collider = PlayerCollider::{
-    chunk_map: player.chunk_map,
-    size: player.chunk_size,
+    chunk_map: self.chunk_map,
+    size: self.chunk_size,
     entity_height: DROP_SIZE,
     entity_radius: DROP_SIZE * 0.5,
   }
-  // If sealed in, keep the stack in place until a face opens.
-  let start = [self.x, self.y, self.z]
-  guard collider.clear_drop(start, column, player.world_min_y) is Some(pos) else {
-    return Some(self)
+  let cells = if merge && drops.length() > 1 { Some(Map([])) } else { None }
+  let kept = []
+  for drop in drops {
+    // Columns stream as a unit. Never mistake an evicted floor for empty space
+    // or request distant terrain just to simulate a drop.
+    let column = @level.BlockAddress::new(
+      self.chunk_size,
+      drop.x.floor().to_int(),
+      self.world_min_y,
+      drop.z.floor().to_int(),
+    )
+    guard self.chunk_map.contains(column.chunk_key()) else {
+      kept.push(drop)
+      continue
+    }
+    let start = [drop.x, drop.y, drop.z]
+    guard collider.clear_drop(start, column, self.world_min_y) is Some(pos) else {
+      kept.push(drop)
+      continue
+    }
+    let horizontal = drop.move_horizontal(collider, column, pos, delta)
+    let vy = (drop.velocity_y - GRAVITY * delta).max(-TERMINAL_VELOCITY)
+    let (y, hit) = collider.move_axis(horizontal, 1, vy * delta)
+    guard y >= self.world_min_y.to_double() else { continue }
+    let grounded = vy < 0.0 && hit is Some(_)
+    let next : DroppedItem = {
+      ..drop,
+      x: horizontal[0],
+      y,
+      z: horizontal[2],
+      throw_yaw: if grounded { None } else { drop.throw_yaw },
+      velocity_y: if hit is Some(_) { 0.0 } else { vy },
+      pickup_delay: (drop.pickup_delay - delta).max(0.0),
+    }
+    let remaining = if next.pickup_delay == 0.0 && next.within_reach(self, collider) {
+      guard self.pick_up(next.stack, on_pickup) is Some(stack) else { continue }
+      { ..next, stack, }
+    } else {
+      next
+    }
+    // Require a stationary step on real support, not a ceiling hit, landing
+    // or push out of a newly placed block. A loaded one-block margin at both
+    // ends covers the sweep and the neighbours that shape panes and fences.
+    if cells is Some(open) && grounded && drop.velocity_y == 0.0 &&
+      drop.throw_yaw is None && drop.pickup_delay == 0.0 &&
+      next.x == drop.x && next.y == drop.y && next.z == drop.z &&
+      remaining.stack.count < remaining.stack.stack_limit() &&
+      collider.drop_path_loaded(
+        column, start, drop.x, drop.z, radius=collider.entity_radius + 1.0,
+      ) && collider.drop_floor_is_local(column, start) {
+      collider.merge_drop(remaining, start, open, kept)
+    } else {
+      kept.push(remaining)
+    }
   }
-  let horizontal = self.move_horizontal(collider, column, pos, delta)
-  let vy = (self.velocity_y - GRAVITY * delta).max(-TERMINAL_VELOCITY)
-  let (y, hit) = collider.move_axis(horizontal, 1, vy * delta)
-  guard y >= player.world_min_y.to_double() else { return None }
-  let next : DroppedItem = {
-    ..self,
-    x: horizontal[0],
-    y,
-    z: horizontal[2],
-    throw_yaw: if vy < 0.0 && hit is Some(_) { None } else { self.throw_yaw },
-    velocity_y: if hit is Some(_) { 0.0 } else { vy },
-    pickup_delay: (self.pickup_delay - delta).max(0.0),
-  }
-  guard next.pickup_delay == 0.0 && next.within_reach(player, collider) else {
-    return Some(next)
-  }
-  guard player.pick_up(next.stack, on_pickup) is Some(stack) else { return None }
-  Some({ ..next, stack, })
+  kept
 }

@@ -48,9 +48,12 @@ fn GameRuntime::tick(
   if delta > 0.0 && !self.dropped_items.is_empty() {
     let mut picked_up = false
     let on_pickup = () => { picked_up = true }
-    self.dropped_items = self.dropped_items.filter_map(drop => {
-      drop.tick(self.player_runtime, delta, on_pickup)
-    })
+    self.dropped_items = self.player_runtime.tick_dropped_items(
+      self.dropped_items,
+      delta,
+      on_pickup,
+      merge=previous_tick / 5 != self.world.day_ticks().to_int() / 5,
+    )
     if picked_up {
       self.sounds.push(pickup_sound)
     }
