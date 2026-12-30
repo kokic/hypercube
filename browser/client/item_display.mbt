@@ -52,6 +52,13 @@ let generated_display : @ffi.Float32Array = right_hand_display(
 )
 
 ///|
+/// The compass face is already foreshortened in the sprites. Keep its +Z
+/// face parallel to the screen so the needle reads in screen coordinates.
+let compass_display : @ffi.Float32Array = right_hand_display(
+  0.0, 0.0, (0.5, 1.5, 0.0), 0.54,
+)
+
+///|
 fn ItemModelKind::first_person_transform(
   self : ItemModelKind,
 ) -> @ffi.Float32Array {

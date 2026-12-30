@@ -87,18 +87,19 @@ fn inventory_slot_view(slot : @player.InventoryStack) -> InventorySlotView {
 }
 
 ///|
-fn slot_views(
+fn GameRuntime::slot_views(
+  self : GameRuntime,
   slots : ArrayView[@player.InventoryStack?],
 ) -> FixedArray[InventorySlotView?] {
-  FixedArray::makei(slots.length(), i => slots[i].map(inventory_slot_view))
-}
-
-///|
-fn GameRuntime::inventory_view(self : GameRuntime) -> InventoryView {
-  InventoryView::new(
-    self.player_runtime.inventory_snapshot(),
-    self.open_container.bind(pos => self.chunk_runtime.container_inventory(pos)),
-  )
+  FixedArray::makei(slots.length(), i => {
+    guard slots[i] is Some(stack) else { None }
+    let view = inventory_slot_view(stack)
+    if stack.target.is_camp_compass() {
+      Some({ ..view, texture: { name: self.compass_texture() }, })
+    } else {
+      Some(view)
+    }
+  })
 }
 
 ///|
@@ -127,13 +128,16 @@ fn furnace_label(status : @player.SmeltingStatus) -> String {
 }
 
 ///|
-fn ContainerView::new(contents : @player.ContainerInventory) -> ContainerView {
+fn GameRuntime::container_view(
+  self : GameRuntime,
+  contents : @player.ContainerInventory,
+) -> ContainerView {
   let title = @i18n.item_display_name(contents.kind().name())
   match contents {
-    Barrel(barrel) => { title, slots: slot_views(barrel.slots()), furnace: None, }
+    Barrel(barrel) => { title, slots: self.slot_views(barrel.slots()), furnace: None, }
     Furnace(furnace) => {
       title,
-      slots: slot_views(furnace.slots()),
+      slots: self.slot_views(furnace.slots()),
       furnace: Some({
         label: furnace_label(furnace.status()),
         progress: furnace.progress(),
@@ -144,15 +148,18 @@ fn ContainerView::new(contents : @player.ContainerInventory) -> ContainerView {
 }
 
 ///|
-fn InventoryView::new(
-  snapshot : @player.PlayerInventorySnapshot,
-  container : @player.ContainerInventory?,
+fn GameRuntime::inventory_view(
+  self : GameRuntime,
+  contents~ : @player.ContainerInventory? = self.open_container.bind(pos => {
+    self.chunk_runtime.container_inventory(pos)
+  }),
 ) -> InventoryView {
+  let snapshot = self.player_runtime.inventory_snapshot()
   {
     game_mode: snapshot.game_mode,
     selected_hotbar_index: snapshot.selected_hotbar_index.value,
-    inventory_slots: slot_views(snapshot.slots()),
+    inventory_slots: self.slot_views(snapshot.slots()),
     inventory_open: snapshot.inventory_open,
-    container: container.map(ContainerView::new),
+    container: contents.map(container => self.container_view(container)),
   }
 }

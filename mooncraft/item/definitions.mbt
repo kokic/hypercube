@@ -18,4 +18,16 @@ pub let items : Array[Item] = [
     profile=mining_profile(Pickaxe),
   ),
   Item::create("iron_axe", "item/iron_axe", profile=mining_profile(Axe)),
+  Item::create(CAMP_COMPASS, compass_frames[0]),
 ]
+
+///|
+pub let sprite_textures : ReadOnlyArray[String] = ReadOnlyArray::from_iter(
+  items.iter().flat_map(item => {
+    if item.name == CAMP_COMPASS {
+      compass_frames.iter()
+    } else {
+      Iter::singleton(item.texture)
+    }
+  }),
+)

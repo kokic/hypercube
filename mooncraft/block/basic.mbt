@@ -144,8 +144,7 @@ pub fn collect_texture_names() -> FixedArray[String] {
       out.push(tex)
     }
   }
-  for item in @item.items {
-    let tex = item.texture
+  for tex in @item.sprite_textures {
     if tex.length() > 0 && !seen.contains(tex) {
       seen[tex] = true
       out.push(tex)

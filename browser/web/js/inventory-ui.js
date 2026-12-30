@@ -1,4 +1,4 @@
-import { drawItemIcon, drawItemSlot, ICON_DEFAULT_CANVAS_SIZE, itemDisplayName, sameStack } from "./item-icons.js";
+import { drawItemIcon, drawItemSlot, ICON_DEFAULT_CANVAS_SIZE, itemDisplayName, sameSlotImage, sameStack } from "./item-icons.js";
 
 function itemCanvas() {
   const canvas = document.createElement("canvas");
@@ -521,8 +521,9 @@ function createInventoryUI({
     let stacksChanged = false;
     for (let i = 0; i < count; i += 1) {
       const item = itemAt(snapshot, i);
-      if (!opening && sameStack(item, itemAt(previous, i))) continue;
-      stacksChanged = true;
+      const before = opening ? null : itemAt(previous, i);
+      if (!opening && sameSlotImage(item, before)) continue;
+      if (opening || !sameStack(item, before)) stacksChanged = true;
       drawItemSlot(slots[i].canvas, textures, item, { alpha: false });
     }
     if (crafting && stacksChanged) syncRecipes();

@@ -56,7 +56,11 @@ fn FirstPersonRenderer::block(
 fn FirstPersonRenderer::item_mesh(
   self : FirstPersonRenderer,
   target : @item.UseTarget,
+  held_by? : GameRuntime,
 ) -> HeldMesh {
+  if held_by is Some(game) && target.is_camp_compass() {
+    return self.sprites[game.compass_texture()]
+  }
   match target {
     KnownBlock(name) => self.block(name)
     KnownItem(item) => self.sprites[item.texture]
@@ -193,8 +197,13 @@ fn FirstPersonRenderer::frame(
       return Some(() => draw_arm(arm, projection, light))
     }
     Some(target) => {
-      let held = self.item_mesh(target)
-      (held, game.first_person_pose(held.model.first_person_transform()))
+      let held = self.item_mesh(target, held_by=game)
+      let display = if target.is_camp_compass() {
+        compass_display
+      } else {
+        held.model.first_person_transform()
+      }
+      (held, game.first_person_pose(display))
     }
   }
   let mvp = @camera.mat4_mul(projection, projection, model)

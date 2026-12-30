@@ -136,7 +136,7 @@ fn SceneRenderer::prepare_player(
   let (pitch, turn) = third_person_arm(game.hand_action, rest, player.pitch())
   let arm = part(mesh.right_arm, -6.0, 10.0, pitch, turn)
   if target is Some(target) {
-    let item = hand.item_mesh(target)
+    let item = hand.item_mesh(target, held_by=game)
     // The palm ends 2.25 skin pixels in front of the arm axis. Thin sprites
     // must meet it at their centre strip, not at a transparent outer edge.
     let (size, angle, depth) = match item.model {

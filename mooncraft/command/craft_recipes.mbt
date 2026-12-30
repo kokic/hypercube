@@ -28,6 +28,10 @@ let craft_recipes : Map[String, @player.CraftRecipe] = {
   add([ingredient("oak_planks", 4)], block("oak_door", 1))
   add([ingredient("oak_planks", 5)], block("camp_cot", 1))
   add(
+    [ingredient("oak_planks", 1), ingredient("classic.iron_ore", 1)],
+    @player.InventoryStack::new(@item.CAMP_COMPASS, @item.Item),
+  )
+  add(
     [ingredient("classic.iron_ore", 1)],
     @player.InventoryStack::new("iron_shovel", @item.Item),
   )

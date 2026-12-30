@@ -124,6 +124,10 @@ export function sameStack(a, b) {
   return a?.name === b?.name && a?.category === b?.category && a?.count === b?.count;
 }
 
+export function sameSlotImage(a, b) {
+  return sameStack(a, b) && a?.texture.name === b?.texture.name;
+}
+
 export function itemDisplayName(item) {
   return item ? window.mcGetItemDisplayName(item.name) : "";
 }

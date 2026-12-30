@@ -270,6 +270,10 @@ fn GameRuntime::interact(self : GameRuntime, secondary : Bool) -> Unit {
       return
     }
   }
+  if selected is Some(item) && item.is_camp_compass() {
+    self.interaction_hint = Some(self.compass_hint())
+    return
+  }
   if self.player_runtime.try_eat_selected() {
     self.start_hand_action(Eat, inventory)
     return

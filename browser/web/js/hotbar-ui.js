@@ -1,4 +1,4 @@
-import { drawItemSlot, ICON_DEFAULT_CANVAS_SIZE, itemDisplayName, sameStack } from "./item-icons.js";
+import { drawItemSlot, ICON_DEFAULT_CANVAS_SIZE, itemDisplayName, sameSlotImage } from "./item-icons.js";
 import { createSurvivalHud } from "./survival-hud.js";
 
 // Widgets atlas metadata (pixel coords in the 256x256 source image).
@@ -238,7 +238,7 @@ function createHotbarUI({
   const sync = (previous) => {
     const { inventory_slots: slots, selected_hotbar_index: selected } = getInventorySnapshot();
     for (let i = 0; i < slotCount; i += 1) {
-      if (previous && sameStack(previous.inventory_slots[i], slots[i])) continue;
+      if (previous && sameSlotImage(previous.inventory_slots[i], slots[i])) continue;
       drawItemSlot(itemCanvases[i], textures, slots[i], { offsetY: -3 / ICON_DISPLAY_SIZE });
     }
     const moved = previous?.selected_hotbar_index !== selected;

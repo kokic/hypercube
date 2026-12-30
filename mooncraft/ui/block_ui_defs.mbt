@@ -2,7 +2,7 @@
 
 ///|
 /// JS-facing texture payload for UI rendering.
-pub struct UiTexture {
+pub(all) struct UiTexture {
   name : String
 }
 

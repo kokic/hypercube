@@ -32,7 +32,7 @@ fn register_player_api(game : GameRuntime) -> Unit {
   @ffi.cast_global_set("mcSetPlayerGameMode", (mode : String) => {
     ignore(game.player_runtime.set_game_mode(mode))
     let contents = game.refresh_inventory_access()
-    InventoryView::new(game.player_runtime.inventory_snapshot(), contents)
+    game.inventory_view(contents~)
   })
   @ffi.cast_global_set("mcTogglePerspective", () => game.toggle_perspective())
   @ffi.cast_global_set("mcTogglePlayerFlight", () => {

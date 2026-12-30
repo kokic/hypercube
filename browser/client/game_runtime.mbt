@@ -57,7 +57,7 @@ fn GameRuntime::tick(
   {
     chunk,
     player,
-    inventory: InventoryView::new(self.player_runtime.inventory_snapshot(), contents),
+    inventory: self.inventory_view(contents~),
     interaction_hint,
     render_distance: self.chunk_runtime.render_distance(),
     sunlight,
