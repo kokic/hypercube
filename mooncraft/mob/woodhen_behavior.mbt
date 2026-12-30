@@ -183,9 +183,23 @@ fn WoodhenBrain::tick(
   pos : @entity.EntityPosition,
   delta : Double,
 ) -> Bool {
+  fn step_to(goal : PathNode) -> Bool {
+    guard runtime.set_path(id, [goal.position()]) else { return false }
+    self.activity = Stepping(goal)
+    true
+  }
+
   if self.activity is Stepping(goal) {
     if runtime.is_moving(id) {
-      return view.woodhen_passage(pos, goal)
+      if view.woodhen_passage(pos, goal) {
+        return true
+      }
+      // Keep the last landing until arrival. A blocked return has no
+      // further retreat; never reverse again toward the rejected goal.
+      guard goal != self.perch && view.woodhen_passage(pos, self.perch) else {
+        return false
+      }
+      return step_to(self.perch)
     }
     self.perch = goal
     // Favor short pauses but let the longer rests reach the idle wing flutter.
@@ -209,7 +223,5 @@ fn WoodhenBrain::tick(
     self.activity = Cornered(0.35)
     return true
   }
-  guard runtime.set_path(id, [goal.position()]) else { return false }
-  self.activity = Stepping(goal)
-  true
+  step_to(goal)
 }
