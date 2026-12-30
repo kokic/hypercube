@@ -2,6 +2,9 @@
 const WEATHER_QUERY : String = "query"
 
 ///|
+const WEATHER_AUTO : String = "auto"
+
+///|
 let weather_choices : FixedArray[@level.Weather] = [Clear, Rain, Snow]
 
 ///|
@@ -18,11 +21,12 @@ fn weather_actions() -> Iter[String] {
   weather_choices
   .iter()
   .map(weather_name)
-  .concat(Iter::singleton(WEATHER_QUERY))
+  .concat([WEATHER_AUTO, WEATHER_QUERY].iter())
 }
 
 ///|
 fn weather_command(
+  player : @player.PlayerRuntime,
   world : @level.World,
   tokens : Array[StringView],
 ) -> Result[String, String] {
@@ -34,14 +38,25 @@ fn weather_command(
         Failure::Failure("Invalid weather arguments"),
       )
     }
-    if action == WEATHER_QUERY {
-      return "Weather: \{weather_name(world.weather())}"
+    match action {
+      WEATHER_AUTO => world.use_natural_weather()
+      WEATHER_QUERY => ()
+      _ => {
+        guard weather_choices.iter().find_first(w => weather_name(w) == action)
+          is Some(weather) else {
+          raise CommandError::Argument(Failure::Failure("Unknown weather"))
+        }
+        world.set_weather(weather)
+        return "Weather set to \{action}"
+      }
     }
-    guard weather_choices.iter().find_first(w => weather_name(w) == action)
-      is Some(weather) else {
-      raise CommandError::Argument(Failure::Failure("Unknown weather"))
-    }
-    world.set_weather(weather)
-    "Weather set to \{action}"
+    let position = player.position()
+    let weather = world.weather_at(
+      position[0].floor().to_int(),
+      position[1].floor().to_int(),
+      position[2].floor().to_int(),
+    )
+    let mode = if world.is_natural_weather() { "natural" } else { "manual" }
+    "Local weather: \{weather_name(weather)} (\{mode})"
   })
 }

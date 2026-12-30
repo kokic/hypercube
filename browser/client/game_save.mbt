@@ -6,7 +6,7 @@ fn GameRuntime::save_snapshot(self : GameRuntime, saved_at : Double) -> String {
     self.world.seed(),
     self.world.world_type(),
     self.world.height(),
-    self.world.day_ticks(),
+    self.world.clock_snapshot(),
     self.player_runtime.position(),
     self.player_runtime.yaw(),
     self.player_runtime.pitch(),
@@ -27,7 +27,7 @@ fn GameRuntime::load_save(
   self : GameRuntime,
   payload : @save.SavePayload,
 ) -> Unit {
-  self.world.set_day_ticks(payload.day_ticks())
+  self.world.restore_clock(payload.world.clock)
   let saved_player = payload.player()
   let player = self.player_runtime.restore(
     saved_player.position(),

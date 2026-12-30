@@ -38,12 +38,15 @@ fn GameRuntime::tick(
   self.ground_dust.observe(self.player_runtime, before, fall_speed, dust => {
     self.emit_ground_dust(dust)
   })
+  let player_x = player.position[0].floor().to_int()
   let player_y = player.position[1].floor().to_int()
+  let player_z = player.position[2].floor().to_int()
+  let weather = self.world.weather_at(player_x, player_y, player_z)
   let address = @level.BlockAddress::new(
     self.chunk_runtime.chunk_size,
-    player.position[0].floor().to_int(),
+    player_x,
     player_y,
-    player.position[2].floor().to_int(),
+    player_z,
   )
   let chunk = self.chunk_runtime.tick(
     registry,
@@ -61,9 +64,10 @@ fn GameRuntime::tick(
     interaction_hint,
     render_distance: self.chunk_runtime.render_distance(),
     sunlight,
-    overcast: !(self.world.weather() is Clear),
+    overcast: !(weather is Clear),
     precipitation: self.precipitation.tick(
       self.chunk_runtime,
+      weather,
       player.position,
       delta,
     ),

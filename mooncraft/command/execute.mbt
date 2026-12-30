@@ -58,7 +58,7 @@ pub fn execute_command(
     Some(Tp) =>
       parse(tokens, "Usage: \{cmd} <x> <y> <z>", s => tp_command(player, s))
     Some(Time) => parse(tokens, time_usage(cmd), s => time_command(world, s))
-    Some(Weather) => weather_command(world, tokens)
+    Some(Weather) => weather_command(player, world, tokens)
     Some(Rd) =>
       parse(
         tokens,

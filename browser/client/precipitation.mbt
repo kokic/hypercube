@@ -31,10 +31,10 @@ fn PrecipitationBatch::new() -> PrecipitationBatch {
 fn PrecipitationBatch::tick(
   self : PrecipitationBatch,
   chunks : @chunk.ChunkRuntime,
+  weather : @level.Weather,
   position : FixedArray[Double],
   delta : Double,
 ) -> @ffi.Float32Array {
-  let weather = chunks.world.weather()
   guard delta > 0.0 else { return self.frame }
   if weather is Clear &&
     self.drops.is_empty() &&

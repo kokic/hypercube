@@ -12,12 +12,22 @@ pub struct SaveSummary {
 }
 
 ///|
-#derive(Debug, ToJson, FromJson)
+#derive(Debug)
 pub struct SaveWorld {
   seed : UInt32
   world_type : @level.WorldType
   height : Int32
+  clock : @level.ClockSnapshot
+}
+
+///|
+#derive(ToJson, FromJson)
+priv struct SaveWorldFields {
+  seed : UInt32
+  world_type : @level.WorldType
+  height : Int32
   day_ticks : Double
+  elapsed_days : Int32?
 }
 
 ///|
@@ -28,6 +38,30 @@ pub extend SaveWorld with ToJson::{to_json}
 
 ///|
 pub extend SaveWorld with FromJson::{from_json}
+
+///|
+pub impl ToJson for SaveWorld with fn to_json(self) {
+  let { seed, world_type, height, clock } = self
+  let { day_ticks, elapsed_days } = clock
+  ToJson::to_json(SaveWorldFields::{
+    seed,
+    world_type,
+    height,
+    day_ticks,
+    elapsed_days: if elapsed_days == 0 { None } else { Some(elapsed_days) },
+  })
+}
+
+///|
+pub impl FromJson for SaveWorld with fn from_json(json, path) {
+  let fields : SaveWorldFields = FromJson::from_json(json, path)
+  let { seed, world_type, height, day_ticks, elapsed_days } = fields
+  guard @level.ClockSnapshot::parse(day_ticks, elapsed_days.unwrap_or(0))
+    is Some(clock) else {
+    raise path.error("Invalid world clock")
+  }
+  { seed, world_type, height, clock, }
+}
 
 ///|
 #derive(Debug, ToJson, FromJson)
@@ -87,7 +121,7 @@ pub fn SavePayload::new(
   seed : UInt32,
   world_type : @level.WorldType,
   height : Int32,
-  day_ticks : Double,
+  clock : @level.ClockSnapshot,
   position : Array[Double],
   yaw : Double,
   pitch : Double,
@@ -119,7 +153,7 @@ pub fn SavePayload::new(
   {
     version: SAVE_SCHEMA_VERSION,
     saved_at,
-    world: { seed, world_type, height, day_ticks, },
+    world: { seed, world_type, height, clock, },
     player: { position, yaw, pitch, velocity_y, vitals, camp_spawn, },
     inventory,
     block_deltas,
@@ -144,11 +178,6 @@ pub fn SavePayload::matches_world(
   self.world.seed == seed &&
   @level.world_type_name(self.world.world_type) == world_type &&
   self.world.height == height
-}
-
-///|
-pub fn SavePayload::day_ticks(self : SavePayload) -> Double {
-  self.world.day_ticks
 }
 
 ///|

@@ -33,12 +33,11 @@ fn time_usage(cmd : StringView) -> String {
 ///|
 fn time_command(world : @level.World, s : ParseScope) -> String raise CommandError {
   let action = s.take_string()
-  let ticks = match (action, s.tokens.length() - s.pos) {
+  match (action, s.tokens.length() - s.pos) {
     (TIME_QUERY, 0) => return "Time: \{world.day_ticks().to_int()} ticks"
-    (TIME_SET, 1) => s.take_argument(None, parse_time_ticks).to_double()
-    (TIME_ADD, 1) => world.day_ticks() + s.take_int().to_double()
+    (TIME_SET, 1) => world.set_day_ticks(s.take_argument(None, parse_time_ticks))
+    (TIME_ADD, 1) => world.add_ticks(s.take_int().to_double())
     _ => raise CommandError::Argument(Failure::Failure("Invalid time arguments"))
   }
-  world.set_day_ticks(ticks)
   "Time set to \{world.day_ticks().to_int()} ticks"
 }

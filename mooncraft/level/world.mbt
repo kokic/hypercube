@@ -1,11 +1,4 @@
 ///|
-pub(all) enum Weather {
-  Clear
-  Rain
-  Snow
-}
-
-///|
 pub struct World {
   seed : UInt32
   kind : WorldType
@@ -13,8 +6,8 @@ pub struct World {
   noise : @util.PerlinNoise
   terrain_noise : TerrainNoiseRouter
   priv pending_tree_blocks : @hashmap.HashMap[String, Array[BlockPlacement]]
-  priv mut day_ticks : Double
-  priv mut weather : Weather
+  priv mut clock_ticks : Double
+  priv mut weather_mode : WeatherMode
 }
 
 ///|
@@ -32,19 +25,9 @@ pub fn World::new(
     noise,
     terrain_noise,
     pending_tree_blocks: @hashmap.HashMap([]),
-    day_ticks: DAY_TICKS.to_double() / 4.0,
-    weather: Clear,
+    clock_ticks: DAY_TICKS.to_double() / 4.0,
+    weather_mode: Natural(None),
   }
-}
-
-///|
-pub fn World::weather(self : World) -> Weather {
-  self.weather
-}
-
-///|
-pub fn World::set_weather(self : World, weather : Weather) -> Unit {
-  self.weather = weather
 }
 
 ///|

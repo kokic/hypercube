@@ -114,8 +114,6 @@ pub fn decode_save_payload(text : String) -> SavePayload? {
     // EntityRuntime restores by ID, so duplicates would overwrite one another.
     let ids = @hashset.from_iter(payload.entities.iter().map(entity => entity.id))
     guard ids.length() == payload.entities.length() else { None }
-    let ticks = payload.day_ticks()
-    guard ticks >= 0.0 && ticks < @level.DAY_TICKS.to_double() else { None }
     Some(payload)
   } catch {
     _ => None
