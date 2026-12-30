@@ -1,4 +1,18 @@
 ///|
+/// Pick the material that places this family, not the result of harvesting it.
+pub fn placement_material(id : @schema.InternalID) -> @item.UseTarget? {
+  let base_id = @schema.encode_variant(@schema.decode_block_id(id), 0)
+  guard lookup_by_internal_id(base_id) is Some(base) && base.is_selectable() else {
+    None
+  }
+  if base.shape is Plant(WheatShoot) {
+    return @item.lookup_by_name(@item.WHEAT_SEEDS).map(item => KnownItem(item))
+  }
+  guard base.category == @item.Block else { None }
+  Some(KnownBlock(base.name))
+}
+
+///|
 /// Full-face attachments are checked against the final wall, floor or ceiling
 /// by the same edit planner that handles blueprints and support changes.
 pub fn Block::placed_id(

@@ -398,6 +398,11 @@ async function renderTestChunk({
   const onMouseDown = (event) => {
     if (!canControl() || document.pointerLockElement !== canvas) return;
     event.preventDefault();
+    if (event.button === 1) {
+      const picked = window.mcPickBlock();
+      if (picked) syncInventorySnapshot(picked);
+      return;
+    }
     if (event.button === 0 || event.button === 2) {
       // A modifier may have changed since the last movement tick.
       player.applyIntent();

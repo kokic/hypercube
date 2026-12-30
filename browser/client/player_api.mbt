@@ -17,6 +17,20 @@ fn storage_action(tag : String) -> @player.StorageAction? {
 }
 
 ///|
+fn GameRuntime::pick_block(self : GameRuntime) -> InventoryView? {
+  guard !(self.world.world_type() is @level.WorldType::Design) else { None }
+  let inventory = self.player_runtime.inventory_snapshot()
+  guard self.aimed_block(self.player_camera(), inventory, self.current_mining())
+    is Some(hit) && self.player_runtime.pick_block(hit.internal_id) else {
+    None
+  }
+  self.mining = Released
+  self.fishing = None
+  self.hand_action = None
+  Some(self.inventory_view())
+}
+
+///|
 /// Player input, hotbar, and inventory state.
 fn register_player_api(game : GameRuntime) -> Unit {
   @ffi.cast_global_set("mcCollectInventoryItems", () => inventory_items)
@@ -41,6 +55,7 @@ fn register_player_api(game : GameRuntime) -> Unit {
   @ffi.cast_global_set("mcTogglePlayerFlight", () => {
     ignore(game.player_runtime.toggle_flight())
   })
+  @ffi.cast_global_set("mcPickBlock", () => game.pick_block())
   @ffi.cast_global_set("mcSelectPlayerHotbar", (value : Double) => {
     if slot_index(value).bind(@player.HotbarIndex::parse) is Some(index) &&
       game.player_runtime.select_hotbar(index) {

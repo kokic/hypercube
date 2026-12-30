@@ -268,6 +268,23 @@ fn GameRuntime::follow_player(
 }
 
 ///|
+fn GameRuntime::aimed_block(
+  self : GameRuntime,
+  eye : @camera.Camera,
+  inventory : @player.PlayerInventorySnapshot,
+  mining : MiningProgress?,
+) -> @level.RaycastResult? {
+  // While steering, use packs the skiff rather than targeting a block.
+  if self.player_runtime.is_boating() {
+    None
+  } else if mining is Some(work) {
+    Some(work.hit)
+  } else {
+    self.raycast(eye, held=inventory.held_item())
+  }
+}
+
+///|
 fn GameRuntime::player_view(
   self : GameRuntime,
   delta : Double,
@@ -277,14 +294,7 @@ fn GameRuntime::player_view(
   let eye = self.player_camera()
   let inventory = self.player_runtime.inventory_snapshot()
   let mining = self.current_mining()
-  // While steering, use packs the skiff rather than targeting a block.
-  let target = if self.player_runtime.is_boating() {
-    None
-  } else if mining is Some(work) {
-    Some(work.hit)
-  } else {
-    self.raycast(eye, held=inventory.held_item())
-  }
+  let target = self.aimed_block(eye, inventory, mining)
   let (camera, show_local_player) = if inventory.game_mode == "spectator" {
     (eye, false)
   } else {

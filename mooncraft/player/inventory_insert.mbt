@@ -3,8 +3,15 @@ fn InventoryStack::same_item(
   self : InventoryStack,
   other : InventoryStack,
 ) -> Bool {
-  self.target.category() == other.target.category() &&
-  self.target.name() == other.target.name()
+  self.matches_target(other.target)
+}
+
+///|
+fn InventoryStack::matches_target(
+  self : InventoryStack,
+  target : @item.UseTarget,
+) -> Bool {
+  self.target.category() == target.category() && self.target.name() == target.name()
 }
 
 ///|

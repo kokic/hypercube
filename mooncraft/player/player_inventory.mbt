@@ -117,6 +117,38 @@ pub fn PlayerRuntime::swap_storage(
   hotbar : HotbarIndex,
 ) -> Unit {
   guard self.can_access_storage() else { return }
+  self.exchange_slots(index, hotbar)
+}
+
+///|
+pub fn PlayerRuntime::pick_block(self : PlayerRuntime, id : @schema.InternalID) -> Bool {
+  let inventory = self.inventory.snapshot
+  guard in_survival_mode(inventory.game_mode) && !inventory.inventory_open &&
+    !self.vitals.dead && !self.is_boating() &&
+    @block.placement_material(id) is Some(material) else { false }
+  if inventory.selected_slot() is Some(held) && held.matches_target(material) {
+    return false
+  }
+  // The hotbar is the prefix of the player's slots. Only exchange whole
+  // stacks when there is no matching hotbar slot to select.
+  for i, slot in inventory.slots {
+    guard slot is Some(stack) && stack.matches_target(material) else { continue }
+    if i < HOTBAR_SLOT_COUNT {
+      return self.select_hotbar({ value: i })
+    }
+    self.release_secondary()
+    self.exchange_slots({ value: i }, inventory.selected_hotbar_index)
+    return true
+  }
+  false
+}
+
+///|
+fn PlayerRuntime::exchange_slots(
+  self : PlayerRuntime,
+  index : StorageIndex,
+  hotbar : HotbarIndex,
+) -> Unit {
   let slots = self.inventory.snapshot.slots
   self.commit_storage_transfer(index, hotbar, {
     held: slots[index.value],
