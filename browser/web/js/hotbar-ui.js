@@ -9,7 +9,7 @@ const WIDGETS_BASE_SIZE = 256;
 const ICON_CANVAS_SIZE = ICON_DEFAULT_CANVAS_SIZE;
 // Visual size in the UI (CSS pixels).
 const ICON_DISPLAY_SIZE = 20;
-const HOTBAR_WIDTH = "clamp(220px, 45vw, 460px)";
+const HOTBAR_WIDTH = "min(76vw, clamp(220px, 45vw, 460px))";
 const HOTBAR_BOTTOM = "12px";
 // Chat results linger during play. Reserve room for both meter rows and the item label.
 export const HOTBAR_CLEARANCE = `calc(${HOTBAR_BOTTOM} + ${HOTBAR_WIDTH} * ${HOTBAR_BG.height + 18} / ${HOTBAR_BG.width} + 26px)`;
@@ -152,6 +152,16 @@ function createHotbarUI({
         image-rendering: crisp-edges;
       }
 
+      .belt-lantern {
+        position: absolute;
+        right: calc(100% + 4 * var(--mc-ui-hotbar-scale-factor-per-pixel));
+        bottom: 0;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.45);
+        border-radius: 3px;
+        image-rendering: pixelated;
+      }
+
       .hotbar-overlay {
         position: absolute;
         bottom: calc(100% + 3 * var(--mc-ui-hotbar-scale-factor-per-pixel));
@@ -199,6 +209,7 @@ function createHotbarUI({
     <div class="hotbar-background"></div>
     <div class="selector-background"></div>
     <div class="hotbar-items"></div>
+    <canvas class="belt-lantern" aria-label="Belt lantern equipped" hidden></canvas>
     <div class="hotbar-overlay">
       <div class="hotbar-label hidden"></div>
       <div class="vitals" hidden></div>
@@ -208,6 +219,8 @@ function createHotbarUI({
   parent.appendChild(host);
 
   const itemsRoot = root.querySelector(".hotbar-items");
+  const beltIcon = root.querySelector(".belt-lantern");
+  beltIcon.width = beltIcon.height = ICON_CANVAS_SIZE;
   const nameLabel = root.querySelector(".hotbar-label");
   let nameFadeTimer = null;
   let damageHint;
@@ -251,7 +264,11 @@ function createHotbarUI({
   });
 
   const sync = (previous) => {
-    const { inventory_slots: slots, selected_hotbar_index: selected } = getInventorySnapshot();
+    const { inventory_slots: slots, selected_hotbar_index: selected, belt_lantern: lantern } = getInventorySnapshot();
+    if (!sameSlotImage(previous?.belt_lantern, lantern)) {
+      beltIcon.hidden = !lantern;
+      drawItemSlot(beltIcon, textures, lantern);
+    }
     for (let i = 0; i < slotCount; i += 1) {
       if (previous && sameSlotImage(previous.inventory_slots[i], slots[i])) continue;
       drawItemSlot(itemCanvases[i], textures, slots[i], { offsetY: -3 / ICON_DISPLAY_SIZE });

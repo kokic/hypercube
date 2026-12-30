@@ -48,6 +48,8 @@ pub struct InventoryView {
   game_mode : String
   selected_hotbar_index : Int32
   inventory_slots : FixedArray[InventorySlotView?]
+  belt_lantern : InventorySlotView?
+  can_move_belt_lantern : Bool
   inventory_open : Bool
   container : ContainerView?
   field_map : FieldMapView?
@@ -171,6 +173,8 @@ fn GameRuntime::inventory_view(
     game_mode: snapshot.game_mode,
     selected_hotbar_index: snapshot.selected_hotbar_index.value,
     inventory_slots: self.slot_views(snapshot.slots()),
+    belt_lantern: snapshot.belt_lantern.map(lamp => inventory_slot_view(lamp.stack)),
+    can_move_belt_lantern: self.in_backpack() && snapshot.can_move_belt_lantern(),
     inventory_open: snapshot.inventory_open,
     container: contents.map(container => self.container_view(container)),
     field_map: match self.inventory_panel {

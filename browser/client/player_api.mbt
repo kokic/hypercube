@@ -88,10 +88,17 @@ fn register_player_api(game : GameRuntime) -> Unit {
     game.inventory_view()
   })
   @ffi.cast_global_set("mcSwapPlayerStorage", (source : Double, target : Double) => {
-    if game.inventory_panel is Backpack && !designer &&
+    if game.in_backpack() &&
       slot_index(source).bind(@player.StorageIndex::parse) is Some(index) &&
       slot_index(target).bind(@player.HotbarIndex::parse) is Some(hotbar) {
       game.player_runtime.swap_storage(index, hotbar)
+    }
+    game.inventory_view()
+  })
+  @ffi.cast_global_set("mcSetBeltLantern", (value : @ffi.JsValue) => {
+    let equip = value == @ffi.JsValue::cast_from(true)
+    if game.in_backpack() && (equip || value == @ffi.JsValue::cast_from(false)) {
+      game.player_runtime.set_belt_lantern(equip)
     }
     game.inventory_view()
   })

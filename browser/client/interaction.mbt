@@ -6,6 +6,12 @@ priv enum InventoryPanel {
 }
 
 ///|
+fn GameRuntime::in_backpack(self : GameRuntime) -> Bool {
+  self.player_runtime.inventory_snapshot().inventory_open &&
+  self.inventory_panel is Backpack && !(self.world.world_type() is Design)
+}
+
+///|
 fn GameRuntime::open_inventory(self : GameRuntime, panel : InventoryPanel) -> Unit {
   guard self.player_runtime.set_inventory_open(true).inventory_open else {
     self.interaction_hint = Some("Right-click to pack the skiff first")

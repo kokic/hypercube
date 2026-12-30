@@ -97,6 +97,7 @@ function createInventoryUI({
   onSelectHotbar,
   interactStorage,
   swapStorage,
+  setBeltLantern,
   interactContainer,
   transferBarrelStack,
   getCraftRecipes,
@@ -128,7 +129,7 @@ function createInventoryUI({
         --side-columns: 2;
         --size: min(52px,
           (100vw - 50px) / (var(--columns) + var(--side-columns)) - var(--gap),
-          max(18px, (100vh - 80px - var(--hint-height)) / var(--rows) - var(--gap)));
+          max(18px, (100vh - 80px - var(--hint-height) - var(--belt-height, 0px)) / var(--rows) - var(--gap)));
       }
       .mc-inventory.tabbed, .mc-inventory.container {
         --side-columns: 0;
@@ -260,16 +261,23 @@ function createInventoryUI({
         overscroll-behavior: contain;
         scrollbar-width: thin;
       }
-      .mc-inventory .recipe {
+      .mc-inventory:has(.belt-lantern:not([hidden])) { --belt-height: 58px; }
+      .mc-inventory .belt-lantern:not([hidden]) {
+        grid-template-columns: 38px 1fr 10ch;
+        margin-top: 12px;
+      }
+      .mc-inventory .belt-lantern canvas { background: rgba(0, 0, 0, 0.7); }
+      .mc-inventory .belt-lantern .reason { display: block; color: #ffcab5; }
+      .mc-inventory .recipe { grid-template-columns: min(38px, var(--size)) 1fr 1.2fr 10ch; }
+      .mc-inventory .recipe, .mc-inventory .belt-lantern:not([hidden]) {
         display: grid;
-        grid-template-columns: min(38px, var(--size)) 1fr 1.2fr 10ch;
         align-items: center;
         gap: var(--gap);
         padding: 4px;
         background: rgba(20, 20, 20, 0.8);
         overflow-wrap: anywhere;
       }
-      .mc-inventory .recipe canvas { height: auto; }
+      .mc-inventory :is(.recipe, .belt-lantern) canvas { height: auto; }
       .mc-inventory .recipe + .recipe { margin-top: var(--gap); }
       .mc-inventory .recipe .materials { display: grid; gap: var(--gap); }
       .mc-inventory .recipe .materials > div {
@@ -279,7 +287,7 @@ function createInventoryUI({
         column-gap: var(--gap);
       }
       .mc-inventory .recipe .missing { color: #ffcab5; }
-      .mc-inventory .recipe button {
+      .mc-inventory :is(.recipe, .belt-lantern) button {
         width: 100%;
         height: auto;
         min-height: 30px;
@@ -287,7 +295,7 @@ function createInventoryUI({
         background: #454545;
         border-color: #aaa;
       }
-      .mc-inventory .recipe [aria-disabled=true] {
+      .mc-inventory :is(.recipe, .belt-lantern) [aria-disabled=true] {
         background: transparent;
         color: #ffcab5;
         border-color: transparent;
@@ -377,6 +385,10 @@ function createInventoryUI({
         </div>
         <strong class="section-label">Inventory</strong>
       </div>
+      <div class="belt-lantern" hidden>
+        <div role="status">Belt lantern · <strong></strong><span class="reason"></span></div>
+        <button type="button"></button>
+      </div>
       <div class="hints">
         <span class="storage-hint">
           <span class="storage-controls"></span><br>
@@ -429,6 +441,12 @@ function createInventoryUI({
     notice.textContent = "";
   };
   const recipeList = host.querySelector(".recipes");
+  const belt = panel.querySelector(".belt-lantern");
+  const beltIcon = itemCanvas();
+  belt.prepend(beltIcon);
+  const beltStatus = belt.querySelector("strong");
+  const beltReason = belt.querySelector(".reason");
+  const beltAction = belt.querySelector("button");
   const closeButton = panel.querySelector(".close");
   const mapClose = mapPanel.querySelector(".close");
   closeButton.addEventListener("click", onToggle);
@@ -456,8 +474,36 @@ function createInventoryUI({
     return (inContainer ? snapshot.container.slots : snapshot.inventory_slots)[sourceIndex];
   };
   const gridWidth = () => page === "catalog" ? columns : hotbarSize;
-  const canSwapStorage = (snapshot) => page === "storage" && !snapshot.container && !designer;
+  const inBackpack = (snapshot) => page === "storage" && !snapshot.container && !designer;
   const inBarrel = (snapshot) => page === "storage" && snapshot.container && !snapshot.container.furnace;
+
+  beltAction.addEventListener("keydown", (event) => {
+    if ((event.key === "Enter" || event.code === "Space") &&
+      (event.repeat || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)) {
+      event.preventDefault();
+    }
+  });
+  beltAction.addEventListener("click", (event) => {
+    const snapshot = getInventorySnapshot();
+    if (!snapshot.inventory_open || !inBackpack(snapshot) || !canUseItems()) return;
+    if (event.detail) host.focus({ preventScroll: true });
+    if (!snapshot.can_move_belt_lantern || event.detail > 1 ||
+      event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    setBeltLantern(!snapshot.belt_lantern);
+  });
+
+  const syncBelt = (snapshot, previous) => {
+    if (belt.hidden) return;
+    const { belt_lantern: lantern, can_move_belt_lantern: enabled } = snapshot;
+    if (!previous || !sameSlotImage(previous.belt_lantern, lantern)) {
+      drawItemSlot(beltIcon, textures, lantern);
+      beltStatus.textContent = lantern ? "Equipped" : "Empty";
+      beltAction.textContent = lantern ? "Unequip" : "Equip";
+      beltAction.setAttribute("aria-label", `${beltAction.textContent} belt lantern`);
+    } else if (previous.can_move_belt_lantern === enabled) return;
+    beltAction.setAttribute("aria-disabled", String(!enabled));
+    beltReason.textContent = enabled ? "" : lantern ? "Inventory full" : "Select a lantern in the hotbar.";
+  };
 
   const moveCursor = (index) => {
     slots[cursor].cell.classList.remove("cursor");
@@ -518,15 +564,22 @@ function createInventoryUI({
     event.stopPropagation();
   }, { passive: true });
   recipeList.addEventListener("wheel", (event) => event.stopPropagation(), { passive: true });
+  // Enter must not activate a recipe or equipment action scrolled out of view.
+  const focusTabIfHidden = (action, viewport, tab) => {
+    const button = action.getBoundingClientRect();
+    const bounds = viewport.getBoundingClientRect();
+    if (button.bottom <= bounds.top || button.top >= bounds.bottom) {
+      tab.focus({ preventScroll: true });
+    }
+  };
   recipeList.addEventListener("scroll", () => {
     const focused = document.activeElement;
-    if (!recipeList.contains(focused)) return;
-    const button = focused.getBoundingClientRect();
-    const list = recipeList.getBoundingClientRect();
-    // Enter must not spend materials on a recipe scrolled out of view.
-    if (button.bottom <= list.top || button.top >= list.bottom) {
-      secondButton.focus({ preventScroll: true });
-    }
+    if (recipeList.contains(focused)) focusTabIfHidden(focused, recipeList, secondButton);
+  });
+  host.addEventListener("scroll", () => {
+    if (document.activeElement !== beltAction) return;
+    const tab = getInventorySnapshot().game_mode === "creative" ? secondButton : firstButton;
+    focusTabIfHidden(beltAction, host, tab);
   });
 
   const activate = (index, action) => {
@@ -559,9 +612,10 @@ function createInventoryUI({
     const width = gridWidth();
     const { container } = snapshot;
     host.classList.toggle("container", Boolean(container));
+    belt.hidden = !inBackpack(snapshot);
     if (inBarrel(snapshot)) {
       storageControls.textContent = "Click: select hotbar or swap. Ctrl+click or Ctrl+Enter: move stack.";
-    } else if (canSwapStorage(snapshot)) {
+    } else if (inBackpack(snapshot)) {
       storageControls.textContent = `Hover or use arrows. 1–${hotbarSize}: swap stacks. Left-click: move or swap.`;
     } else {
       storageControls.textContent = "Select a hotbar slot. Left-click below to move or swap.";
@@ -656,6 +710,7 @@ function createInventoryUI({
   const render = (snapshot, previous) => {
     const count = page === "catalog" ? creativeSlotCount : itemCount(snapshot);
     if (!previous) layout(snapshot, count);
+    syncBelt(snapshot, previous);
     const furnace = snapshot.container?.furnace;
     if (furnace) {
       if (furnaceLabel.textContent !== furnace.label) furnaceLabel.textContent = furnace.label;
@@ -718,7 +773,7 @@ function createInventoryUI({
   };
 
   const pressHotbarKey = (snapshot, index) => {
-    if (snapshot.inventory_open && canSwapStorage(snapshot) && cursorInput) {
+    if (snapshot.inventory_open && inBackpack(snapshot) && cursorInput) {
       const slot = cursorInput === "keyboard" ? slots[cursor] : slots.find(({ cell }) => cell.matches(":hover"));
       if (slot && slot.sourceIndex >= hotbarSize) {
         swapStorage(slot.sourceIndex, index);
@@ -729,7 +784,8 @@ function createInventoryUI({
   };
 
   const onKeyDown = (event) => {
-    const { code, target } = event;
+    const { code } = event;
+    let target = event.target;
     const snapshot = getInventorySnapshot();
     const open = snapshot.inventory_open;
     // Native buttons repeat Enter even when a modifier is held.
@@ -745,6 +801,10 @@ function createInventoryUI({
         (code === "Enter" || code === "NumpadEnter"))) return;
       if (!host.contains(target) &&
         (target.isContentEditable || target.matches("input, textarea, select, button"))) return;
+    }
+    if (target === beltAction && !event.shiftKey && (code.startsWith("Arrow") || code.startsWith("Digit"))) {
+      host.focus({ preventScroll: true });
+      target = host;
     }
     if (code.startsWith("Digit")) {
       if (event.repeat || event.defaultPrevented || !canUseItems() ||

@@ -295,6 +295,7 @@ async function renderTestChunk({
     onSelectHotbar: selectHotbarIndex,
     interactStorage: (index, action) => syncInventorySnapshot(window.mcInteractPlayerStorage(index, action)),
     swapStorage: (index, hotbar) => syncInventorySnapshot(window.mcSwapPlayerStorage(index, hotbar)),
+    setBeltLantern: (equip) => syncInventorySnapshot(window.mcSetBeltLantern(equip)),
     interactContainer: (index, action) => syncInventorySnapshot(window.mcInteractContainer(index, action)),
     transferBarrelStack: (source, index) => syncInventorySnapshot(window.mcTransferBarrelStack(source, index)),
     getCraftRecipes: window.mcPlayerCraftRecipes,

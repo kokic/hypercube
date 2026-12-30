@@ -2,13 +2,15 @@
 fn GameRuntime::held_light_source(self : GameRuntime) -> @level.HeldLightSource? {
   let player = self.player_runtime
   let inventory = player.inventory_snapshot()
-  // A placement stroke can still display the last lantern after it was used.
   guard !player.vitals().dead && !player.is_boating() &&
-    inventory.game_mode != "spectator" &&
-    inventory.held_item() is Some(KnownBlock(name)) else { None }
-  guard @block.lookup_by_name(name) is Some({ shape: Lantern, luminance, .. }) else {
-    None
+    inventory.game_mode != "spectator" else { None }
+  // Use committed equipment, not a placement stroke showing a spent lantern.
+  // Both slots share the same source cell, even when the hand changes tools.
+  let source = match inventory.belt_lantern {
+    None => inventory.selected_lantern()
+    belt => belt
   }
+  guard source is Some(lantern) else { None }
   let eye = self.player_eye()
   Some({
     pos: @schema.BlockPos(
@@ -16,7 +18,7 @@ fn GameRuntime::held_light_source(self : GameRuntime) -> @level.HeldLightSource?
       eye[1].floor().to_int(),
       eye[2].floor().to_int(),
     ),
-    intensity: luminance,
+    intensity: lantern.luminance,
   })
 }
 

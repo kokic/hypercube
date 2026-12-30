@@ -15,6 +15,14 @@ fn InventoryStack::matches_target(
 }
 
 ///|
+fn InventoryStack::can_merge(
+  self : InventoryStack,
+  incoming : InventoryStack,
+) -> Bool {
+  self.count < incoming.stack_limit() && self.same_item(incoming)
+}
+
+///|
 /// Return only the portion that must remain in the world.
 fn PlayerRuntime::pick_up(
   self : PlayerRuntime,
@@ -42,8 +50,7 @@ fn insert_into_slots(
 ) -> Int32 {
   let limit = item.stack_limit()
   let remaining = for i = 0, left = amount; i < slots.length() && left > 0; {
-    guard slots[i] is Some(stack) && stack.same_item(item) &&
-      stack.count < limit else {
+    guard slots[i] is Some(stack) && stack.can_merge(item) else {
       continue i + 1, left
     }
     let added = left.min(limit - stack.count)

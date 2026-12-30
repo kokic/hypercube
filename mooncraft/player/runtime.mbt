@@ -36,6 +36,7 @@ pub struct PlayerInventorySnapshot {
   game_mode : String
   selected_hotbar_index : HotbarIndex
   priv slots : FixedArray[InventoryStack?]
+  belt_lantern : BeltLantern?
   inventory_open : Bool
 }
 
@@ -114,6 +115,7 @@ pub fn PlayerInventoryRuntime::new(
       game_mode: mode.name(),
       selected_hotbar_index: { value: 0, },
       slots: starting_slots(mode),
+      belt_lantern: None,
       inventory_open: false,
     },
   }

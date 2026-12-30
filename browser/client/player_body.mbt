@@ -91,7 +91,7 @@ fn third_person_arm(
 }
 
 ///|
-fn hand_grip(
+fn item_mount(
   offset : Array[Double],
   yaw : Double,
   pitch : Double,
@@ -152,16 +152,38 @@ fn SceneRenderer::prepare_player(
     { primitive, model: @camera.mat4_mul(joint, root, joint), texture }
   }
   let mesh = self.mesh
+  let torso = part(mesh.torso, 0.0, 0.0, 0.0, 0.0, 0.0)
   if seated {
     // Reach in towards the lap, with the heels just above the floorboards.
     return [
-      part(mesh.torso, 0.0, 0.0, 0.0, 0.0, 0.0),
+      torso,
       part(mesh.head, 0.0, 16.0, 0.0, -player.pitch(), 0.0),
       part(mesh.left_arm, 6.0, 10.0, 0.0, -0.78, -0.22),
       part(mesh.right_arm, -6.0, 10.0, 0.0, -0.78, 0.22),
       part(mesh.left_leg, 2.0, 0.0, -2.0, -1.29, 0.0),
       part(mesh.right_leg, -2.0, 0.0, -2.0, -1.29, 0.0),
     ]
+  }
+  fn draw_equipment(
+    item : HeldMesh,
+    joint : @gltf.CutoutPrimitive,
+    mount : @ffi.Float32Array,
+  ) -> Unit {
+    let model = @camera.mat4_mul(mount, joint.model, mount)
+    let m = model.values()
+    let light = self.entities.sample_light.map_or(1.0F, sample => {
+      sample(m[12], m[13], m[14])
+    })
+    let dx = m[12] - camera_position[0]
+    let dy = m[13] - camera_position[1]
+    let dz = m[14] - camera_position[2]
+    draw_item(item, model, light, dx * dx + dy * dy + dz * dz)
+  }
+  if player.inventory_snapshot().belt_lantern is Some(lantern) {
+    // The rim touches the left rear waist, inboard of the swinging arm and
+    // above the rotating leg. The shield is carried on the right.
+    let mount = item_mount([2.1, 3.2, -3.48], 0.0, 0.0, 4.4)
+    draw_equipment(hand.item_mesh(lantern.stack.target), torso, mount)
   }
   let target = game.displayed_item()
   let rest = if target is Some(_) { 0.4 * swing - 0.3 } else { 0.8 * swing }
@@ -176,29 +198,21 @@ fn SceneRenderer::prepare_player(
     let item = hand.item_mesh(target, held_by=game)
     let grip = if guarding {
       // Cancel the raised arm's pitch to keep the shield upright past the fist.
-      hand_grip([0.0, -10.65, 0.0], 0.0, -pitch, 13.0)
+      item_mount([0.0, -10.65, 0.0], 0.0, -pitch, 13.0)
     } else if target.is_shield() {
-      hand_grip([-2.65, -8.0, 0.0], -@math.PI / 2.0, 0.0, 13.0)
+      item_mount([-2.65, -8.0, 0.0], -@math.PI / 2.0, 0.0, 13.0)
     } else {
       // The palm ends 2.25 skin pixels in front of the arm axis. Thin sprites
       // must meet it at their centre strip, not at a transparent outer edge.
       match item.model {
-        Generated => hand_grip([0.0, -8.0, 2.5], -1.05, 0.0, 9.0)
-        BlockModel | Orientable => hand_grip([0.0, -8.0, 4.5], @math.PI, 0.0, 5.5)
+        Generated => item_mount([0.0, -8.0, 2.5], -1.05, 0.0, 9.0)
+        BlockModel | Orientable => item_mount([0.0, -8.0, 4.5], @math.PI, 0.0, 5.5)
       }
     }
-    let model = @camera.mat4_mul(grip, arm.model, grip)
-    let m = model.values()
-    let light = self.entities.sample_light.map_or(1.0F, sample => {
-      sample(m[12], m[13], m[14])
-    })
-    let dx = m[12] - camera_position[0]
-    let dy = m[13] - camera_position[1]
-    let dz = m[14] - camera_position[2]
-    draw_item(item, model, light, dx * dx + dy * dy + dz * dz)
+    draw_equipment(item, arm, grip)
   }
   [
-    part(mesh.torso, 0.0, 0.0, 0.0, 0.0, 0.0),
+    torso,
     part(mesh.head, 0.0, 16.0, 0.0, -player.pitch(), gait.turn),
     part(mesh.left_arm, 6.0, 10.0, 0.0, -0.8 * swing, 0.0),
     arm,
