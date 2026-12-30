@@ -180,7 +180,7 @@ fn GameRuntime::apply_use_on_action(
     let pos = change.position
     let kind : HandActionKind = match change.result {
       Placed(added~, face~) => {
-        ignore(self.player_runtime.take_selected())
+        self.player_runtime.consume_placement(action)
         self.emit_placement_dust(added, pos, face, merged=added != change.id)
         Place
       }
@@ -212,42 +212,52 @@ fn GameRuntime::break_target(
 }
 
 ///|
-fn GameRuntime::interact(self : GameRuntime, secondary : Bool) -> Unit {
-  let inventory = self.player_runtime.inventory_snapshot()
-  guard !self.player_runtime.vitals().dead &&
-    !inventory.inventory_open &&
-    inventory.game_mode != "spectator" else {
-    return
+priv enum SupportAction {
+  Rest
+  OpenContainer
+  RefuseStorage
+  ToggleDoor(@block.DoorPair)
+  ToggleGate(@schema.InternalID)
+  Pick(@block.BerryPick)
+}
+
+///|
+/// A hold observes the same priority as a press, but cannot activate a support.
+fn GameRuntime::support_action(
+  self : GameRuntime,
+  inventory : @player.PlayerInventorySnapshot,
+  hit : @level.RaycastResult,
+) -> SupportAction? {
+  if inventory.held_item() is Some(KnownBlock(_)) && self.player_runtime.is_sneaking() {
+    return None
   }
-  if self.player_runtime.is_boating() {
-    if secondary {
-      self.player_runtime.pack_skiff()
-      self.interaction_hint = Some("Skiff packed. Hold Space to swim")
-    }
-    return
+  let id = hit.internal_id
+  if inventory.game_mode == "survival" && @block.is_camp_cot(id) {
+    return Some(Rest)
   }
-  if !secondary {
-    self.player_runtime.stop_guard()
-    if inventory.game_mode == "survival" {
-      self.mining = self.survival_primary(inventory, Press)
-    } else if self.raycast(self.player_camera()) is Some(hit) {
-      self.break_target(hit, inventory)
-    }
-    return
+  match self.container_access(inventory, hit.block) {
+    Accessible(_) => return Some(OpenContainer)
+    DesignContainer => return Some(RefuseStorage)
+    Unavailable => ()
   }
-  self.mining = Released
-  let selected = inventory.held_item()
-  let rod = selected is Some(item) && item.is_fishing_rod()
-  if rod && self.fishing is Some(_) {
-    self.reel_in(inventory)
-    return
+  if @block.door_pair(id) is Some(door) {
+    return Some(ToggleDoor(door))
   }
-  let target = self.raycast(self.player_camera(), held=selected)
-  // A blocked placement must not fall through to activating its support.
-  let sneak_place = selected is Some(KnownBlock(_)) && self.player_runtime.is_sneaking()
-  if !sneak_place && target is Some(hit) {
-    let pos = hit.block
-    if inventory.game_mode == "survival" && @block.is_camp_cot(hit.internal_id) {
+  if @block.toggled_fence_gate(id) is Some(gate) {
+    return Some(ToggleGate(gate))
+  }
+  @block.pick_berries(id).map(pick => Pick(pick))
+}
+
+///|
+fn GameRuntime::activate_support(
+  self : GameRuntime,
+  action : SupportAction,
+  pos : @schema.BlockPos,
+  inventory : @player.PlayerInventorySnapshot,
+) -> Unit {
+  match action {
+    Rest => {
       if self.world.world_type() is @level.WorldType::Design {
         self.interaction_hint = Some("Blueprints can't set respawn points")
         return
@@ -264,45 +274,85 @@ fn GameRuntime::interact(self : GameRuntime, secondary : Bool) -> Unit {
       } else {
         Some("Respawn set. Rest at night")
       }
-      self.start_hand_action(Tool, inventory)
+    }
+    OpenContainer => {
+      self.open_container = Some(pos)
+      ignore(self.player_runtime.set_inventory_open(true))
       return
     }
-    match self.container_access(inventory, pos) {
-      Accessible(_) => {
-        self.open_container = Some(pos)
-        ignore(self.player_runtime.set_inventory_open(true))
-        return
-      }
-      DesignContainer => {
-        self.interaction_hint = Some("Blueprints can't store container contents")
-        return
-      }
-      Unavailable => ()
-    }
-    if @block.door_pair(hit.internal_id) is Some(door) {
-      if self.chunk_runtime.edit_door(pos, door, Toggle(self.player_interaction())) {
-        self.start_hand_action(Tool, inventory)
-      }
+    RefuseStorage => {
+      self.interaction_hint = Some("Blueprints can't store container contents")
       return
     }
-    if @block.toggled_fence_gate(hit.internal_id) is Some(id) {
-      guard self.player_interaction().fits(id, pos.x, pos.y, pos.z) else {
+    ToggleDoor(door) => {
+      guard self.chunk_runtime.edit_door(pos, door, Toggle(self.player_interaction())) else {
         return
       }
-      if self.chunk_runtime.set_block(pos.x, pos.y, pos.z, id) {
-        self.start_hand_action(Tool, inventory)
-      }
-      return
     }
-    if @block.pick_berries(hit.internal_id) is Some({ shoot, berries }) {
+    ToggleGate(id) => {
+      guard self.player_interaction().fits(id, pos.x, pos.y, pos.z) &&
+        self.chunk_runtime.set_block(pos.x, pos.y, pos.z, id) else { return }
+    }
+    Pick({ shoot, berries }) => {
       guard self.change_block(pos, shoot) else { return }
       if inventory.game_mode == "survival" {
         let stack = @player.InventoryStack::new(berries.name, berries.category)
         self.spawn_drop(stack, pos.x, pos.y, pos.z)
       }
-      self.start_hand_action(Tool, inventory)
-      return
     }
+  }
+  self.start_hand_action(Tool, inventory)
+}
+
+///|
+fn GameRuntime::advance_placement(self : GameRuntime, delta : Double) -> Unit {
+  guard self.player_runtime.repeat_placement(delta) is Some(name) else { return }
+  let held = Some(@item.UseTarget::KnownBlock(name))
+  guard self.raycast(self.player_camera(), held~) is Some(hit) else { return }
+  let inventory = self.player_runtime.inventory_snapshot()
+  if self.support_action(inventory, hit) is Some(_) {
+    self.player_runtime.release_secondary()
+    return
+  }
+  let action = @item.use_item_on(held, hit.block, hit.face, hit.click)
+  self.apply_use_on_action(action, hit, inventory)
+}
+
+///|
+fn GameRuntime::interact(self : GameRuntime, secondary : Bool) -> Unit {
+  self.player_runtime.release_secondary()
+  let inventory = self.player_runtime.inventory_snapshot()
+  guard !self.player_runtime.vitals().dead &&
+    !inventory.inventory_open &&
+    inventory.game_mode != "spectator" else {
+    return
+  }
+  if self.player_runtime.is_boating() {
+    if secondary {
+      self.player_runtime.pack_skiff()
+      self.interaction_hint = Some("Skiff packed. Hold Space to swim")
+    }
+    return
+  }
+  if !secondary {
+    if inventory.game_mode == "survival" {
+      self.mining = self.survival_primary(inventory, Press)
+    } else if self.raycast(self.player_camera()) is Some(hit) {
+      self.break_target(hit, inventory)
+    }
+    return
+  }
+  self.mining = Released
+  let selected = inventory.held_item()
+  let rod = selected is Some(item) && item.is_fishing_rod()
+  if rod && self.fishing is Some(_) {
+    self.reel_in(inventory)
+    return
+  }
+  let target = self.raycast(self.player_camera(), held=selected)
+  if target is Some(hit) && self.support_action(inventory, hit) is Some(action) {
+    self.activate_support(action, hit.block, inventory)
+    return
   }
   if self.player_runtime.start_guard() {
     self.hand_action = None

@@ -35,7 +35,7 @@ pub fn PlayerRuntime::toggle_flight(self : PlayerRuntime) -> PlayerSnapshot {
   guard self.inventory.snapshot().game_mode == "creative" else {
     return self.snapshot()
   }
-  self.pack_skiff()
+  self.held_use = Inactive
   self.flying = !self.flying
   self.velocity_y = 0.0
   self.fall_start_y = None
@@ -202,7 +202,7 @@ pub fn PlayerRuntime::set_inventory_open(
   // Opening the panel takes away swimming input. Never pack the skiff under it.
   guard !open || !self.is_boating() else { return self.inventory.snapshot }
   if open {
-    self.stop_guard()
+    self.release_secondary()
   }
   self.inventory.set_inventory_open(open)
 }

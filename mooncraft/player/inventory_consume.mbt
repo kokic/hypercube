@@ -8,7 +8,7 @@ fn InventoryStack::consume_one(self : InventoryStack) -> InventoryStack? {
 }
 
 ///|
-pub fn PlayerRuntime::take_selected(self : PlayerRuntime) -> InventoryStack? {
+fn PlayerRuntime::take_selected(self : PlayerRuntime) -> InventoryStack? {
   let snapshot = self.inventory.snapshot
   guard !self.vitals.dead && !snapshot.inventory_open &&
     in_survival_mode(snapshot.game_mode) &&
@@ -17,4 +17,39 @@ pub fn PlayerRuntime::take_selected(self : PlayerRuntime) -> InventoryStack? {
   }
   self.set_hotbar_slot(snapshot.selected_hotbar_index, stack.consume_one())
   Some({ ..stack, count: 1, })
+}
+
+///|
+const PLACEMENT_INTERVAL : Double = 0.2
+
+///|
+/// Only a committed block placement starts a hold. Sowing also consumes
+/// one unit, but is a single use even if seeds remain.
+pub fn PlayerRuntime::consume_placement(
+  self : PlayerRuntime,
+  action : @item.UseOnAction,
+) -> Unit {
+  ignore(self.take_selected())
+  if action is PlaceBlock(..) && self.inventory.snapshot.selected_slot() is Some(_) {
+    self.held_use = Building(0.0)
+  }
+}
+
+///|
+pub fn PlayerRuntime::repeat_placement(
+  self : PlayerRuntime,
+  delta : Double,
+) -> @schema.UniqueID? {
+  guard self.held_use is Building(elapsed) else { None }
+  if elapsed + delta < PLACEMENT_INTERVAL {
+    self.held_use = Building(elapsed + delta)
+    return None
+  }
+  guard self.inventory.snapshot.held_item() is Some(KnownBlock(name)) else {
+    self.held_use = Inactive
+    return None
+  }
+  // Missed or blocked attempts also wait a full interval; never catch up.
+  self.held_use = Building(0.0)
+  Some(name)
 }

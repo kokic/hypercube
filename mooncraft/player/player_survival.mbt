@@ -26,13 +26,6 @@ pub fn PlayerRuntime::start_guard(self : PlayerRuntime) -> Bool {
 }
 
 ///|
-pub fn PlayerRuntime::stop_guard(self : PlayerRuntime) -> Unit {
-  if self.is_guarding() {
-    self.held_use = Inactive
-  }
-}
-
-///|
 pub fn PlayerRuntime::is_guarding(self : PlayerRuntime) -> Bool {
   self.held_use is Guarding
 }

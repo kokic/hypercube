@@ -8,11 +8,11 @@ function createPlayerController({
   const setMoveIntent = window.mcSetPlayerMoveIntent;
   const addLookIntent = window.mcAddPlayerLookIntent;
   const stopMining = window.mcStopMining;
-  const stopGuard = window.mcStopGuard;
+  const releaseSecondary = window.mcReleaseSecondary;
   if (typeof setMoveIntent !== "function" ||
     typeof addLookIntent !== "function" ||
     typeof stopMining !== "function" ||
-    typeof stopGuard !== "function") {
+    typeof releaseSecondary !== "function") {
     throw new Error("MoonBit player runtime is unavailable");
   }
 
@@ -78,7 +78,7 @@ function createPlayerController({
 
   const onMouseUp = (event) => {
     if (event.button === 0) stopMining();
-    if (event.button === 2) stopGuard();
+    if (event.button === 2) releaseSecondary();
   };
 
   const onClick = () => {
@@ -88,7 +88,7 @@ function createPlayerController({
   const applyIntent = (active = true) => {
     if (!active) {
       stopMining();
-      stopGuard();
+      releaseSecondary();
       keys.clear();
       isRun = false;
       lastWUpTime = -Infinity;

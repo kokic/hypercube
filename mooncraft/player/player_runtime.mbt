@@ -2,6 +2,7 @@
 priv enum HeldUse {
   Inactive
   Guarding
+  Building(Double)
   Boating(Skiff)
 }
 
@@ -149,6 +150,14 @@ pub fn PlayerRuntime::teleport(
   self.fall_start_y = None
   self.reset_travel()
   self.snapshot()
+}
+
+///|
+/// A skiff remains boarded after releasing the mouse.
+pub fn PlayerRuntime::release_secondary(self : PlayerRuntime) -> Unit {
+  if !self.is_boating() {
+    self.held_use = Inactive
+  }
 }
 
 ///|
