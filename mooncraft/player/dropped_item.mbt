@@ -88,35 +88,139 @@ fn DroppedItem::within_reach(self : DroppedItem, player : PlayerRuntime) -> Bool
 }
 
 ///|
-fn DroppedItem::move_horizontal(
-  self : DroppedItem,
-  collider : PlayerCollider,
+/// An unloaded neighbour blocks a throw or push, not gravity or pickup in
+/// the current column. At render distance zero it may never stream in.
+fn PlayerCollider::drop_path_loaded(
+  self : PlayerCollider,
   column : @level.BlockAddress,
-  delta : Double,
-) -> Array[Double] {
-  let pos = [self.x, self.y, self.z]
-  guard self.throw_yaw is Some(yaw) else { return pos }
-  let distance = THROW_SPEED * delta
-  let dx = @math.cos(yaw) * distance
-  let dz = @math.sin(yaw) * distance
-  // An unloaded neighbour blocks the throw, not gravity or pickup in the
-  // current column. At render distance zero it may never stream in.
-  let size = collider.size.to_double()
-  fn span(start : Double, step : Double) -> (Int32, Int32) {
-    let lo = start + step.min(0.0) - collider.entity_radius
-    let hi = start + step.max(0.0) + collider.entity_radius
-    ((lo / size).floor().to_int(), (hi / size).floor().to_int())
+  pos : Array[Double],
+  x : Double,
+  z : Double,
+) -> Bool {
+  let size = self.size.to_double()
+  fn span(start : Double, end : Double) -> (Int32, Int32) {
+    let lo = start.min(end) - self.entity_radius
+    let hi = start.max(end) + self.entity_radius
+    ((lo / size).floor().to_int(), (hi / size).ceil().to_int())
   }
-  let (x0, x1) = span(self.x, dx)
-  let (z0, z1) = span(self.z, dz)
-  for cx in x0..<=x1 {
-    for cz in z0..<=z1 {
+  let (x0, x1) = span(pos[0], x)
+  let (z0, z1) = span(pos[2], z)
+  for cx in x0..<x1 {
+    for cz in z0..<z1 {
       if cx == column.cx && cz == column.cz {
         continue
       }
       let key = @level.chunk_key_by_chunk_xyz(cx, column.cy, cz)
-      guard collider.chunk_map.contains(key) else { return pos }
+      guard self.chunk_map.contains(key) else { return false }
     }
+  }
+  true
+}
+
+///|
+priv struct DropOverlap {
+  min : FixedArray[Double]
+  max : FixedArray[Double]
+}
+
+///|
+/// Only boxes already penetrating the drop contribute to the exit distances.
+/// Touching the floor or sliding along a wall must not push the drop away.
+fn PlayerCollider::drop_overlap(
+  self : PlayerCollider,
+  pos : Array[Double],
+) -> DropOverlap? {
+  let (x0, x1) = self.span(pos, 0)
+  let (y0, y1) = self.span(pos, 1)
+  let (z0, z1) = self.span(pos, 2)
+  let mut overlap : DropOverlap? = None
+  for x in x0.floor().to_int()..<x1.ceil().to_int() {
+    for y in y0.floor().to_int()..<y1.ceil().to_int() {
+      for z in z0.floor().to_int()..<z1.ceil().to_int() {
+        for box in self.block_boxes_at(x, y, z) {
+          let left = x.to_double() + box.min[0].to_double()
+          let right = x.to_double() + box.max[0].to_double()
+          let bottom = y.to_double() + box.min[1].to_double()
+          let top = y.to_double() + box.max[1].to_double()
+          let back = z.to_double() + box.min[2].to_double()
+          let front = z.to_double() + box.max[2].to_double()
+          guard left < x1 && right > x0 &&
+            bottom < y1 && top > y0 &&
+            back < z1 && front > z0 else { continue }
+          overlap = match overlap {
+            None => Some({ min: [left, bottom, back], max: [right, top, front], })
+            Some(b) => Some({
+              min: [left.min(b.min[0]), bottom.min(b.min[1]), back.min(b.min[2])],
+              max: [right.max(b.max[0]), top.max(b.max[1]), front.max(b.max[2])],
+            })
+          }
+        }
+      }
+    }
+  }
+  overlap
+}
+
+///|
+priv struct DropExit {
+  distance : Double
+  position : Array[Double]
+}
+
+///|
+/// Building or growth can enclose a stationary drop between sweeps. Leave
+/// through the nearest face without crossing any new obstacle along the way.
+fn PlayerCollider::clear_drop(
+  self : PlayerCollider,
+  pos : Array[Double],
+  column : @level.BlockAddress,
+  min_y : Int32,
+) -> Array[Double]? {
+  guard self.drop_overlap(pos) is Some(box) else { return Some(pos) }
+  let mut nearest : DropExit? = None
+  for axis in [1, 0, 2] {
+    let (lo, hi) = self.span(pos, axis)
+    let targets = if axis == 1 {
+      [box.max[1], box.min[1] - self.entity_height]
+    } else {
+      [box.max[axis] + self.entity_radius, box.min[axis] - self.entity_radius]
+    }
+    for target in targets {
+      let step = target - pos[axis]
+      if nearest is Some(best) && best.distance <= step.abs() {
+        continue
+      }
+      let position = pos.copy()
+      position[axis] = target
+      guard position[1] >= min_y.to_double() &&
+        self.drop_path_loaded(column, pos, position[0], position[2]) else {
+        continue
+      }
+      let start = if step > 0.0 { hi } else { lo }
+      if self.first_face(pos, axis, start, step, 0.0) is Some(hit) &&
+        hit.time < 1.0 {
+        continue
+      }
+      nearest = Some({ distance: step.abs(), position, })
+    }
+  }
+  nearest.map(exit => exit.position)
+}
+
+///|
+fn DroppedItem::move_horizontal(
+  self : DroppedItem,
+  collider : PlayerCollider,
+  column : @level.BlockAddress,
+  pos : Array[Double],
+  delta : Double,
+) -> Array[Double] {
+  guard self.throw_yaw is Some(yaw) else { return pos }
+  let distance = THROW_SPEED * delta
+  let dx = @math.cos(yaw) * distance
+  let dz = @math.sin(yaw) * distance
+  guard collider.drop_path_loaded(column, pos, pos[0] + dx, pos[2] + dz) else {
+    return pos
   }
   collider.move_horizontal(pos, dx, dz)
 }
@@ -142,7 +246,12 @@ pub fn DroppedItem::tick(
     entity_height: DROP_SIZE,
     entity_radius: DROP_SIZE * 0.5,
   }
-  let horizontal = self.move_horizontal(collider, column, delta)
+  // If sealed in, keep the stack in place until a face opens.
+  let start = [self.x, self.y, self.z]
+  guard collider.clear_drop(start, column, player.world_min_y) is Some(pos) else {
+    return Some(self)
+  }
+  let horizontal = self.move_horizontal(collider, column, pos, delta)
   let vy = (self.velocity_y - GRAVITY * delta).max(-TERMINAL_VELOCITY)
   let (y, hit) = collider.move_axis(horizontal, 1, vy * delta)
   guard y >= player.world_min_y.to_double() else { return None }
