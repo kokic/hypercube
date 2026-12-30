@@ -110,6 +110,7 @@ fn GameRuntime::load_blueprint_into_world(
     match block.shape {
       Lantern if !actor.fits(id, x, y, z) => return Err("Move out of the lantern's way first")
       Ladder(_) if !actor.fits(id, x, y, z) => return Err("Move out of the ladder's way first")
+      Stairs if !actor.fits(id, x, y, z) => return Err("Move clear of the stairs first")
       Door(_) if !actor.fits(id, x, y, z) => return Err("Move out of the doorway first")
       _ => ()
     }

@@ -222,17 +222,69 @@ fn PlayerCollider::move_horizontal(
 }
 
 ///|
+const STEP_HEIGHT : Double = 0.5
+
+///|
+/// Sweep up, across and back down. Keep the ordinary slide unless the raised
+/// path makes more progress and lands on an actual higher surface.
+fn PlayerCollider::step_up(
+  self : PlayerCollider,
+  pos : Array[Double],
+  dx : Double,
+  dz : Double,
+  flat : Array[Double],
+) -> Array[Double]? {
+  let (raised_y, _) = self.move_axis(pos, 1, STEP_HEIGHT)
+  guard raised_y > pos[1] else { return None }
+  let over = self.move_horizontal([pos[0], raised_y, pos[2]], dx, dz)
+  guard (over[0] - flat[0]) * dx + (over[2] - flat[2]) * dz > 0.0 else {
+    return None
+  }
+  let (feet, hit) = self.move_axis(over, 1, pos[1] - raised_y)
+  guard hit is Some(_) && feet > pos[1] else { return None }
+  Some([over[0], feet, over[2]])
+}
+
+///|
 /// A short step down must finish on its supporting face. Otherwise the next
 /// frame would begin in free fall and could carry the player over a second lip.
-fn PlayerCollider::sneak_step(
+fn PlayerCollider::ground_step(
   self : PlayerCollider,
   pos : Array[Double],
   dx : Double,
   dz : Double,
 ) -> Array[Double]? {
   let next = self.move_horizontal(pos, dx, dz)
-  guard self.ground_contact(next, depth=0.5) is Some(hit) else { return None }
+  if (next[0] != pos[0] + dx || next[2] != pos[2] + dz) &&
+    self.step_up(pos, dx, dz, next) is Some(raised) {
+    return Some(raised)
+  }
+  guard self.ground_contact(next, depth=STEP_HEIGHT) is Some(hit) else {
+    return None
+  }
   Some([next[0], next[1].min(hit.face), next[2]])
+}
+
+///|
+/// A sprint can cross several risers in one frame. Once the footing ends,
+/// sweep the remaining distance without granting any more steps in midair.
+fn PlayerCollider::walk_horizontal(
+  self : PlayerCollider,
+  pos : Array[Double],
+  dx : Double,
+  dz : Double,
+) -> Array[Double] {
+  let count = (dx.abs().max(dz.abs()) / STEP_HEIGHT).ceil().to_int()
+  let n = count.to_double()
+  for i = 0, start = pos; i < count; {
+    guard self.ground_step(start, dx / n, dz / n) is Some(next) else {
+      let remaining = (count - i).to_double() / n
+      return self.move_horizontal(start, dx * remaining, dz * remaining)
+    }
+    continue i + 1, next
+  } nobreak {
+    start
+  }
 }
 
 ///|
@@ -243,14 +295,14 @@ fn PlayerCollider::sneak_horizontal(
   dz : Double,
 ) -> Array[Double] {
   guard dx != 0.0 || dz != 0.0 else { return pos }
-  if self.sneak_step(pos, dx, dz) is Some(next) {
+  if self.ground_step(pos, dx, dz) is Some(next) {
     return next
   }
   guard dx != 0.0 && dz != 0.0 else { return pos }
   // Re-sweep each tangent from the original position. Splicing coordinates
   // from a diagonal sweep could cross a wall that the original path missed.
-  let along_x = self.sneak_step(pos, dx, 0.0)
-  let along_z = self.sneak_step(pos, 0.0, dz)
+  let along_x = self.ground_step(pos, dx, 0.0)
+  let along_z = self.ground_step(pos, 0.0, dz)
   match (along_x, along_z) {
     (Some(x), Some(z)) =>
       if (x[0] - pos[0]).abs() >= (z[2] - pos[2]).abs() { x } else { z }

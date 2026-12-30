@@ -250,6 +250,12 @@ pub let blocks : Array[Block] = [
   ),
   ..create_lantern_group(),
   ..create_ladder_group(),
+  ..create_facing_group(
+    "oak_stairs",
+    ["classic/oak_planks"],
+    facing=Horizontal,
+    shape=Stairs,
+  ),
 
   // glTF model block (demo): geometry is baked from ./assets/models/zombie.gltf
   // into the chunk mesh. "zombie" packs at its native 64x32 resolution in the

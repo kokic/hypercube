@@ -6,6 +6,7 @@ pub enum Shape {
   GrassPath
   Slab
   VerticalSlab
+  Stairs
   FenceGate(@genus.FenceGate)
   Door(@genus.Door)
   CampCot

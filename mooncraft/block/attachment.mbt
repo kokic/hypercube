@@ -85,12 +85,16 @@ fn torch_placement(
 }
 
 ///|
-/// One collision box must reach the shared plane and cover the footprint.
 fn Block::covers_face(
   self : Block,
   face : @shape.FaceName,
   footprint : @shape.Box,
 ) -> Bool {
+  // Both tiers meet on the back of a stair. Neither box alone spans it.
+  if self.shape is Stairs &&
+    @genus.HorizontalFacing::source_face_for_world_face(face, self.state) is NegX {
+    return true
+  }
   let (x, y, z) = face.normal()
   let normal = [x, y, z]
   self.collision_boxes().any(box => {

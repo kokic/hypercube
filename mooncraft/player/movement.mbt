@@ -171,7 +171,6 @@ pub fn move_player(
     dx = dx + right[0] * velocity
     dz = dz + right[2] * velocity
   }
-  let y = position[1]
   let dy = if input.up {
     velocity
   } else if input.down {
@@ -180,13 +179,17 @@ pub fn move_player(
     0.0
   }
   if game_mode == "spectator" {
-    return resting_motion([position[0] + dx, y + dy, position[2] + dz])
+    return resting_motion([position[0] + dx, position[1] + dy, position[2] + dz])
   }
   let sneaking = state is Sneaking
   let can_climb = !flying && state is Normal
   let initial_ladder = if can_climb { collider.ladder_contact(position) } else { None }
   let horizontal = if sneaking {
     collider.sneak_horizontal(position, dx, dz)
+  } else if can_climb && initial_ladder is None && !input.up &&
+    velocity_y == 0.0 && (dx != 0.0 || dz != 0.0) &&
+    collider.ground_contact(position) is Some(_) {
+    collider.walk_horizontal(position, dx, dz)
   } else if !input.up && velocity > LADDER_SLIDE_SPEED * delta &&
     initial_ladder is Some(contact) && contact.outward(dx, dz) > 0.0 {
     // Ease off the lip at climbing pace. A full walking step can clear
@@ -196,7 +199,7 @@ pub fn move_player(
   } else {
     collider.move_horizontal(position, dx, dz)
   }
-  let (x, z) = (horizontal[0], horizontal[2])
+  let (x, y, z) = (horizontal[0], horizontal[1], horizontal[2])
   let min_y = world_min_y.to_double() - 1.0
   if flying {
     let (flight_y, _) = collider.move_axis(horizontal, 1, dy)
