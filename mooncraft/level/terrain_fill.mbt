@@ -320,8 +320,6 @@ fn fluid_block(fluid : TerrainFluid, palette : TerrainBlockPalette) -> UInt32 {
 }
 
 ///|
-/// Rock block for a solid below-surface cell: deepslate below the world's
-/// deepslate level, ore by layered noise bands above.
 fn underground_rock(
   world : World,
   wx : Int32,
@@ -330,16 +328,14 @@ fn underground_rock(
   biome : @biome.Biome,
   palette : TerrainBlockPalette,
 ) -> UInt32 {
-  let rock = if wy < world.deepslate_level() {
-    palette.deepslate
-  } else {
-    palette.stone
-  }
+  let field_y = world.terrain_field_y(wy)
+  let rock = if field_y < 0.0 { palette.deepslate } else { palette.stone }
   @feature.pick_stone_ore(
     world.noise,
     wx,
     wy,
     wz,
+    field_y~,
     biome is @biome.Mountains || biome is @biome.WindsweptHills,
     rock,
     palette.coal_ore,

@@ -52,10 +52,3 @@ fn World::terrain_wy_at_field_y(self : World, field_y : Double) -> Double {
     _ => field_y
   }
 }
-
-///|
-/// World Y of the deepslate transition, so it keeps the same field depth in
-/// both the tall Infinite field and the compressed Finite field.
-fn World::deepslate_level(self : World) -> Int32 {
-  self.terrain_wy_at_field_y(0.0).round().to_int()
-}
