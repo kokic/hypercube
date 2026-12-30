@@ -15,7 +15,7 @@ priv suberror CommandError {
   Obstructed
   Door(@chunk.DoorEditError)
   UnsupportedLantern
-  UnsupportedLadder
+  UnsupportedWallMount
   UnsupportedWheat
   NoBlockInSight
   UnloadedStructure
@@ -44,7 +44,7 @@ impl Show for CommandError with fn to_string(self) {
     Obstructed => "Move clear of the edit first; no blocks changed"
     Door(error) => error.to_string()
     UnsupportedLantern => @chunk.LANTERN_SUPPORT_HINT
-    UnsupportedLadder => @chunk.LADDER_SUPPORT_HINT
+    UnsupportedWallMount => @chunk.WALL_MOUNT_SUPPORT_HINT
     UnsupportedWheat => @chunk.WHEAT_SUPPORT_HINT
     NoBlockInSight => "No block in sight"
     UnloadedStructure =>

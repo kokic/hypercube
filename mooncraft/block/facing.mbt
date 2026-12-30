@@ -7,13 +7,19 @@ pub enum Facing {
 }
 
 ///|
-pub fn toggled_fence_gate(id : @schema.InternalID) -> @schema.InternalID? {
+pub struct PanelToggle {
+  current : Block
+  next : @schema.InternalID
+}
+
+///|
+pub fn panel_toggle(id : @schema.InternalID) -> PanelToggle? {
   guard lookup_by_internal_id(id) is Some(block) &&
-    block.shape is FenceGate(gate) else {
+    block.shape is (FenceGate(panel) | Trapdoor(panel)) else {
     None
   }
-  let toggled = { ..gate, is_open: !gate.is_open, }
-  Some(block.internal_id(state=toggled.state()))
+  let toggled = { ..panel, is_open: !panel.is_open, }
+  Some({ current: block, next: block.internal_id(state=toggled.state()) })
 }
 
 ///|

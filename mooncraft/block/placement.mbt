@@ -32,7 +32,7 @@ pub fn Block::placed_id(
       guard face is (PosY | NegY) else { return None }
       if face is NegY { 1U } else { 0U }
     }
-    Ladder(_) => {
+    Ladder(_) | Trapdoor(_) => {
       guard @genus.HorizontalFacing::from_face(face) is Some(direction) else {
         return None
       }

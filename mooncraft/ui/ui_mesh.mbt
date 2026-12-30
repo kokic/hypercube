@@ -42,18 +42,27 @@ pub fn build_ui_item_mesh(
       [internal_id]
     }
     let mesh = @mesh.build_chunk_mesh(registry, data, b"", 1)
+    if definition is Some({ shape: Trapdoor(_), .. }) {
+      return center_panel_mesh(mesh, 1)
+    }
     if definition is Some({ shape: Lantern, .. }) {
       // Centre the housing rather than the handle on the hand and slot pivot.
       return center_item_mesh(mesh, 0.5F, 5.0F / 16, 0.5F, 1.25F)
     }
     return center_item_mesh(mesh, 0.5F, 0.5F, 0.5F, 1)
   }
-  // One column in a 2³ chunk. The grip follows the leaf, not the cell
-  // centre, for both the +X inventory view and the -Z held view.
+  // One column in a 2³ chunk.
   let data = Array::make(8, @schema.AIR_ID)
   data[0] = door.lower
   data[4] = door.upper
   let mesh = @mesh.build_chunk_mesh(registry, data, b"", 2)
+  center_panel_mesh(mesh, 0.625F)
+}
+
+///|
+/// The grip follows the leaf, not the cell centre, in both the +X inventory
+/// view and the -Z held view.
+fn center_panel_mesh(mesh : @mesh.MeshData, scale : Float) -> @mesh.MeshData {
   fn middle(axis : Int32) -> Float {
     for i = 0, lo = 1.0F, hi = 0.0F; i < mesh.count; {
       let v = mesh.positions[i * 3 + axis]
@@ -62,5 +71,5 @@ pub fn build_ui_item_mesh(
       (lo + hi) / 2
     }
   }
-  center_item_mesh(mesh, middle(0), 1, middle(2), 0.625F)
+  center_item_mesh(mesh, middle(0), middle(1), middle(2), scale)
 }

@@ -74,7 +74,7 @@ fn build_item_block(
     _ => definition.state
   }
   if definition.is_connected() ||
-    definition.shape is (FenceGate(_) | Door(_) | CampCot | Lantern | Stairs) {
+    definition.shape is (FenceGate(_) | Trapdoor(_) | Door(_) | CampCot | Lantern | Stairs) {
     // Use the centred multi-part model shared by the hotbar and inventory.
     return @ui.build_ui_item_mesh(
       @block.render_registry,

@@ -1,46 +1,8 @@
 ///|
-pub(all) struct FenceGate {
-  direction : HorizontalFacing
-  is_open : Bool
-}
-
-///|
-/// Closed states use the horizontal placement protocol unchanged.
-pub fn FenceGate::state(
-  self : FenceGate,
-  direction~ : HorizontalFacing = self.direction,
-) -> UInt32 {
-  direction.state() + (if self.is_open { 4U } else { 0U })
-}
-
-///|
-pub fn FenceGate::unique_name(self : FenceGate, base : String) -> String {
-  let closed = HorizontalFacing::unique_name(base, self.direction.state())
-  if !self.is_open {
-    closed
-  } else if self.direction is PosX {
-    "\{base}:open"
-  } else {
-    "\{closed}_open"
-  }
-}
-
-///|
-pub let fence_gates : Array[FenceGate] = {
-  let variants : Array[FenceGate] = []
-  for is_open in [false, true] {
-    for direction in [HorizontalFacing::PosX, NegX, PosZ, NegZ] {
-      variants.push({ direction, is_open, })
-    }
-  }
-  variants
-}
-
-///|
 /// Model in sixteenths facing +X. Each leaf spans six pixels from its
 /// post to the latch. Opening folds it away from the front into the two
 /// outer strips, leaving the full twelve-pixel gap between the posts.
-fn FenceGate::boxes(self : FenceGate) -> Array[@shape.Box] {
+fn HingedPanel::gate_boxes(self : HingedPanel) -> Array[@shape.Box] {
   let parts : Array[@shape.Box] = []
   for right in [false, true] {
     fn part(
@@ -83,7 +45,7 @@ fn FenceGate::boxes(self : FenceGate) -> Array[@shape.Box] {
 }
 
 ///|
-let gate_parts : Array[Array[@shape.Box]] = fence_gates.map(FenceGate::boxes)
+let gate_parts : Array[Array[@shape.Box]] = hinged_panels.map(HingedPanel::gate_boxes)
 
 ///|
 pub fn fence_gate_boxes(state : UInt32) -> Array[@shape.Box] {

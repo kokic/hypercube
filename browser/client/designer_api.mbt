@@ -108,6 +108,7 @@ fn GameRuntime::load_blueprint_into_world(
     Err(Obstructed(shape)) => Err(match shape {
       Lantern => "Move out of the lantern's way first"
       Ladder(_) => "Move out of the ladder's way first"
+      Trapdoor(_) => "Move clear of the trapdoor first"
       Stairs => "Move clear of the stairs first"
       Door(_) => "Move out of the doorway first"
       Fence | FenceGate(_) => "Move clear of the fence first"
@@ -120,7 +121,7 @@ fn GameRuntime::load_blueprint_into_world(
     Err(OccupiedContainer) => Err(@chunk.OCCUPIED_CONTAINER_HINT)
     Err(Door(error)) => Err(error.to_string())
     Err(UnsupportedLantern) => Err(@chunk.LANTERN_SUPPORT_HINT)
-    Err(UnsupportedLadder) => Err(@chunk.LADDER_SUPPORT_HINT)
+    Err(UnsupportedWallMount) => Err(@chunk.WALL_MOUNT_SUPPORT_HINT)
     Err(UnsupportedWheat) => Err(@chunk.WHEAT_SUPPORT_HINT)
   }
 }

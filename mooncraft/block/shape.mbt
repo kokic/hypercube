@@ -9,7 +9,8 @@ pub enum Shape {
   Stairs
   Fence
   Pane
-  FenceGate(@genus.FenceGate)
+  FenceGate(@genus.HingedPanel)
+  Trapdoor(@genus.HingedPanel)
   Door(@genus.Door)
   CampCot
   Lantern

@@ -1,4 +1,25 @@
 ///|
+/// The hinge can be across the streaming boundary even when the panel
+/// is still within reach. Resolve its wall before checking the final bounds.
+pub fn ChunkRuntime::toggle_panel(
+  self : ChunkRuntime,
+  pos : @schema.BlockPos,
+  toggle : @block.PanelToggle,
+  actor : @level.BlockInteraction,
+) -> Bool {
+  let { x, y, z } = pos
+  guard @level.get_block_id(self.chunk_map, self.chunk_size, x, y, z) ==
+    Some(toggle.current.internal_id()) else { return false }
+  if toggle.current.attachment() is Some(fixture) {
+    let wall = fixture.support(pos)
+    let address = @level.BlockAddress::new(self.chunk_size, wall.x, wall.y, wall.z)
+    ignore(self.ensure_column(address.cx, address.cz))
+  }
+  guard actor.fits(toggle.next, x, y, z) else { return false }
+  self.set_block(x, y, z, toggle.next)
+}
+
+///|
 pub(all) enum DoorEdit {
   Install(@level.BlockInteraction)
   Toggle(@level.BlockInteraction)

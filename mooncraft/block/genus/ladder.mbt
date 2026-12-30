@@ -5,19 +5,21 @@ priv struct LadderGeometry {
 }
 
 ///|
-let ladder_variants : Array[LadderGeometry] = [
-  HorizontalFacing::PosX, NegX, PosZ, NegZ,
-].map(direction => {
-  let depth = 2.0F / 16
-  let inset = 1.0F - depth
-  let box : @shape.Box = match direction {
-    PosX => { min: [0, 0, 0], max: [depth, 1, 1] }
-    NegX => { min: [inset, 0, 0], max: [1, 1, 1] }
-    PosZ => { min: [0, 0, 0], max: [1, 1, depth] }
-    NegZ => { min: [0, 0, inset], max: [1, 1, 1] }
-  }
-  { front: face_geom_by_name(direction.face()), boxes: [box] }
-})
+let ladder_depth : Float = 2.0F / 16
+
+///|
+let ladder_variants : ReadOnlyArray[LadderGeometry] = horizontal_directions.map(
+  direction => {
+    let inset = 1.0F - ladder_depth
+    let box : @shape.Box = match direction {
+      PosX => { min: [0, 0, 0], max: [ladder_depth, 1, 1] }
+      NegX => { min: [inset, 0, 0], max: [1, 1, 1] }
+      PosZ => { min: [0, 0, 0], max: [1, 1, ladder_depth] }
+      NegZ => { min: [0, 0, inset], max: [1, 1, 1] }
+    }
+    { front: face_geom_by_name(direction.face()), boxes: [box] }
+  },
+)
 
 ///|
 pub fn ladder_boxes(state : UInt32) -> Array[@shape.Box] {

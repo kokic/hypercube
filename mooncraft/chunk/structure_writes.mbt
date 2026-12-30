@@ -22,13 +22,13 @@ fn unsupported(fixture : @block.Attachment) -> BlockEditError {
     Wheat => UnsupportedWheat
     Door => Door(Unsupported)
     StandingLantern | HangingLantern => UnsupportedLantern
-    Ladder(_) => UnsupportedLadder
+    WallMount(_) => UnsupportedWallMount
   }
 }
 
 ///|
 /// All fixtures are player edits. Reading their overrides also covers a
-/// ladder across a chunk boundary when its column has been evicted.
+/// wall mount across a chunk boundary when its column has been evicted.
 fn ChunkRuntime::each_attachment(
   self : ChunkRuntime,
   support : @schema.BlockPos,

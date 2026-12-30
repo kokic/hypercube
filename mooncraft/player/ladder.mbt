@@ -40,9 +40,18 @@ fn PlayerCollider::ladder_contact(
   for wy = head.ceil().to_int() - 1; wy >= bottom; wy = wy - 1 {
     for wx in x0.floor().to_int()..<x1.ceil().to_int() {
       for wz in z0.floor().to_int()..<z1.ceil().to_int() {
-        guard @level.get_block_id(self.chunk_map, self.size, wx, wy, wz) is Some(id) &&
-          @block.lookup_by_internal_id(id) is Some(block) &&
-          block.shape is Ladder(direction) else { continue }
+        guard @level.get_block_id(self.chunk_map, self.size, wx, wy, wz)
+          .bind(@block.lookup_by_internal_id) is Some(block) else { continue }
+        let direction = match block.shape {
+          Ladder(direction) => direction
+          Trapdoor(panel) if panel.is_open => {
+            guard @level.get_block_id(self.chunk_map, self.size, wx, wy - 1, wz)
+              .bind(@block.lookup_by_internal_id) is Some({ shape: Ladder(below), .. }) &&
+              below.state() == panel.direction.state() else { continue }
+            below
+          }
+          _ => continue
+        }
         let face = direction.face()
         let bounds = @level.bounds_at(block, self.chunk_map, self.size, wx, wy, wz)
         let box = bounds.collision_boxes()[0]

@@ -28,6 +28,7 @@ let craft_recipes : Map[String, @player.CraftRecipe] = {
   add([ingredient("oak_planks", 3)], block("ladder", 3))
   add([ingredient("oak_planks", 2)], block("oak_fence", 3))
   add([ingredient("oak_planks", 3)], block("oak_fence_gate", 1))
+  add([ingredient("oak_planks", 2)], block("oak_trapdoor", 1))
   add([ingredient("oak_planks", 4)], block("oak_door", 1))
   add([ingredient("oak_planks", 5)], block("camp_cot", 1))
   add(

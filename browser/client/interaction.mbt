@@ -223,7 +223,7 @@ priv enum SupportAction {
   OpenContainer
   RefuseStorage
   ToggleDoor(@block.DoorPair)
-  ToggleGate(@schema.InternalID)
+  TogglePanel(@block.PanelToggle)
   Pick(@block.BerryPick)
 }
 
@@ -249,8 +249,8 @@ fn GameRuntime::support_action(
   if @block.door_pair(id) is Some(door) {
     return Some(ToggleDoor(door))
   }
-  if @block.toggled_fence_gate(id) is Some(gate) {
-    return Some(ToggleGate(gate))
+  if @block.panel_toggle(id) is Some(panel) {
+    return Some(TogglePanel(panel))
   }
   @block.pick_berries(id).map(pick => Pick(pick))
 }
@@ -295,9 +295,13 @@ fn GameRuntime::activate_support(
         return
       }
     }
-    ToggleGate(id) => {
-      guard self.player_runtime.interaction(self.world).fits(id, pos.x, pos.y, pos.z) &&
-        self.chunk_runtime.set_block(pos.x, pos.y, pos.z, id) else { return }
+    TogglePanel(toggle) => {
+      let actor = self.player_runtime.interaction(self.world)
+      guard self.chunk_runtime.toggle_panel(pos, toggle, actor) else {
+        self.interaction_hint = Some("The panel is blocked")
+        return
+      }
+      self.sounds.push(latch_sound)
     }
     Pick({ shoot, berries }) => {
       guard self.change_block(pos, shoot) else { return }

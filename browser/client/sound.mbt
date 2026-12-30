@@ -112,9 +112,16 @@ let soft_contacts : ContactSounds = Timbre::{
 }.contacts()
 
 ///|
-let timber_contacts : ContactSounds = Timbre::{
-  body_hz: 345.0, edge_hz: 1100.0, grit: 0.12,
-}.contacts()
+let timber : Timbre = { body_hz: 345.0, edge_hz: 1100.0, grit: 0.12 }
+
+///|
+let timber_contacts : ContactSounds = timber.contacts()
+
+///|
+let latch_sound : Sound = timber.sound(105.0, 0.14, [
+  { delay_ms: 0.0, pressure: 0.45, noise: 0.6 },
+  { delay_ms: 42.0, pressure: 1.0, noise: 0.2 },
+])
 
 ///|
 let hard_contacts : ContactSounds = Timbre::{

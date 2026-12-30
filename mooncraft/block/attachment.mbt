@@ -30,7 +30,7 @@ pub enum Attachment {
   Door
   StandingLantern
   HangingLantern
-  Ladder(@genus.HorizontalFacing)
+  WallMount(@genus.HorizontalFacing)
 }
 
 ///|
@@ -39,7 +39,7 @@ pub fn Block::attachment(self : Block) -> Attachment? {
     Plant(WheatShoot | WheatSprout | WheatHead | RipeWheat) => Some(Wheat)
     Door(panel) if !panel.is_upper => Some(Door)
     Lantern => Some(if self.state == 1 { HangingLantern } else { StandingLantern })
-    Ladder(direction) => Some(Ladder(direction))
+    Ladder(direction) | Trapdoor({ direction, .. }) => Some(WallMount(direction))
     _ => None
   }
 }
@@ -55,7 +55,7 @@ pub fn Attachment::face(self : Attachment) -> @shape.FaceName {
   match self {
     Wheat | Door | StandingLantern => PosY
     HangingLantern => NegY
-    Ladder(direction) => direction.face()
+    WallMount(direction) => direction.face()
   }
 }
 
@@ -72,10 +72,8 @@ pub fn Attachment::support(
 let wall_footprint : @shape.Box = { min: [0, 0, 0], max: [1, 1, 1] }
 
 ///|
-/// A ladder's collision box is for climbing, not a wall for another ladder.
 pub fn has_full_face(id : @schema.InternalID, face : @shape.FaceName) -> Bool {
-  guard lookup_by_internal_id(id) is Some(block) &&
-    !(block.shape is Ladder(_)) else { false }
+  guard lookup_by_internal_id(id) is Some(block) else { false }
   block.covers_face(face, wall_footprint)
 }
 
@@ -108,6 +106,8 @@ fn Block::covers_face(
   face : @shape.FaceName,
   footprint : @shape.Box,
 ) -> Bool {
+  // Rungs and moving panels may carry the player, but not other fixtures.
+  guard !(self.shape is (Ladder(_) | Trapdoor(_))) else { false }
   // Both tiers meet on the back of a stair. Neither box alone spans it.
   if self.shape is Stairs &&
     @genus.HorizontalFacing::source_face_for_world_face(face, self.state) is NegX {

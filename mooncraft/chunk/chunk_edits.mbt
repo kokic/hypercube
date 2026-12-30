@@ -43,7 +43,7 @@ pub(all) enum BlockEditError {
   Obstructed(@block.Shape)
   Door(DoorEditError)
   UnsupportedLantern
-  UnsupportedLadder
+  UnsupportedWallMount
   UnsupportedWheat
 }
 
@@ -51,7 +51,7 @@ pub(all) enum BlockEditError {
 pub const WHEAT_SUPPORT_HINT : String = "Wheat needs farmland underneath"
 
 ///|
-pub const LADDER_SUPPORT_HINT : String = "A ladder needs a full wall face behind it"
+pub const WALL_MOUNT_SUPPORT_HINT : String = "Attach ladders and trapdoors to a full wall face"
 
 ///|
 pub const LANTERN_SUPPORT_HINT : String = "A lantern needs a full supporting face on the floor or ceiling"

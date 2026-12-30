@@ -224,7 +224,7 @@ pub let blocks : Array[Block] = [
   create_sapling(Oak, "oak_sapling", "oak_sapling"),
   ..create_berry_bush_group(),
   Block::create("barrel", ["barrel_top", "barrel_bottom", "barrel_side"]),
-  ..create_fence_gate_group("oak_fence_gate", ["classic/oak_planks"]),
+  ..create_panel_group("oak_fence_gate", panel => FenceGate(panel)),
   ..create_door_group("oak_door", ["classic/oak_planks"]),
   ..create_facing_group(
     "furnace",
@@ -273,6 +273,7 @@ pub let blocks : Array[Block] = [
   ),
 
   create_sapling(Spruce, "classic.spruce_sapling", "classic/spruce_sapling"),
+  ..create_panel_group("oak_trapdoor", panel => Trapdoor(panel)),
 
   // glTF model block (demo): geometry is baked from ./assets/models/zombie.gltf
   // into the chunk mesh. "zombie" packs at its native 64x32 resolution in the
@@ -439,19 +440,19 @@ fn create_facing_group(
 }
 
 ///|
-fn create_fence_gate_group(
+fn create_panel_group(
   base : String,
-  faces : FixedArray[String],
+  shape : (@genus.HingedPanel) -> Shape,
 ) -> Array[Block] {
   let id = alloc_block_id()
-  @genus.fence_gates.map(gate => {
-    let state = gate.state()
+  @genus.hinged_panels.map(panel => {
+    let state = panel.state()
     Block::unsafe_create_with_specified_id(
-      gate.unique_name(base),
-      faces,
+      panel.unique_name(base),
+      ["classic/oak_planks"],
       id,
       state~,
-      shape=FenceGate(gate),
+      shape=shape(panel),
       facing=Horizontal,
       category=if state == 0 { @item.Block } else { @item.None },
       occlusion_cull=false,
