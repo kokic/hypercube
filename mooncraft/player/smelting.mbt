@@ -19,6 +19,10 @@ pub let smelting_recipes : ReadOnlyArray[SmeltingRecipe] = [
     material: InventoryStack::new(@item.SALMON, Item),
     product: InventoryStack::new(@item.COOKED_SALMON, Item),
   },
+  {
+    material: InventoryStack::new(@item.WHEAT, Item),
+    product: InventoryStack::new(@item.BREAD, Item),
+  },
 ]
 
 ///|
