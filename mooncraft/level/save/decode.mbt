@@ -151,6 +151,7 @@ pub fn decode_save_summary(text : String) -> SaveSummary? {
   Some({
     seed: payload.world.seed,
     world_type: @level.world_type_name(payload.world.world_type),
+    game_mode: payload.inventory.game_mode,
     height: payload.world.height,
     saved_at: payload.saved_at,
     block_delta_count: payload.block_deltas.length(),

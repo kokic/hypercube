@@ -41,9 +41,14 @@ function formatDate(timestamp) {
   }).format(date);
 }
 
-function describeWorld(worldType, height, description) {
-  const size = worldType === "Infinite" ? `, height ${height}` : "";
-  return `${worldType}, ${description}${size}`;
+function gameModeLabel(mode) {
+  return mode.charAt(0).toUpperCase() + mode.slice(1);
+}
+
+function describeWorld(worldType, height, ...details) {
+  const parts = [worldType, ...details];
+  if (worldType === "Infinite") parts.push(`Height ${height}`);
+  return parts.join(" · ");
 }
 
 function createButton(label, className, onClick) {
@@ -75,11 +80,11 @@ function createSaveRow(slot, onOpen, onDelete) {
   details.className = "mc-save-details";
   const date = formatDate(slotActivityTime(slot));
   if (slot.kind === "saved") {
-    const { world_type, height, seed, block_delta_count } = slot.summary;
-    meta.textContent = describeWorld(world_type, height, `seed ${seed}`);
+    const { world_type, game_mode, height, seed, block_delta_count } = slot.summary;
+    meta.textContent = describeWorld(world_type, height, gameModeLabel(game_mode), `Seed ${seed}`);
     details.textContent = `${block_delta_count} edited blocks · ${date}`;
   } else if (slot.kind === "new") {
-    meta.textContent = describeWorld(slot.worldType, slot.height, "new world");
+    meta.textContent = describeWorld(slot.worldType, slot.height, "New world");
     details.textContent = `0 edited blocks · ${date}`;
   } else {
     meta.textContent = "Unsupported or invalid save";
@@ -351,7 +356,7 @@ function createWorldControls(onCreate) {
   for (const mode of gameModes) {
     const option = document.createElement("option");
     option.value = mode;
-    option.textContent = mode.charAt(0).toUpperCase() + mode.slice(1);
+    option.textContent = gameModeLabel(mode);
     gameModeSelect.append(option);
   }
 

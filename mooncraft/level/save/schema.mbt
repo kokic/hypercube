@@ -6,6 +6,7 @@ pub const SAVE_SCHEMA_VERSION : Int32 = 7
 pub struct SaveSummary {
   seed : UInt32
   world_type : String
+  game_mode : String
   height : Int32
   saved_at : Double
   block_delta_count : Int32
