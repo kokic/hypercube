@@ -221,15 +221,7 @@ pub let blocks : Array[Block] = [
   ..slab_families.map(create_slab_group).flatten(),
   ..slab_families.map(create_vertical_slab_group).flatten(),
 
-  Block::create(
-    "oak_sapling",
-    ["oak_sapling"],
-    shape=Plant(OakSapling),
-    occlusion_cull=false,
-    same_block_cull=false,
-    opacity=0,
-    alpha_mode=AlphaMode::Cutout,
-  ),
+  create_sapling(Oak, "oak_sapling", "oak_sapling"),
   ..create_berry_bush_group(),
   Block::create("barrel", ["barrel_top", "barrel_bottom", "barrel_side"]),
   ..create_fence_gate_group("oak_fence_gate", ["classic/oak_planks"]),
@@ -279,6 +271,8 @@ pub let blocks : Array[Block] = [
     opacity=0,
     alpha_mode=Cutout,
   ),
+
+  create_sapling(Spruce, "classic.spruce_sapling", "classic/spruce_sapling"),
 
   // glTF model block (demo): geometry is baked from ./assets/models/zombie.gltf
   // into the chunk mesh. "zombie" packs at its native 64x32 resolution in the
@@ -485,6 +479,19 @@ fn create_door_group(base : String, faces : FixedArray[String]) -> Array[Block] 
       opacity=0,
     )
   })
+}
+
+///|
+fn create_sapling(species : TreeSpecies, name : String, texture : String) -> Block {
+  Block::create(
+    name,
+    [texture],
+    shape=Plant(Sapling(species)),
+    occlusion_cull=false,
+    same_block_cull=false,
+    opacity=0,
+    alpha_mode=Cutout,
+  )
 }
 
 ///|

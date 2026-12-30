@@ -9,15 +9,17 @@ priv struct BlockEdits {
 }
 
 ///|
-priv enum GrowingPlant {
-  Oak(@schema.BlockPos)
-  Staged(@schema.BlockPos, @block.Block, GrowthSite)
+priv struct GrowingPlant {
+  pos : @schema.BlockPos
+  block : @block.Block
+  growth : Growth
 }
 
 ///|
-priv enum GrowthSite {
-  Soil
-  IrrigatedFarmland
+priv enum Growth {
+  Sapling(@block.TreeSpecies)
+  Berry
+  Wheat
 }
 
 ///|
@@ -63,10 +65,10 @@ fn BlockEdits::record(
     Some({ shape: Plant(plant), .. } as block) => {
       let pos = @schema.BlockPos(delta.x, delta.y, delta.z)
       match plant {
-        OakSapling => due[block_key] = Oak(pos)
-        BerryShoot | BerryBush => due[block_key] = Staged(pos, block, Soil)
+        Sapling(species) => due[block_key] = { pos, block, growth: Sapling(species) }
+        BerryShoot | BerryBush => due[block_key] = { pos, block, growth: Berry }
         WheatShoot | WheatSprout | WheatHead =>
-          due[block_key] = Staged(pos, block, IrrigatedFarmland)
+          due[block_key] = { pos, block, growth: Wheat }
         RipeBerryBush | RipeWheat => due.remove(block_key)
       }
     }

@@ -15,6 +15,7 @@ let craft_recipes : Map[String, @player.CraftRecipe] = {
   }
   add([AnyLog], block("oak_planks", 3))
   add([ingredient("oak_leaves", 4)], block("oak_sapling", 1))
+  add([ingredient("classic.spruce_leaves", 4)], block("classic.spruce_sapling", 1))
   add([ingredient("oak_planks", 1)], block("torch", 2))
   add(
     [ingredient("torch", 1), ingredient("classic.iron_ore", 1)],

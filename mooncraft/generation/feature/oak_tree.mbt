@@ -66,6 +66,7 @@ pub fn place_oak_tree_genus(
     }
     for lx in -1..<=1 {
       for lz in -1..<=1 {
+        guard !(lx == 0 && lz == 0) else { continue }
         set_block(center_x + lx, base_y + 6, center_z + lz, filler_leaves)
       }
     }

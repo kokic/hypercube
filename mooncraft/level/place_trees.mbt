@@ -123,27 +123,6 @@ pub fn should_place_oak(
 }
 
 ///|
-priv enum TreeSpecies {
-  Oak
-  Birch
-  Spruce
-  Acacia
-  Jungle
-}
-
-///|
-fn TreeSpecies::log(self : TreeSpecies) -> @block.Block {
-  let name = match self {
-    Oak => "classic.oak_log"
-    Birch => "classic.birch_log"
-    Spruce => "classic.spruce_log"
-    Acacia => "classic.acacia_log"
-    Jungle => "classic.jungle_log"
-  }
-  @block.lookup_by_name(name).unwrap()
-}
-
-///|
 priv struct TreeSite {
   mix : Double
   snowy : Bool
@@ -153,7 +132,7 @@ priv struct TreeSite {
 priv struct TreeHabitat {
   biomes : Array[@biome.Biome]
   params : PlacementParams
-  species : (TreeSite) -> TreeSpecies
+  species : (TreeSite) -> @block.TreeSpecies
 }
 
 ///|
@@ -292,11 +271,51 @@ pub fn place_oak_trees_in_chunk(
 const TREE_LINE_FIELD_Y : Double = 144.0
 
 ///|
-priv struct TreeBlock {
+pub struct TreeBlock {
   x : Int32
   y : Int32
   z : Int32
   id : UInt32
+}
+
+///|
+pub struct Tree {
+  priv log_id : UInt32
+  blocks : Array[TreeBlock]
+}
+
+///|
+/// A sapling and every destination chunk use the same seed and soil position.
+pub fn World::tree(
+  self : World,
+  species : @block.TreeSpecies,
+  soil : @schema.BlockPos,
+) -> Tree {
+  let name = match species {
+    Oak => "classic.oak_log"
+    Birch => "classic.birch_log"
+    Spruce => "classic.spruce_log"
+    Acacia => "classic.acacia_log"
+    Jungle => "classic.jungle_log"
+  }
+  let log = @block.lookup_by_name(name).unwrap()
+  let blocks : Array[TreeBlock] = []
+  let emit = (x, y, z, id) => blocks.push({ x, y, z, id, })
+  let { x, y, z } = soil
+  match species {
+    Spruce => @feature.place_spruce_tree(emit, x, y, z, log, self.seed())
+    Oak | Birch | Acacia | Jungle =>
+      @feature.place_oak_tree_genus(
+        emit,
+        x,
+        y,
+        z,
+        filler_log=log,
+        fruiting=species is Oak,
+        seed=self.seed(),
+      )
+  }
+  { log_id: log.internal_id(), blocks, }
 }
 
 ///|
@@ -362,34 +381,18 @@ fn TreeHabitat::place_at(
     mix: world.noise.gen2d(wx.to_double() * 0.013, wz.to_double() * 0.013),
     snowy: base == palette.snow || freezes_surface_water(terrain.sample),
   })
-  let log = species.log()
-  let tree : Array[TreeBlock] = []
-  let emit = (x, y, z, id) => tree.push({ x, y, z, id, })
-  match species {
-    Spruce => @feature.place_spruce_tree(emit, wx, top, wz, log, world.seed())
-    Oak | Birch | Acacia | Jungle =>
-      @feature.place_oak_tree_genus(
-        emit,
-        wx,
-        top,
-        wz,
-        filler_log=log,
-        fruiting=species is Oak,
-        seed=world.seed(),
-      )
-  }
+  let tree = world.tree(species, @schema.BlockPos(wx, top, wz))
   // Respect world boundaries and reserved structures, never chunk edges.
   let world_top = world.max_y()
-  guard !tree.any(block => {
+  guard !tree.blocks.any(block => {
     block.y > world_top ||
     !world.is_column_generated(block.x >> SHIFT_X, block.z >> SHIFT_Z) ||
     (world.kind is Finite && nether_spire_intersects(world, block.x, block.y, block.z))
   }) else {
     return
   }
-  let log_id = log.internal_id()
-  for block in tree {
-    if block.id == log_id {
+  for block in tree.blocks {
+    if block.id == tree.log_id {
       block.place_in(chunks)
     } else {
       canopy.push(block)

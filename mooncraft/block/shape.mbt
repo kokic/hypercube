@@ -25,8 +25,17 @@ pub enum Shape {
 }
 
 ///|
+pub(all) enum TreeSpecies {
+  Oak
+  Birch
+  Spruce
+  Acacia
+  Jungle
+}
+
+///|
 pub enum Plant {
-  OakSapling
+  Sapling(TreeSpecies)
   BerryShoot
   BerryBush
   RipeBerryBush
