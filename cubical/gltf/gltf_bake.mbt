@@ -148,7 +148,7 @@ fn decode_block_gltf(
 priv struct GltfBakePrimitive {
   positions : @ffi.Float32Array
   uvs : @ffi.Float32Array
-  indices : @ffi.Float32Array
+  indices : FixedArray[UInt32]?
   material_index : Int32
 }
 
@@ -189,11 +189,12 @@ fn bake_mesh_primitives(
     let uvs = read_accessor_from(root, buffers, uv_index).unwrap_or(
       @ffi.Float32Array::new(0),
     )
-    let indices = read_indices_from(
-      root,
-      buffers,
-      json_int(json_field(primitive, "indices"), fallback=-1),
-    ).unwrap_or(@ffi.Float32Array::new(0))
+    let indices = read_primitive_indices(root, buffers, primitive) catch {
+      error => {
+        log_gltf_error("skipping primitive: \{error.to_string()}")
+        continue
+      }
+    }
     primitives.push(GltfBakePrimitive::{
       positions,
       uvs,
@@ -258,15 +259,14 @@ fn triangle_shade(
 fn triangle_vertices(
   world : @ffi.Float32Array,
   positions : FixedArray[Double],
-  indices : FixedArray[Double],
+  indices : FixedArray[UInt32]?,
   t : Int32,
 ) -> ((Array[Double], Array[Double], Array[Double]), Array[Int32]) {
   let v : Array[Int32] = [0, 0, 0]
   for k in 0..<3 {
-    v[k] = if indices.length() > 0 {
-      indices[t * 3 + k].to_int()
-    } else {
-      t * 3 + k
+    v[k] = match indices {
+      Some(values) => values[t * 3 + k].reinterpret_as_int()
+      None => t * 3 + k
     }
   }
   let p0 = transform_vertex(
@@ -363,12 +363,11 @@ fn bake_triangles(
 ) -> Unit {
   let positions = primitive.positions.values()
   let uvs = primitive.uvs.values()
-  let indices = primitive.indices.values()
+  let indices = primitive.indices
   let vertex_count = positions.length() / 3
-  let tri_count = if indices.length() > 0 {
-    indices.length() / 3
-  } else {
-    vertex_count / 3
+  let tri_count = match indices {
+    Some(values) => values.length() / 3
+    None => vertex_count / 3
   }
   let out_positions : Array[Float] = []
   let out_uvs : Array[Float] = []

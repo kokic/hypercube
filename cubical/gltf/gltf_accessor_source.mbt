@@ -25,9 +25,14 @@ fn resolve_accessor_source(
   let view = json_object(view_json)
   let buffer_index = json_int(json_field(view, "buffer"), fallback=-1)
   guard buffers.get(buffer_index) is Some(Some(buffer)) else { None }
+  let component_type : Int32 = @json.from_json(
+    json_field(accessor, "componentType"),
+  ) catch {
+    _ => return None
+  }
   Some({
     buffer,
-    component_type: json_int(json_field(accessor, "componentType")),
+    component_type,
     type_name: json_string(json_field(accessor, "type")),
     count: json_int(json_field(accessor, "count")),
     offset: json_int(json_field(view, "byteOffset")) +
@@ -65,13 +70,19 @@ fn read_accessor_from(
 }
 
 ///|
-fn read_indices_from(
+/// Only a missing `indices` field denotes a non-indexed primitive.
+fn read_primitive_indices(
   root : Json,
   buffers : Array[@ffi.ArrayBuffer?],
-  accessor_index : Int32,
-) -> @ffi.Float32Array? {
+  primitive : Map[String, Json],
+) -> FixedArray[UInt32]? raise {
+  guard primitive.get("indices") is Some(index) else { return None }
+  let accessor_index : Int32 = @json.from_json(index)
   guard resolve_accessor_source(root, buffers, accessor_index) is Some(source) else {
-    None
+    fail("invalid index accessor \{accessor_index}")
+  }
+  guard source.type_name == "SCALAR" && source.count > 0 else {
+    fail("expected non-empty SCALAR index accessor \{accessor_index}")
   }
   Some(
     read_indices(
@@ -81,10 +92,7 @@ fn read_indices_from(
       source.offset,
       source.stride,
     ) catch {
-      error => {
-        log_gltf_error("skipping indices \{accessor_index}: \{error.message()}")
-        return None
-      }
+      error => fail("indices \{accessor_index}: \{error.message()}")
     },
   )
 }

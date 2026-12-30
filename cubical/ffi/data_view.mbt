@@ -43,13 +43,6 @@ pub extern "js" fn DataView::get_uint16_le(
   #| (view, offset) => view.getUint16(offset, true)
 
 ///|
-pub extern "js" fn DataView::get_uint32(
-  self : DataView,
-  offset : Int32,
-) -> Int32 =
-  #| (view, offset) => view.getUint32(offset, true)
-
-///|
 pub extern "js" fn DataView::get_float32_le(
   self : DataView,
   offset : Int32,

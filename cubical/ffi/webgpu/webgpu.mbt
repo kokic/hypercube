@@ -16,7 +16,7 @@ pub extern "js" fn RenderContext::create_mesh(
   positions : @ffi.Float32Array,
   normals : @ffi.Float32Array,
   uvs : @ffi.Float32Array,
-  indices : @ffi.Float32Array,
+  indices : FixedArray[UInt32],
 ) -> Mesh =
   #| (gpu, positions, normals, uvs, indices) => gpu.createGltfMesh(positions, normals, uvs, indices)
 

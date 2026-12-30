@@ -4,7 +4,7 @@ pub fn build_gltf_primitive(
   pos : @ffi.Float32Array,
   normal : @ffi.Float32Array,
   uv0 : @ffi.Float32Array,
-  indices_data : @ffi.Float32Array,
+  indices : FixedArray[UInt32]?,
   material_index : Int32,
 ) -> GltfPrimitiveInstance {
   let vertex_count = pos.length() / 3
@@ -25,7 +25,7 @@ pub fn build_gltf_primitive(
   } else {
     @ffi.Float32Array::new(vertex_count * 2)
   }
-  let mesh = gpu.create_mesh(pos, normals, uvs, indices_data)
+  let mesh = gpu.create_mesh(pos, normals, uvs, indices.unwrap_or([]))
 
   let pos_vals = pos.values()
   let mut cx_f = 0.0F

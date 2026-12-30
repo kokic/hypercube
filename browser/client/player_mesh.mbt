@@ -23,11 +23,10 @@ fn PlayerMesh::new(renderer : @gltf.GltfRenderer) -> PlayerMesh {
     let positions = @ffi.Float32Array::new(face_count * 4 * 3)
     let normals = @ffi.Float32Array::new(face_count * 4 * 3)
     let texcoords = @ffi.Float32Array::new(face_count * 4 * 2)
-    let indices = @ffi.Float32Array::new(face_count * 6)
+    let indices = FixedArray::make(face_count * 6, 0U)
     let p = positions.values()
     let n = normals.values()
     let uv = texcoords.values()
-    let idx = indices.values()
     for layer, spec in layers {
       let ((u0, v0), pad) = spec
       let x = width * 0.5 + pad
@@ -78,7 +77,7 @@ fn PlayerMesh::new(renderer : @gltf.GltfRenderer) -> PlayerMesh {
           uv[vertex * 2 + 1] = v / skin_size
         }
         for i, offset in [0, 1, 2, 0, 2, 3] {
-          idx[face_index * 6 + i] = (first + offset).to_double()
+          indices[face_index * 6 + i] = (first + offset).reinterpret_as_uint()
         }
       }
     }
@@ -87,7 +86,7 @@ fn PlayerMesh::new(renderer : @gltf.GltfRenderer) -> PlayerMesh {
       positions,
       normals,
       texcoords,
-      indices,
+      Some(indices),
       0,
     )
   }

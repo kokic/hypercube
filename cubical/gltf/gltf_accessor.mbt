@@ -37,7 +37,7 @@ fn read_component(
   } else if component_type == 5123 {
     Float::from_int(view.get_uint16_le(offset))
   } else if component_type == 5125 {
-    Float::from_int(view.get_uint32(offset))
+    Float::from_int(view.get_uint32_le(offset))
   } else {
     Float::from_double(view.get_float32_le(offset))
   }
@@ -72,29 +72,29 @@ pub fn read_accessor_values(
 }
 
 ///|
-/// Read glTF index values into a flat Float32Array.
-///
-/// Raises `GltfError` when the component type is unsupported.
+priv struct GltfIndexComponent {
+  width : Int32
+  read : (@ffi.DataView, Int32) -> Int32
+}
+
+///|
+/// Keep indices integral: Float32 cannot represent every unsigned 32-bit index.
 pub fn read_indices(
   buffer : @ffi.ArrayBuffer,
   component_type : Int32,
   count : Int32,
   byte_offset : Int32,
   byte_stride : Int32,
-) -> @ffi.Float32Array raise GltfError {
-  let comp_bytes = component_byte_size(component_type)
-  let stride = if byte_stride > 0 { byte_stride } else { comp_bytes }
-  let view = @ffi.DataView::new(buffer)
-  let out = @ffi.Float32Array::new(count)
-  let out_vals = out.values()
-  for i in 0..<count {
-    let off = byte_offset + i * stride
-    let raw : Float = if component_type == 5125 {
-      Float::from_int(view.get_uint32(off))
-    } else {
-      Float::from_int(view.get_uint16_le(off))
-    }
-    out_vals[i] = raw.to_double()
+) -> FixedArray[UInt32] raise GltfError {
+  let component : GltfIndexComponent = match component_type {
+    5121 => { width: 1, read: @ffi.DataView::get_uint8 }
+    5123 => { width: 2, read: @ffi.DataView::get_uint16_le }
+    5125 => { width: 4, read: @ffi.DataView::get_uint32_le }
+    _ => raise GltfError::UnsupportedComponentType(component_type)
   }
-  out
+  let stride = if byte_stride > 0 { byte_stride } else { component.width }
+  let view = @ffi.DataView::new(buffer)
+  FixedArray::makei(count, i => {
+    (component.read)(view, byte_offset + i * stride).reinterpret_as_uint()
+  })
 }

@@ -15,14 +15,6 @@ fn GltfAssetBuild::read_accessor(
 }
 
 ///|
-fn GltfAssetBuild::read_indices(
-  self : GltfAssetBuild,
-  accessor_index : Int32,
-) -> @ffi.Float32Array? {
-  read_indices_from(self.root, self.buffers, accessor_index)
-}
-
-///|
 fn GltfAssetBuild::parse_nodes(self : GltfAssetBuild) -> Array[GltfNode] {
   parse_nodes(self.root)
 }
@@ -65,16 +57,18 @@ fn GltfAssetBuild::parse_meshes(self : GltfAssetBuild) -> Array[GltfMesh] {
       }
       let normal_index = json_int(json_field(attributes, "NORMAL"), fallback=-1)
       let uv_index = json_int(json_field(attributes, "TEXCOORD_0"), fallback=-1)
-      let index_index = json_int(json_field(primitive, "indices"), fallback=-1)
       let normals = self
         .read_accessor(normal_index)
         .unwrap_or(@ffi.Float32Array::new(0))
       let uvs = self
         .read_accessor(uv_index)
         .unwrap_or(@ffi.Float32Array::new(0))
-      let indices = self
-        .read_indices(index_index)
-        .unwrap_or(@ffi.Float32Array::new(0))
+      let indices = read_primitive_indices(self.root, self.buffers, primitive) catch {
+        error => {
+          log_gltf_error("skipping primitive: \{error.to_string()}")
+          continue
+        }
+      }
       primitives.push(
         build_gltf_primitive(
           self.renderer.gpu,
