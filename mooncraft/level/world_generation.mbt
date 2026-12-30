@@ -30,7 +30,7 @@ pub fn World::generate_chunk(
       }
     WorldType::Finite =>
       if is_chunk_in_finite_world(chunk_x, chunk_y, chunk_z) {
-        fill_finite(world, chunk)
+        fill_terrain(world, chunk)
       } else {
         fill_air(chunk)
       }

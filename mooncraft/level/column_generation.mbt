@@ -2,7 +2,7 @@
 priv enum ColumnGenerationStage {
   SampleColumns
   FillColumns
-  PlaceTrees
+  PlaceFeatures
   Complete
 }
 
@@ -105,17 +105,16 @@ fn ChunkColumnGenerationState::fill_next_column(
   }
   self.next_index += 1
   if self.next_index == CHUNK_X_SIZE * CHUNK_Z_SIZE {
-    self.stage = PlaceTrees
+    self.stage = PlaceFeatures
     self.next_index = 0
   }
 }
 
 ///|
-fn ChunkColumnGenerationState::place_trees(
+fn ChunkColumnGenerationState::place_features(
   self : ChunkColumnGenerationState,
 ) -> Unit {
-  place_biome_trees(self.world, self.chunks, self.columns, self.palette)
-  place_terrain_structures(self.world, self.chunks)
+  place_terrain_features(self.world, self.chunks, self.columns, self.palette)
   self.stage = Complete
 }
 
@@ -131,7 +130,7 @@ fn ChunkColumnGenerationState::advance(
     match self.stage {
       SampleColumns => self.sample_next_column()
       FillColumns => self.fill_next_column()
-      PlaceTrees => self.place_trees()
+      PlaceFeatures => self.place_features()
       Complete => return true
     }
   }

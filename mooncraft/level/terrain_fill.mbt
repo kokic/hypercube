@@ -414,6 +414,25 @@ fn fill_terrain(world : World, chunk : Chunk) -> Chunk {
       }
     }
   }
-  place_biome_trees(world, [chunk], columns, palette)
+  place_terrain_features(world, [chunk], columns, palette)
   chunk
+}
+
+///|
+/// Single chunks and streamed columns must make the same feature decisions
+/// from the original terrain samples, before any saved overrides are applied.
+fn place_terrain_features(
+  world : World,
+  chunks : Array[Chunk],
+  columns : Array[TerrainColumnSample],
+  palette : TerrainBlockPalette,
+) -> Unit {
+  let station = waystation_site(world, chunks[0], columns)
+  place_biome_trees(world, chunks, columns, palette, station)
+  if station is Some(site) {
+    site.place(world, chunks, columns, palette)
+  }
+  if world.kind is Finite {
+    place_finite_spire(world, chunks)
+  }
 }

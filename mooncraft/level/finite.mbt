@@ -114,10 +114,7 @@ fn place_nether_spire_in_chunk(world : World, chunk : Chunk) -> Unit {
 }
 
 ///|
-/// Place fixed structures that belong to a generated column. Finite hosts the
-/// nether spire at the origin; other terrain types have none.
-fn place_terrain_structures(world : World, chunks : Array[Chunk]) -> Unit {
-  guard world.kind is WorldType::Finite else { return }
+fn place_finite_spire(world : World, chunks : Array[Chunk]) -> Unit {
   for chunk in chunks {
     if nether_spire_intersects(
       world,
@@ -131,13 +128,4 @@ fn place_terrain_structures(world : World, chunks : Array[Chunk]) -> Unit {
       place_nether_spire_in_chunk(world, chunk)
     }
   }
-}
-
-///|
-/// Finite world terrain generation (256 x 128 x 256). Shares the modern
-/// spline/noise pipeline with Infinite, compressed into the shorter world.
-fn fill_finite(world : World, chunk : Chunk) -> Chunk {
-  let chunk = fill_terrain(world, chunk)
-  place_terrain_structures(world, [chunk])
-  chunk
 }

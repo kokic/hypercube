@@ -408,6 +408,7 @@ fn place_biome_trees(
   chunks : Array[Chunk],
   columns : Array[TerrainColumnSample],
   palette : TerrainBlockPalette,
+  station : Waystation?,
 ) -> Unit {
   let radius = @feature.TREE_CANOPY_RADIUS
   let x0 = chunks[0].x * CHUNK_X_SIZE - radius
@@ -430,6 +431,9 @@ fn place_biome_trees(
           anchor.wz >= z0 &&
           anchor.wz <= z1 &&
           anchor.density(world.noise, params) > params.threshold else {
+          continue
+        }
+        if station is Some(site) && site.excludes_root(anchor.wx, anchor.wz) {
           continue
         }
         habitat.place_at(anchor, world, chunks, columns, palette, canopy)
