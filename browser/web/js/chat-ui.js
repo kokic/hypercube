@@ -26,6 +26,7 @@ function createChatHistory(limit) {
 
 function createChatUI({
   parent = document.body,
+  bottom,
   canOpen = () => true,
   onSubmit = null,
   onComplete = null,
@@ -45,7 +46,7 @@ function createChatUI({
   panel.className = "mc-chat-panel";
   panel.style.position = "absolute";
   panel.style.left = "12px";
-  panel.style.bottom = "68px";
+  panel.style.bottom = bottom;
   panel.style.width = "min(620px, calc(100vw - 24px))";
   panel.style.maxHeight = "min(34vh, 320px)";
   panel.style.display = "flex";

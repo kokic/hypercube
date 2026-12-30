@@ -8,7 +8,7 @@ import { initializeItemIcons } from "./item-icons.js";
 import {
   createPlayerController,
 } from "./player-controller.js";
-import { createHotbarUI } from "./hotbar-ui.js";
+import { createHotbarUI, HOTBAR_CLEARANCE } from "./hotbar-ui.js";
 import { createInventoryUI } from "./inventory-ui.js";
 import { createChatUI } from "./chat-ui.js";
 import { createBlueprintFs } from "./blueprint-fs.js";
@@ -217,6 +217,7 @@ async function renderTestChunk({
     const previous = getInventorySnapshot();
     currentGameFrame = frame;
     player.sync(frame.player);
+    hotbar.syncVitals(frame.player);
     renderInventory(previous);
     const cx = Math.floor(player.state.position[0] / size);
     const cz = Math.floor(player.state.position[2] / size);
@@ -261,6 +262,7 @@ async function renderTestChunk({
   const isInventoryOpen = () => getInventorySnapshot().inventory_open;
   const chat = createChatUI({
     parent: document.body,
+    bottom: HOTBAR_CLEARANCE,
     canOpen: () => !pauseMenu.isOpen() && !isInventoryOpen(),
     onOpen: () => {
       if (document.pointerLockElement) document.exitPointerLock();
@@ -441,10 +443,7 @@ async function renderTestChunk({
         : "Unknown";
     }
     biomeHudFrame += 1;
-    const { game_mode, health, hunger, air, dead } = currentGameFrame.player;
-    const status = dead ? "Dead | /respawn\n" : game_mode === "survival"
-      ? `HP: ${Math.ceil(health)} | Food: ${hunger.toFixed(1)} | Air: ${Math.ceil(air)}s\n`
-      : "";
+    const status = currentGameFrame.player.dead ? "Dead | /respawn\n" : "";
     debugHud.textContent = status +
       `X: ${player.state.position[0].toFixed(0)} ` +
       `Y: ${player.state.position[1].toFixed(0)} ` +

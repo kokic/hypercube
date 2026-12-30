@@ -1,4 +1,5 @@
 import { drawItemSlot, ICON_DEFAULT_CANVAS_SIZE, itemDisplayName, sameStack } from "./item-icons.js";
+import { createSurvivalHud } from "./survival-hud.js";
 
 // Widgets atlas metadata (pixel coords in the 256x256 source image).
 const HOTBAR_BG = { x: 0, y: 0, width: 182, height: 22 };
@@ -8,6 +9,10 @@ const WIDGETS_BASE_SIZE = 256;
 const ICON_CANVAS_SIZE = ICON_DEFAULT_CANVAS_SIZE;
 // Visual size in the UI (CSS pixels).
 const ICON_DISPLAY_SIZE = 20;
+const HOTBAR_WIDTH = "clamp(220px, 45vw, 460px)";
+const HOTBAR_BOTTOM = "12px";
+// Chat results linger during play. Reserve room for both meter rows and the item label.
+export const HOTBAR_CLEARANCE = `calc(${HOTBAR_BOTTOM} + ${HOTBAR_WIDTH} * ${HOTBAR_BG.height + 18} / ${HOTBAR_BG.width} + 26px)`;
 
 // Crop the widgets atlas into a data URL for CSS backgrounds.
 function createCroppedDataUrl(img, crop) {
@@ -71,7 +76,7 @@ function createHotbarUI({
   root.innerHTML = `
     <style>
       :host {
-        --hotbar-width: clamp(220px, 45vw, 460px);
+        --hotbar-width: ${HOTBAR_WIDTH};
         --mc-ui-hotbar-background-img-width: ${HOTBAR_BG.width};
         --mc-ui-hotbar-background-img-height: ${HOTBAR_BG.height};
         --mc-ui-hotbar-selector-background-img-width: ${SELECTOR_BG.width};
@@ -86,7 +91,7 @@ function createHotbarUI({
         position: fixed;
         display: block;
         left: 50%;
-        bottom: 12px;
+        bottom: ${HOTBAR_BOTTOM};
         transform: translateX(-50%);
         pointer-events: none;
         z-index: 5;
@@ -147,11 +152,28 @@ function createHotbarUI({
         image-rendering: crisp-edges;
       }
 
+      .hotbar-overlay {
+        position: absolute;
+        bottom: calc(100% + 3 * var(--mc-ui-hotbar-scale-factor-per-pixel));
+        width: 100%;
+      }
+      .vitals:not([hidden]) {
+        display: grid;
+        grid-template-columns: repeat(2, calc(84 * var(--mc-ui-hotbar-scale-factor-per-pixel)));
+        justify-content: space-between;
+        row-gap: var(--mc-ui-hotbar-scale-factor-per-pixel);
+      }
+      .vitals canvas {
+        width: 100%;
+        image-rendering: pixelated;
+      }
+      .vitals canvas:first-child { grid-column: 2; }
+
       .hotbar-label {
         position: absolute;
-        left: 0;
-        top: 0;
-        transform: translate(-50%, -170%);
+        left: calc(((var(--offset) + 0.5) * var(--mc-ui-hotbar-item-cell-width) + 1) * var(--mc-ui-hotbar-scale-factor-per-pixel));
+        bottom: calc(100% + 4px);
+        transform: translateX(-50%);
         color: #ffffff;
         font: 12px/1.2 monospace;
         padding: 2px 6px;
@@ -173,11 +195,15 @@ function createHotbarUI({
     <div class="hotbar-background"></div>
     <div class="selector-background"></div>
     <div class="hotbar-items"></div>
-    <div class="hotbar-label hidden"></div>
+    <div class="hotbar-overlay">
+      <div class="hotbar-label hidden"></div>
+      <div class="vitals" hidden></div>
+    </div>
   `;
 
   parent.appendChild(host);
 
+  const syncVitals = createSurvivalHud(root.querySelector(".vitals"));
   const itemsRoot = root.querySelector(".hotbar-items");
   const nameLabel = root.querySelector(".hotbar-label");
   let nameFadeTimer = null;
@@ -192,7 +218,7 @@ function createHotbarUI({
     itemCanvases.push(canvas);
   }
 
-  const updateLabel = (index, item) => {
+  const updateLabel = (item) => {
     const text = itemDisplayName(item);
     if (!text) {
       if (nameFadeTimer) clearTimeout(nameFadeTimer);
@@ -202,13 +228,6 @@ function createHotbarUI({
       return;
     }
     nameLabel.textContent = text;
-    const canvas = itemCanvases[index];
-    const rect = canvas.getBoundingClientRect();
-    const hostRect = host.getBoundingClientRect();
-    const centerX = rect.left - hostRect.left + rect.width / 2;
-    const top = rect.top - hostRect.top;
-    nameLabel.style.left = `${centerX}px`;
-    nameLabel.style.top = `${top}px`;
     nameLabel.classList.remove("hidden");
     nameLabel.classList.remove("fadeout");
     if (nameFadeTimer) clearTimeout(nameFadeTimer);
@@ -226,7 +245,7 @@ function createHotbarUI({
     const moved = previous?.selected_hotbar_index !== selected;
     if (moved) host.style.setProperty("--offset", `${selected}`);
     if (moved || previous.inventory_slots[selected]?.name !== slots[selected]?.name) {
-      updateLabel(selected, slots[selected]);
+      updateLabel(slots[selected]);
     }
   };
 
@@ -285,7 +304,7 @@ function createHotbarUI({
     host.style.setProperty("--mc-hotbar-selector-image", `url(${selectorUrl})`);
   };
 
-  return { sync, dispose, loadImages };
+  return { sync, syncVitals, dispose, loadImages };
 }
 
 export {
