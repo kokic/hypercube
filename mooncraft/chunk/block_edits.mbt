@@ -4,7 +4,8 @@
 priv struct BlockEdits {
   chunks : @hashmap.HashMap[String, @hashmap.HashMap[String, @level.BlockDelta]]
   growing : FixedArray[Map[String, GrowingPlant]]
-  barrels : Map[String, @player.BarrelInventory]
+  containers : Map[String, @player.ContainerInventory]
+  active_furnaces : @hashset.HashSet[String]
 }
 
 ///|
@@ -18,7 +19,8 @@ fn BlockEdits::new() -> BlockEdits {
   {
     chunks: @hashmap.HashMap([]),
     growing: FixedArray::makei(30, _ => Map([])),
-    barrels: Map([]),
+    containers: Map([]),
+    active_furnaces: @hashset.HashSet([]),
   }
 }
 

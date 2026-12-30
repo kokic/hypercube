@@ -2,12 +2,12 @@
 pub const BARREL_SLOT_COUNT : Int32 = 18
 
 ///|
-struct BarrelIndex {
+priv struct BarrelIndex {
   value : Int32
 }
 
 ///|
-pub fn BarrelIndex::parse(index : Int32) -> BarrelIndex? {
+fn BarrelIndex::parse(index : Int32) -> BarrelIndex? {
   guard index >= 0 && index < BARREL_SLOT_COUNT else { None }
   Some({ value: index, })
 }
@@ -49,13 +49,14 @@ pub fn BarrelInventory::slots(
 ///|
 /// None means no transfer. An emptied barrel still carries its position so
 /// the world can retire its entry when committing the new snapshot.
-pub fn PlayerRuntime::interact_barrel(
+fn PlayerRuntime::interact_barrel(
   self : PlayerRuntime,
   barrel : BarrelInventory,
   index : BarrelIndex,
   action : StorageAction,
 ) -> BarrelInventory? {
-  guard self.storage_transfer(barrel.slots[index.value], action) is Some(change) else {
+  guard self.storage_transfer(barrel.slots[index.value], action, ReadWrite)
+    is Some(change) else {
     None
   }
   let slots = barrel.slots.copy()

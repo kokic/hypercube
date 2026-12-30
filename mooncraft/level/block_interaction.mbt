@@ -4,7 +4,7 @@ struct BlockInteraction {
   world : World
   chunk_map : @hashmap.HashMap[String, Array[UInt32]]
   size : Int32
-  has_barrel_items : (Int32, Int32, Int32) -> Bool
+  has_container_contents : (Int32, Int32, Int32) -> Bool
   player_pos : Array[Double]
   entity_height : Double
   entity_radius : Double
@@ -15,7 +15,7 @@ pub fn BlockInteraction::new(
   world : World,
   chunk_map : @hashmap.HashMap[String, Array[UInt32]],
   size : Int32,
-  has_barrel_items : (Int32, Int32, Int32) -> Bool,
+  has_container_contents : (Int32, Int32, Int32) -> Bool,
   player_pos~ : Array[Double] = [],
   entity_height~ : Double = 0,
   entity_radius~ : Double = 0,
@@ -24,7 +24,7 @@ pub fn BlockInteraction::new(
     world,
     chunk_map,
     size,
-    has_barrel_items,
+    has_container_contents,
     player_pos,
     entity_height,
     entity_radius,

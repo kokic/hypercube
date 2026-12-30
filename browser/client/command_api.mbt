@@ -19,7 +19,7 @@ fn register_command_api(game : GameRuntime) -> Unit {
     FixedArray::from_iter(recipes.filter_map(craft_recipe_view))
   })
   @ffi.cast_global_set("mcCraftPlayerItem", (output : String) => {
-    if game.open_barrel is None {
+    if game.open_container is None {
       @command.craft_from_inventory(game.player_runtime, output)
     }
     game.inventory_view()

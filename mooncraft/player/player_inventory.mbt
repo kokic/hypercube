@@ -82,7 +82,7 @@ pub fn PlayerRuntime::interact_storage(
   action : StorageAction,
 ) -> Unit {
   let snapshot = self.inventory.snapshot
-  guard self.storage_transfer(snapshot.slots[index.value], action)
+  guard self.storage_transfer(snapshot.slots[index.value], action, ReadWrite)
     is Some(change) else {
     return
   }
@@ -90,6 +90,12 @@ pub fn PlayerRuntime::interact_storage(
   slots[snapshot.selected_hotbar_index.value] = change.held
   slots[index.value] = change.stored
   self.inventory.snapshot = { ..snapshot, slots, }
+}
+
+///|
+priv enum StorageAccess {
+  ReadWrite
+  TakeOnly
 }
 
 ///|
@@ -103,6 +109,7 @@ fn PlayerRuntime::storage_transfer(
   self : PlayerRuntime,
   stored : InventoryStack?,
   action : StorageAction,
+  access : StorageAccess,
 ) -> StorageTransfer? {
   let snapshot = self.inventory.snapshot
   guard snapshot.inventory_open &&
@@ -111,12 +118,12 @@ fn PlayerRuntime::storage_transfer(
     None
   }
   let held = snapshot.selected_slot()
-  let taking = action is TakeOne || held is None
+  let taking = access is TakeOnly || action is TakeOne || held is None
   let from = if taking { stored } else { held }
   let to = if taking { held } else { stored }
   guard from is Some(source) else { None }
   if to is Some(target) && !source.same_item(target) {
-    guard action is Primary else { return None }
+    guard access is ReadWrite && action is Primary else { return None }
     return Some({ held: stored, stored: held, })
   }
   let count = to.map_or(0, stack => stack.count)

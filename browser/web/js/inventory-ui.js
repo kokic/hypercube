@@ -50,7 +50,7 @@ function createInventoryUI({
   getInventorySnapshot,
   onSelectHotbar,
   interactStorage,
-  interactBarrel,
+  interactContainer,
   getCraftRecipes,
   onCraft,
   onPickItem,
@@ -104,29 +104,47 @@ function createInventoryUI({
         display: grid;
         justify-content: center;
         grid-template-columns: repeat(var(--columns), var(--size));
-        grid-auto-rows: var(--size);
         gap: var(--gap);
       }
-      .mc-inventory.survival:not(.crafting, .barrel) .slots {
+      .mc-inventory.survival:not(.crafting, .container) .slots {
         grid-template-rows: calc(var(--size) + 2 * var(--gap));
       }
-      .mc-inventory.barrel {
+      .mc-inventory.container {
         --hint-height: calc(5lh + 80px);
       }
-      .mc-inventory.barrel .slots {
-        grid-template-rows: var(--size) auto repeat(var(--barrel-rows), var(--size)) auto;
-      }
-      .mc-inventory .barrel-title, .mc-inventory .section-label { display: none; }
-      .mc-inventory.barrel .barrel-title {
+      .mc-inventory .container-title { display: none; }
+      .mc-inventory.container .container-title {
         display: block;
         font-size: 15px;
         line-height: 28px;
         margin: 0 34px 12px 0;
       }
-      .mc-inventory.barrel .section-label {
-        display: block;
+      .mc-inventory .section-label, .mc-inventory .furnace {
         grid-column: 1 / -1;
         margin-top: var(--gap);
+      }
+      .mc-inventory .furnace {
+        display: grid;
+        grid-template-columns: 2fr 2fr 3fr 2fr;
+        align-items: end;
+        row-gap: var(--gap);
+        text-align: center;
+      }
+      .mc-inventory .furnace strong { grid-column: 1 / -1; }
+      .mc-inventory .furnace .slot { margin: var(--gap) auto 0; }
+      .mc-inventory .smelting { min-width: 0; }
+      .mc-inventory .smelting div {
+        display: flex;
+        align-items: center;
+        height: var(--size);
+        margin-top: var(--gap);
+        font-size: 20px;
+      }
+      .mc-inventory .smelting progress {
+        width: 100%;
+        min-width: 0;
+        height: 12px;
+        accent-color: #ffb456;
       }
       .mc-inventory .slot, .mc-inventory button {
         position: relative;
@@ -156,7 +174,7 @@ function createInventoryUI({
         height: 28px;
       }
       .mc-inventory .pages, .mc-inventory .recipes { display: none; }
-      .mc-inventory.survival:not(.barrel) .pages {
+      .mc-inventory.survival:not(.container) .pages {
         display: flex;
         gap: var(--gap);
         margin: 0 34px 12px 0;
@@ -257,7 +275,7 @@ function createInventoryUI({
     </style>
     <div class="panel">
       <div class="name"></div>
-      <strong class="barrel-title"></strong>
+      <strong class="container-title"></strong>
       <div class="pages" role="group" aria-label="Inventory pages">
         <button type="button" class="storage">Inventory</button>
         <button type="button" class="craft">Crafting</button>
@@ -265,6 +283,16 @@ function createInventoryUI({
       <div class="recipes"></div>
       <div class="slots">
         <strong class="section-label">Barrel</strong>
+        <div class="furnace">
+          <strong>Sand → Glass · Fuel: Planks / Logs</strong>
+          <div class="furnace-cell">Input</div>
+          <div class="furnace-cell">Fuel</div>
+          <div class="smelting">
+            Burn left: <span></span>
+            <div><progress aria-label="Smelting progress" value="0"></progress>→</div>
+          </div>
+          <div class="furnace-cell" title="Select an empty slot or a glass stack. Right-click to take half.">Take only</div>
+        </div>
         <strong class="section-label">Inventory</strong>
       </div>
       <div class="hints">
@@ -282,8 +310,12 @@ function createInventoryUI({
     </div>
   `;
   const grid = host.querySelector(".slots");
-  const barrelTitle = host.querySelector(".barrel-title");
+  const containerTitle = host.querySelector(".container-title");
   const [barrelLabel, inventoryLabel] = grid.querySelectorAll(".section-label");
+  const furnacePanel = grid.querySelector(".furnace");
+  const furnaceCells = furnacePanel.querySelectorAll(".furnace-cell");
+  const progress = furnacePanel.querySelector("progress");
+  const burnTime = furnacePanel.querySelector(".smelting span");
   const nameLabel = host.querySelector(".name");
   const storageButton = host.querySelector(".storage");
   const craftButton = host.querySelector(".craft");
@@ -296,11 +328,11 @@ function createInventoryUI({
   let cursor = 0;
   const slots = [];
   const itemCount = (snapshot) => snapshot.game_mode === "creative"
-    ? creativeItems.length : snapshot.inventory_slots.length + (snapshot.barrel?.slots.length ?? 0);
+    ? creativeItems.length : snapshot.inventory_slots.length + (snapshot.container?.slots.length ?? 0);
   const itemAt = (snapshot, index) => {
     if (snapshot.game_mode === "creative") return creativeItems[index];
-    const { inBarrel, sourceIndex } = slots[index];
-    return (inBarrel ? snapshot.barrel.slots : snapshot.inventory_slots)[sourceIndex];
+    const { inContainer, sourceIndex } = slots[index];
+    return (inContainer ? snapshot.container.slots : snapshot.inventory_slots)[sourceIndex];
   };
   const columnsFor = (snapshot) => snapshot.game_mode === "creative" ? columns : hotbarSize;
 
@@ -370,8 +402,8 @@ function createInventoryUI({
     const snapshot = getInventorySnapshot();
     if (snapshot.game_mode === "survival" && index >= hotbarSize) {
       moveCursor(index);
-      const { inBarrel, sourceIndex } = slots[index];
-      const transfer = inBarrel ? interactBarrel : interactStorage;
+      const { inContainer, sourceIndex } = slots[index];
+      const transfer = inContainer ? interactContainer : interactStorage;
       transfer(sourceIndex, action);
       return;
     }
@@ -389,13 +421,13 @@ function createInventoryUI({
 
   const layout = (snapshot, count) => {
     const width = columnsFor(snapshot);
-    const { barrel } = snapshot;
+    const { container } = snapshot;
     host.classList.toggle("survival", snapshot.game_mode === "survival");
-    host.classList.toggle("barrel", Boolean(barrel));
-    closeButton.textContent = barrel ? "×" : "X";
-    closeButton.setAttribute("aria-label", barrel ? "Close barrel" : "Close inventory");
+    host.classList.toggle("container", Boolean(container));
+    closeButton.textContent = container ? "×" : "X";
+    closeButton.setAttribute("aria-label", container ? `Close ${container.title}` : "Close inventory");
     host.style.setProperty("--columns", width);
-    host.style.setProperty("--rows", count / width);
+    host.style.setProperty("--rows", Math.ceil(count / width));
     while (slots.length < count) {
       const index = slots.length;
       const cell = document.createElement("div");
@@ -414,25 +446,29 @@ function createInventoryUI({
         event.stopPropagation();
         activate(index, "secondary");
       });
-      grid.appendChild(cell);
       slots.push({ cell, canvas });
     }
-    const barrelSize = barrel?.slots.length ?? 0;
-    const inventoryStart = hotbarSize + barrelSize;
-    if (barrel) {
-      barrelTitle.textContent = barrel.title;
-      host.style.setProperty("--barrel-rows", barrelSize / width);
-      slots[hotbarSize].cell.before(barrelLabel);
-      slots[inventoryStart].cell.before(inventoryLabel);
-    }
-    slots.forEach((slot, index) => {
-      slot.cell.hidden = index >= count;
+    const containerSize = container?.slots.length ?? 0;
+    const inventoryStart = hotbarSize + containerSize;
+    const cells = slots.slice(0, count).map((slot, index) => {
       slot.cell.classList.remove("selected");
-      // Player storage uses absolute inventory indices; barrel slots start at zero.
-      slot.inBarrel = index >= hotbarSize && index < inventoryStart;
-      if (slot.inBarrel) slot.sourceIndex = index - hotbarSize;
-      else slot.sourceIndex = index < hotbarSize ? index : index - barrelSize;
+      // Player storage uses absolute inventory indices; container slots start at zero.
+      slot.inContainer = index >= hotbarSize && index < inventoryStart;
+      if (slot.inContainer) slot.sourceIndex = index - hotbarSize;
+      else slot.sourceIndex = index < hotbarSize ? index : index - containerSize;
+      return slot.cell;
     });
+    grid.replaceChildren(...cells);
+    if (container) {
+      containerTitle.textContent = container.title;
+      cells[inventoryStart].before(inventoryLabel);
+      if (container.furnace) {
+        cells[hotbarSize].before(furnacePanel);
+        furnaceCells.forEach((group, index) => group.appendChild(cells[hotbarSize + index]));
+      } else {
+        cells[hotbarSize].before(barrelLabel);
+      }
+    }
   };
 
   host.addEventListener("contextmenu", (event) => {
@@ -446,7 +482,8 @@ function createInventoryUI({
       return;
     }
     const opening = !previous?.inventory_open || previous.game_mode !== snapshot.game_mode ||
-      Boolean(previous.barrel) !== Boolean(snapshot.barrel);
+      Boolean(previous.container) !== Boolean(snapshot.container) ||
+      Boolean(previous.container?.furnace) !== Boolean(snapshot.container?.furnace);
     const creative = snapshot.game_mode === "creative";
     if (!opening && creative) return;
     const count = creative ? columns * rows : itemCount(snapshot);
@@ -455,6 +492,12 @@ function createInventoryUI({
       layout(snapshot, count);
       host.hidden = false;
       host.focus();
+    }
+    const furnace = snapshot.container?.furnace;
+    if (furnace) {
+      if (progress.value !== furnace.progress) progress.value = furnace.progress;
+      const remaining = `${Math.ceil(furnace.burn_seconds)}s`;
+      if (burnTime.textContent !== remaining) burnTime.textContent = remaining;
     }
     let stacksChanged = false;
     for (let i = 0; i < count; i += 1) {
@@ -479,7 +522,31 @@ function createInventoryUI({
   const step = (dx, dy) => {
     const snapshot = getInventorySnapshot();
     const width = columnsFor(snapshot);
-    const column = cursor % width + dx;
+    const { inContainer, sourceIndex } = slots[cursor];
+    if (snapshot.container?.furnace) {
+      const storageStart = hotbarSize + snapshot.container.slots.length;
+      if (inContainer && dx) {
+        const next = cursor + dx;
+        if (next >= hotbarSize && next < storageStart) navigateTo(next);
+        return;
+      }
+      // At the uneven row, follow the nearest visible slot across the gap.
+      const intoFurnace = (dy > 0 && cursor < hotbarSize) ||
+        (dy < 0 && cursor >= storageStart && cursor < storageStart + width);
+      if (inContainer || intoFurnace) {
+        const start = inContainer ? (dy < 0 ? 0 : storageStart) : hotbarSize;
+        const end = inContainer ? start + width : storageStart;
+        const left = slots[cursor].cell.offsetLeft;
+        const distance = (index) => Math.abs(left - slots[index].cell.offsetLeft);
+        let nearest = start;
+        for (let i = start + 1; i < end; i += 1) {
+          if (distance(i) < distance(nearest)) nearest = i;
+        }
+        navigateTo(nearest);
+        return;
+      }
+    }
+    const column = sourceIndex % width + dx;
     if (column < 0 || column >= width) return;
     const next = cursor + dx + dy * width;
     if (next >= 0 && next < (crafting ? hotbarSize : itemCount(snapshot))) navigateTo(next);
@@ -504,7 +571,7 @@ function createInventoryUI({
       onToggle();
     } else if (!open) {
       return;
-    } else if (code === "Escape" || (code === "KeyX" && getInventorySnapshot().barrel)) {
+    } else if (code === "Escape" || (code === "KeyX" && getInventorySnapshot().container)) {
       onToggle();
     } else if (crafting && code === "ArrowDown") {
       const row = target.closest(".recipe");

@@ -230,6 +230,14 @@ pub let blocks : Array[Block] = [
   Block::create("barrel", ["barrel_top", "barrel_bottom", "barrel_side"]),
   ..create_fence_gate_group("oak_fence_gate", ["classic/oak_planks"]),
   ..create_door_group("oak_door", ["classic/oak_planks"]),
+  ..create_facing_group(
+    "furnace",
+    [
+      "furnace_front_off", "furnace_side", "furnace_top", "furnace_top", "furnace_side",
+      "furnace_side",
+    ],
+    facing=Horizontal,
+  ),
 
   // glTF model block (demo): geometry is baked from ./assets/models/zombie.gltf
   // into the chunk mesh. "zombie" packs at its native 64x32 resolution in the

@@ -7,6 +7,7 @@ fn GameRuntime::tick(
 ) -> GameFrame {
   let previous_tick = self.world.day_ticks().to_int()
   self.world.advance_time(delta)
+  self.chunk_runtime.advance_furnaces(previous_tick)
   // Only sweep this movement step, never a spawn, load or teleport between ticks.
   let before = self.player_runtime.position()
   if self.player_runtime.collision_radius(delta) is Some(radius) {
@@ -50,13 +51,13 @@ fn GameRuntime::tick(
     address.cz,
     center_y=player_y,
   )
-  let barrel = self.refresh_inventory_access()
+  let contents = self.refresh_inventory_access()
   let interaction_hint = self.interaction_hint
   self.interaction_hint = None
   {
     chunk,
     player,
-    inventory: InventoryView::new(self.player_runtime.inventory_snapshot(), barrel),
+    inventory: InventoryView::new(self.player_runtime.inventory_snapshot(), contents),
     interaction_hint,
     render_distance: self.chunk_runtime.render_distance(),
     sunlight,

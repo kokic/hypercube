@@ -115,7 +115,7 @@ fn GameRuntime::load_blueprint_into_world(
     Err(OutsideWorld) if design => Err("Blueprint extends outside the design canvas")
     Err(OutsideWorld) => Err("Blueprint extends outside the world height")
     Err(Unloaded) => Err("Blueprint extends into unloaded chunks")
-    Err(OccupiedBarrel) => Err("Empty the barrel first")
+    Err(OccupiedContainer) => Err(@chunk.OCCUPIED_CONTAINER_HINT)
     Err(Door(error)) => Err(error.to_string())
   }
 }

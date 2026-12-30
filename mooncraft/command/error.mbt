@@ -11,7 +11,7 @@ priv suberror CommandError {
   UnknownBlock(String)
   RegionTooLarge
   UnloadedRegion
-  OccupiedBarrel
+  OccupiedContainer
   Door(@chunk.DoorEditError)
   NoBlockInSight
   UnloadedStructure
@@ -35,7 +35,7 @@ impl Show for CommandError with fn to_string(self) {
     UnknownBlock(name) => "Unknown block: \{name}"
     RegionTooLarge => "Region exceeds the limit of \{REGION_MAX_VOLUME} blocks"
     UnloadedRegion => "Region extends into an unloaded chunk"
-    OccupiedBarrel => "Empty the barrel first"
+    OccupiedContainer => @chunk.OCCUPIED_CONTAINER_HINT
     Door(error) => error.to_string()
     NoBlockInSight => "No block in sight"
     UnloadedStructure =>

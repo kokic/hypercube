@@ -17,9 +17,7 @@ fn build_registries() -> (BlockRegistry[Block], BlockRegistry[RenderBlock]) {
   )
   let render_by_id : @hashmap.HashMap[@schema.InternalID, RenderBlock] = @hashmap.HashMap([],
   )
-  for def in blocks {
-    block_by_name[def.name] = def
-    block_by_id[def.internal_id()] = def
+  for def in render_definitions() {
     let resolve_layer = (tex_name : String?) => {
       tex_name.bind(name => texture_index.get(name)).unwrap_or(0)
     }
@@ -36,8 +34,13 @@ fn build_registries() -> (BlockRegistry[Block], BlockRegistry[RenderBlock]) {
       faces,
       internal_id: def.internal_id(),
     }
-    render_by_name[def.name] = rb
     render_by_id[rb.internal_id] = rb
+  }
+  for def in blocks {
+    let id = def.internal_id()
+    block_by_name[def.name] = def
+    block_by_id[id] = def
+    render_by_name[def.name] = render_by_id[id]
   }
   (
     BlockRegistry::from_maps(block_by_name, block_by_id),

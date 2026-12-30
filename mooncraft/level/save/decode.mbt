@@ -22,7 +22,7 @@ pub fn decode_save_payload(text : String) -> SavePayload? {
     fn block_key(x : Int32, y : Int32, z : Int32) -> String {
       "\{x},\{y},\{z}"
     }
-    let barrel_blocks : @hashset.HashSet[String] = @hashset.HashSet([])
+    let container_blocks : Map[String, @block.Block] = Map([])
     let doors : Map[String, @block.DoorPair] = Map([])
     for delta in payload.block_deltas {
       // Restoring an unknown block state would silently replace it with air.
@@ -32,20 +32,21 @@ pub fn decode_save_payload(text : String) -> SavePayload? {
         guard !doors.contains(key) else { return None }
         doors[key] = door
       }
-      if delta.id == "barrel" {
+      if block.container_kind() is Some(_) {
         let key = block_key(delta.x, delta.y, delta.z)
-        guard barrel_blocks.insert_and_check(key) else { return None }
+        guard !container_blocks.contains(key) else { return None }
+        container_blocks[key] = block
       }
     }
-    // Doors and barrels only occur as edits. A conflicting override or one
-    // in chunk padding would make part of the structure unreachable.
-    if !barrel_blocks.is_empty() || !doors.is_empty() {
+    // Doors and containers only occur as edits. A conflicting override or
+    // one in chunk padding would make the structure or inventory unreachable.
+    if !container_blocks.is_empty() || !doors.is_empty() {
       let { world_type, height, .. } = world
       for delta in payload.block_deltas {
         let { x, y, z, .. } = delta
         let key = block_key(x, y, z)
-        if barrel_blocks.contains(key) {
-          guard delta.id == "barrel" && world_type.can_edit_block(x, y, z, height~) else {
+        if container_blocks.get(key) is Some(block) {
+          guard delta.id == block.name && world_type.can_edit_block(x, y, z, height~) else {
             return None
           }
         }
@@ -68,11 +69,12 @@ pub fn decode_save_payload(text : String) -> SavePayload? {
         }
       }
     }
-    // Each occupied inventory consumes exactly one matching voxel. The
-    // remaining voxels are empty barrels, not missing inventory records.
-    for barrel in payload.barrels() {
-      let { x, y, z } = barrel.pos
-      guard barrel_blocks.remove_and_check(block_key(x, y, z)) else {
+    // Each record consumes one matching voxel. Empty, cold containers
+    // need no inventory record.
+    for contents in payload.container_inventories() {
+      let { x, y, z } = contents.pos()
+      guard container_blocks.remove_and_get(block_key(x, y, z)) is Some(block) &&
+        block.container_kind() == Some(contents.kind()) else {
         return None
       }
     }

@@ -87,7 +87,7 @@ pub fn BlockInteraction::set_block_id(
 
 ///|
 /// Apply one cell after its containing edit has resolved paired structures.
-/// A repeated write is a successful no-op even for an occupied barrel.
+/// A repeated write is a successful no-op even for an occupied container.
 pub fn BlockInteraction::commit_block_id(
   self : BlockInteraction,
   wx : Int32,
@@ -103,7 +103,7 @@ pub fn BlockInteraction::commit_block_id(
   guard chunk_map.get(key) is Some(data) else { None }
   let index = address.index(size)
   guard data[index] != id else { Some([]) }
-  if (self.has_barrel_items)(wx, wy, wz) {
+  if (self.has_container_contents)(wx, wy, wz) {
     return None
   }
   data[index] = id

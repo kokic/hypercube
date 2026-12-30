@@ -88,8 +88,8 @@ fn DoorWrites::resolve(
     let support = match written {
       Some(id) => id
       None => {
-        // A reset leaves only the protected grass floor and barrels that
-        // must themselves be present in the incoming writes.
+        // A reset leaves only the protected grass floor and occupied
+        // containers, which must be present in the incoming writes.
         guard chunk.world.contains_y(y) &&
           (!reset || y == @level.design_surface_height()) else {
           return Err(Door(Unsupported))

@@ -151,7 +151,7 @@ fn apply_writes(
 ) -> Unit raise CommandError {
   match chunk.apply_block_writes(writes) {
     Ok(_) => ()
-    Err(@chunk.BlockEditError::OccupiedBarrel) => raise CommandError::OccupiedBarrel
+    Err(@chunk.BlockEditError::OccupiedContainer) => raise CommandError::OccupiedContainer
     Err(Door(error)) => raise CommandError::Door(error)
     Err(OutsideWorld | Unloaded) => raise area_error
   }

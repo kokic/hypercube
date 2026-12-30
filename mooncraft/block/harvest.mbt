@@ -38,7 +38,7 @@ fn mining_time(name : @schema.UniqueID, shape : Shape) -> MiningTime {
     "classic.coal_ore" | "classic.iron_ore" | "classic.gold_ore" |
     "classic.diamond_ore" | "classic.lapis_ore" | "classic.redstone_ore" |
     "classic.emerald_ore" | "stone" | "deepslate" | "cobblestone" |
-    "pre-classic.cobblestone" | "bricks" | "netherrack" | "sandstone" |
+    "pre-classic.cobblestone" | "furnace" | "bricks" | "netherrack" | "sandstone" |
     "sandstone_smooth" | "sandstone_carved" | "stone_slab" | "deepslate_slab" |
     "cobblestone_slab" | "brick_slab" | "sandstone_slab" | "smooth_sandstone_slab" |
     "cut_sandstone_slab" | "stone_vertical_slab" | "deepslate_vertical_slab" |

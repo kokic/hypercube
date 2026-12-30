@@ -7,13 +7,31 @@ fn ChunkRuntime::section_data(
   let base_x = (cx * self.sections_per_axis + section.x) * self.section_size
   let base_y = (cy * self.sections_per_axis + section.y) * self.section_size
   let base_z = (cz * self.sections_per_axis + section.z) * self.section_size
-  @storage.build_padded_region(
+  let cells = @storage.build_padded_region(
     self.chunk_size,
     self.section_size,
     (base_x, base_y, base_z),
     @schema.AIR_ID,
     (x, y, z) => self.chunk_map.get(@level.chunk_key_by_chunk_xyz(x, y, z)),
   )
+  // Only the copied mesh input sees the lit face. The two appearances have
+  // identical occlusion, so neighboring sections need no padding updates.
+  guard !self.edits.active_furnaces.is_empty() else { return cells }
+  let size = self.section_size
+  let stride = size + 2
+  for key in self.edits.active_furnaces {
+    guard self.edits.containers.get(key) is Some(Furnace(furnace)) &&
+      furnace.is_lit() else { continue }
+    let x = furnace.pos.x - base_x
+    let y = furnace.pos.y - base_y
+    let z = furnace.pos.z - base_z
+    guard x >= 0 && x < size && y >= 0 && y < size && z >= 0 && z < size else {
+      continue
+    }
+    let index = ((y + 1) * stride + z + 1) * stride + x + 1
+    cells[index] = @block.lit_furnace_render_id(cells[index])
+  }
+  cells
 }
 
 ///|

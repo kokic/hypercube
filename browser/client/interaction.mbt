@@ -1,29 +1,29 @@
 ///|
 fn GameRuntime::close_inventory(self : GameRuntime) -> Unit {
-  self.open_barrel = None
+  self.open_container = None
   ignore(self.player_runtime.set_inventory_open(false))
 }
 
 ///|
-priv enum BarrelAccess {
+priv enum ContainerAccess {
   Unavailable
-  DesignBarrel
-  Accessible(@player.BarrelInventory)
+  DesignContainer
+  Accessible(@player.ContainerInventory)
 }
 
 ///|
-fn GameRuntime::barrel_access(
+fn GameRuntime::container_access(
   self : GameRuntime,
   inventory : @player.PlayerInventorySnapshot,
   pos : @schema.BlockPos,
-) -> BarrelAccess {
+) -> ContainerAccess {
   guard inventory.game_mode == "survival" &&
-    self.chunk_runtime.barrel_inventory(pos) is Some(barrel) else {
+    self.chunk_runtime.container_inventory(pos) is Some(contents) else {
     Unavailable
   }
   // Blueprints preserve blocks, not their contents.
   if self.world.world_type() is @level.WorldType::Design {
-    return DesignBarrel
+    return DesignContainer
   }
   // Gravity can carry the player out of reach while the panel owns input.
   let eye = self.player_eye()
@@ -35,7 +35,7 @@ fn GameRuntime::barrel_access(
   let dy = gap(1, pos.y)
   let dz = gap(2, pos.z)
   if dx * dx + dy * dy + dz * dz <= INTERACTION_DISTANCE * INTERACTION_DISTANCE {
-    Accessible(barrel)
+    Accessible(contents)
   } else {
     Unavailable
   }
@@ -44,34 +44,38 @@ fn GameRuntime::barrel_access(
 ///|
 fn GameRuntime::refresh_inventory_access(
   self : GameRuntime,
-) -> @player.BarrelInventory? {
+) -> @player.ContainerInventory? {
   let inventory = self.player_runtime.inventory_snapshot()
   guard inventory.inventory_open else { None }
   if self.player_runtime.vitals().dead {
     self.close_inventory()
     return None
   }
-  guard self.open_barrel is Some(pos) else { None }
-  guard self.barrel_access(inventory, pos) is Accessible(barrel) else {
+  guard self.open_container is Some(pos) else { None }
+  guard self.container_access(inventory, pos) is Accessible(contents) else {
     self.close_inventory()
     return None
   }
-  Some(barrel)
+  Some(contents)
 }
 
 ///|
-fn GameRuntime::refuse_barrel_edit(
+fn GameRuntime::refuse_container_edit(
   self : GameRuntime,
   x : Int32,
   y : Int32,
   z : Int32,
 ) -> Bool {
-  guard self.chunk_runtime.has_barrel_items(x, y, z) else { false }
+  guard self.chunk_runtime.stored_container(x, y, z) is Some(contents) else {
+    false
+  }
   let mode = self.player_runtime.inventory_snapshot().game_mode
   self.interaction_hint = if mode == "creative" {
-    Some("Switch to Survival to empty the barrel")
+    Some("Switch to Survival to empty the \{contents.kind().name()}")
+  } else if contents is Furnace(furnace) && furnace.is_lit() {
+    Some("Empty the furnace and let it cool first")
   } else {
-    Some("Empty the barrel first")
+    Some("Empty the \{contents.kind().name()} first")
   }
   true
 }
@@ -83,7 +87,7 @@ fn GameRuntime::player_interaction(self : GameRuntime) -> @level.BlockInteractio
     self.world,
     self.chunk_runtime.chunk_map(),
     self.chunk_runtime.chunk_size,
-    (x, y, z) => self.refuse_barrel_edit(x, y, z),
+    (x, y, z) => self.refuse_container_edit(x, y, z),
     player_pos=Array::from_fixed_array(player.position),
     entity_height=player.entity_height,
     entity_radius=player.entity_radius,
@@ -114,7 +118,7 @@ fn GameRuntime::apply_use_action(
         guard self.chunk_runtime.edit_door(pos, door, Remove) else { return false }
       } else if above.bind(@block.door_pair) is Some(door) && !door.is_upper {
         let lower = @shape.FaceName::PosY.neighbor(pos)
-        guard !self.refuse_barrel_edit(wx, wy, wz) &&
+        guard !self.refuse_container_edit(wx, wy, wz) &&
           self.chunk_runtime.edit_door(lower, door, RemoveWithSupport) else {
           return false
         }
@@ -228,14 +232,14 @@ fn GameRuntime::interact(self : GameRuntime, secondary : Bool) -> Unit {
   let target = self.raycast(self.player_camera(), held=selected)
   if target is Some(hit) {
     let pos = hit.block
-    match self.barrel_access(inventory, pos) {
-      Accessible(barrel) => {
-        self.open_barrel = Some(barrel.pos)
+    match self.container_access(inventory, pos) {
+      Accessible(_) => {
+        self.open_container = Some(pos)
         ignore(self.player_runtime.set_inventory_open(true))
         return
       }
-      DesignBarrel => {
-        self.interaction_hint = Some("Blueprints can't store barrel contents")
+      DesignContainer => {
+        self.interaction_hint = Some("Blueprints can't store container contents")
         return
       }
       Unavailable => ()

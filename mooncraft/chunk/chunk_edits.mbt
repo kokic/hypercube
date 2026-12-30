@@ -4,7 +4,7 @@ fn ChunkRuntime::block_interaction(self : ChunkRuntime) -> @level.BlockInteracti
     self.world,
     self.chunk_map,
     self.chunk_size,
-    (x, y, z) => self.has_barrel_items(x, y, z),
+    (x, y, z) => self.has_container_contents(x, y, z),
   )
 }
 
@@ -39,9 +39,12 @@ pub(all) struct BlockWrite {
 pub(all) enum BlockEditError {
   OutsideWorld
   Unloaded
-  OccupiedBarrel
+  OccupiedContainer
   Door(DoorEditError)
 }
+
+///|
+pub const OCCUPIED_CONTAINER_HINT : String = "Empty the container first and let hot furnaces cool down"
 
 ///|
 pub fn ChunkRuntime::apply_block_writes(
@@ -58,14 +61,14 @@ pub fn ChunkRuntime::apply_block_writes(
 /// A paired door action has already resolved its two cells. Blueprints and
 /// commands must instead resolve them from the entire incoming batch.
 /// A canvas replacement also removes edits in evicted columns, so every
-/// occupied barrel must be explicitly preserved at its original position.
+/// occupied container must be explicitly preserved at its original position.
 fn ChunkRuntime::commit_block_writes(
   self : ChunkRuntime,
   writes : Array[BlockWrite],
   doors : DoorWrites?,
   reset~ : Bool = false,
 ) -> Result[Unit, BlockEditError] {
-  let removed = if reset { self.edits.barrels.copy() } else { Map([]) }
+  let removed = if reset { self.edits.containers.copy() } else { Map([]) }
   for write in writes {
     let { x, y, z, id, } = write
     guard self.world.can_edit_block(x, y, z) else { return Err(OutsideWorld) }
@@ -73,8 +76,8 @@ fn ChunkRuntime::commit_block_writes(
       is Some(current) else {
       return Err(Unloaded)
     }
-    if !self.edits.barrels.is_empty() && self.has_barrel_items(x, y, z) {
-      guard current == id else { return Err(OccupiedBarrel) }
+    if self.has_container_contents(x, y, z) {
+      guard current == id else { return Err(OccupiedContainer) }
       if reset {
         removed.remove(block_edit_key(x, y, z))
       }
@@ -83,7 +86,7 @@ fn ChunkRuntime::commit_block_writes(
       return Err(error)
     }
   }
-  guard removed.is_empty() else { return Err(OccupiedBarrel) }
+  guard removed.is_empty() else { return Err(OccupiedContainer) }
   if doors is Some(plan) && plan.resolve(self, writes, reset) is Err(error) {
     return Err(error)
   }
@@ -143,7 +146,7 @@ pub fn ChunkRuntime::block_deltas(
 
 ///|
 /// Above the design floor every block is an override. Keep the occupied
-/// barrels and their overrides together; writing the same block is a no-op.
+/// containers and their overrides together; writing the same block is a no-op.
 fn ChunkRuntime::reset_design_canvas(
   self : ChunkRuntime,
   interaction : @level.BlockInteraction,
@@ -152,7 +155,7 @@ fn ChunkRuntime::reset_design_canvas(
   for changes in self.edits.chunks.values() {
     for delta in changes.values() {
       let { x, y, z, .. } = delta
-      if self.has_barrel_items(x, y, z) {
+      if self.has_container_contents(x, y, z) {
         canvas.record(self.chunk_size, delta)
       } else if interaction.commit_block_id(x, y, z, @schema.AIR_ID) is Some(keys) &&
         !keys.is_empty() {
@@ -160,7 +163,11 @@ fn ChunkRuntime::reset_design_canvas(
       }
     }
   }
-  self.edits = { ..canvas, barrels: self.edits.barrels, }
+  self.edits = {
+    ..canvas,
+    containers: self.edits.containers,
+    active_furnaces: self.edits.active_furnaces,
+  }
   self.edit_revision += 1
   self.invalidate_loaded_sections()
 }

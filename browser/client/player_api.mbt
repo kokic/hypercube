@@ -31,8 +31,8 @@ fn register_player_api(game : GameRuntime) -> Unit {
   @ffi.cast_global_set("mcPlayerInventorySnapshot", () => game.inventory_view())
   @ffi.cast_global_set("mcSetPlayerGameMode", (mode : String) => {
     ignore(game.player_runtime.set_game_mode(mode))
-    let barrel = game.refresh_inventory_access()
-    InventoryView::new(game.player_runtime.inventory_snapshot(), barrel)
+    let contents = game.refresh_inventory_access()
+    InventoryView::new(game.player_runtime.inventory_snapshot(), contents)
   })
   @ffi.cast_global_set("mcTogglePerspective", () => game.toggle_perspective())
   @ffi.cast_global_set("mcTogglePlayerFlight", () => {
@@ -53,13 +53,12 @@ fn register_player_api(game : GameRuntime) -> Unit {
     }
     game.inventory_view()
   })
-  @ffi.cast_global_set("mcInteractBarrel", (value : Double, tag : String) => {
-    if game.refresh_inventory_access() is Some(barrel) &&
-      slot_index(value).bind(@player.BarrelIndex::parse) is Some(index) &&
-      storage_action(tag) is Some(action) {
-      game.chunk_runtime.interact_barrel(
-        barrel.pos, game.player_runtime, index, action,
-      )
+  @ffi.cast_global_set("mcInteractContainer", (value : Double, tag : String) => {
+    if game.refresh_inventory_access() is Some(contents) &&
+      slot_index(value) is Some(index) &&
+      storage_action(tag) is Some(action) &&
+      game.player_runtime.interact_container(contents, index, action) is Some(updated) {
+      game.chunk_runtime.store_container(updated)
     }
     game.inventory_view()
   })

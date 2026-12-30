@@ -46,7 +46,6 @@ pub impl ToJson for PlayerInventorySnapshot with fn to_json(self) {
     "game_mode": Json::string(self.game_mode),
     "selected_hotbar_index": ToJson::to_json(self.selected_hotbar_index.value),
     "hotbar_slots": ToJson::to_json(self.slots[:length]),
-    "inventory_open": ToJson::to_json(self.inventory_open),
   })
 }
 
@@ -56,7 +55,6 @@ pub impl FromJson for PlayerInventorySnapshot with fn from_json(json, path) {
     "game_mode": String(game_mode),
     "selected_hotbar_index": selected,
     "hotbar_slots": Array(entries),
-    "inventory_open": open,
     ..
   } && game_modes.contains(game_mode) else {
     raise path.error("Invalid player inventory")
@@ -81,6 +79,6 @@ pub impl FromJson for PlayerInventorySnapshot with fn from_json(json, path) {
     game_mode,
     selected_hotbar_index,
     slots,
-    inventory_open: FromJson::from_json(open, path.add_key("inventory_open")),
+    inventory_open: false,
   }
 }

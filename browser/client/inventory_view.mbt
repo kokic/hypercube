@@ -30,9 +30,16 @@ pub struct InventorySlotView {
 }
 
 ///|
-pub struct BarrelView {
+pub struct FurnaceView {
+  progress : Double
+  burn_seconds : Double
+}
+
+///|
+pub struct ContainerView {
   title : String
   slots : FixedArray[InventorySlotView?]
+  furnace : FurnaceView?
 }
 
 ///|
@@ -41,7 +48,7 @@ pub struct InventoryView {
   selected_hotbar_index : Int32
   inventory_slots : FixedArray[InventorySlotView?]
   inventory_open : Bool
-  barrel : BarrelView?
+  container : ContainerView?
 }
 
 ///|
@@ -89,23 +96,36 @@ fn slot_views(
 fn GameRuntime::inventory_view(self : GameRuntime) -> InventoryView {
   InventoryView::new(
     self.player_runtime.inventory_snapshot(),
-    self.open_barrel.bind(pos => self.chunk_runtime.barrel_inventory(pos)),
+    self.open_container.bind(pos => self.chunk_runtime.container_inventory(pos)),
   )
+}
+
+///|
+fn ContainerView::new(contents : @player.ContainerInventory) -> ContainerView {
+  let title = @i18n.item_display_name(contents.kind().name())
+  match contents {
+    Barrel(barrel) => { title, slots: slot_views(barrel.slots()), furnace: None, }
+    Furnace(furnace) => {
+      title,
+      slots: slot_views(furnace.slots()),
+      furnace: Some({
+        progress: furnace.progress(),
+        burn_seconds: furnace.burn_seconds(),
+      }),
+    }
+  }
 }
 
 ///|
 fn InventoryView::new(
   snapshot : @player.PlayerInventorySnapshot,
-  barrel : @player.BarrelInventory?,
+  container : @player.ContainerInventory?,
 ) -> InventoryView {
   {
     game_mode: snapshot.game_mode,
     selected_hotbar_index: snapshot.selected_hotbar_index.value,
     inventory_slots: slot_views(snapshot.slots()),
     inventory_open: snapshot.inventory_open,
-    barrel: barrel.map(contents => {
-      title: @i18n.item_display_name("barrel"),
-      slots: slot_views(contents.slots()),
-    }),
+    container: container.map(ContainerView::new),
   }
 }

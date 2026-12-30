@@ -60,6 +60,7 @@ pub struct SavePayload {
   entities : Array[@entity.EntitySave]
   dropped_items : Array[@player.DroppedItem]?
   barrels : Array[@player.BarrelInventory]?
+  furnaces : Array[@player.FurnaceInventory]?
 }
 
 ///|
@@ -87,8 +88,16 @@ pub fn SavePayload::new(
   block_deltas : Array[@level.BlockDelta],
   entities : Array[@entity.EntitySave],
   dropped_items : Array[@player.DroppedItem],
-  barrels : Array[@player.BarrelInventory],
+  containers : Iter[@player.ContainerInventory],
 ) -> SavePayload {
+  let barrels : Array[@player.BarrelInventory] = []
+  let furnaces : Array[@player.FurnaceInventory] = []
+  for contents in containers {
+    match contents {
+      Barrel(barrel) => barrels.push(barrel)
+      Furnace(furnace) => furnaces.push(furnace)
+    }
+  }
   let position = if position.length() >= 3 {
     [position[0], position[1], position[2]]
   } else {
@@ -108,6 +117,7 @@ pub fn SavePayload::new(
       Some(dropped_items.copy())
     },
     barrels: if barrels.is_empty() { None } else { Some(barrels) },
+    furnaces: if furnaces.is_empty() { None } else { Some(furnaces) },
   }
 }
 
@@ -185,8 +195,12 @@ pub fn SavePayload::dropped_items(
 }
 
 ///|
-pub fn SavePayload::barrels(self : SavePayload) -> Array[@player.BarrelInventory] {
-  self.barrels.unwrap_or([])
+pub fn SavePayload::container_inventories(
+  self : SavePayload,
+) -> Iter[@player.ContainerInventory] {
+  let barrels = self.barrels.unwrap_or([]).iter().map(b => @player.ContainerInventory::Barrel(b))
+  let furnaces = self.furnaces.unwrap_or([]).iter().map(f => @player.ContainerInventory::Furnace(f))
+  barrels.concat(furnaces)
 }
 
 ///|

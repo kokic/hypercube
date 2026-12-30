@@ -126,12 +126,17 @@ pub fn Block::internal_id(
 pub let fallback_texture : String = "missing_tile"
 
 ///|
+fn render_definitions() -> Iter[Block] {
+  blocks.iter().concat(lit_furnaces.iter())
+}
+
+///|
 #export_name("collectTextureNames")
 pub fn collect_texture_names() -> FixedArray[String] {
   let seen : @hashmap.HashMap[String, Bool] = @hashmap.HashMap([])
   let out : Array[String] = [fallback_texture]
   seen[fallback_texture] = true
-  for block in blocks {
+  for block in render_definitions() {
     for face in block.faces.all() {
       guard face is Some(tex) else { continue }
       guard !seen.contains(tex) else { continue }
