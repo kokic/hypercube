@@ -1,4 +1,7 @@
 ///|
+let deepslate_faces : FixedArray[String] = ["deepslate_top", "deepslate"]
+
+///|
 // STATUS: INCOMPLETE - this is not a full Minecraft registry; many categories
 // and block behaviors are data-only or absent.
 pub let blocks : Array[Block] = [
@@ -13,9 +16,7 @@ pub let blocks : Array[Block] = [
     category=@item.None,
   ),
   Block::create("stone", ["stone"]),
-  // Modern overworld underground material. The current asset set reuses the
-  // stone texture until a dedicated deepslate texture is added.
-  Block::create("deepslate", ["stone"]),
+  ..create_facing_group("deepslate", deepslate_faces, facing=Facing::Axis),
   Block::create("bedrock", ["bedrock"]),
   Block::create("obsidian", ["obsidian"]),
   Block::create("classic.obsidian", ["classic/obsidian"]),
@@ -168,7 +169,7 @@ pub let blocks : Array[Block] = [
   // Slabs: half blocks reusing their parent block's textures. State 0 is the
   // bottom half (canonical item variant), state 1 the top half, state 2 double.
   ..create_slab_group("stone_slab", ["stone"]),
-  ..create_slab_group("deepslate_slab", ["stone"]),
+  ..create_slab_group("deepslate_slab", deepslate_faces),
   ..create_slab_group("oak_slab", ["classic/oak_planks"]),
   ..create_slab_group("cobblestone_slab", ["cobblestone"]),
   ..create_slab_group("brick_slab", ["bricks"]),
@@ -184,7 +185,7 @@ pub let blocks : Array[Block] = [
 
   // Vertical slabs: half blocks split along X or Z instead of Y.
   ..create_vertical_slab_group("stone_vertical_slab", ["stone"]),
-  ..create_vertical_slab_group("deepslate_vertical_slab", ["stone"]),
+  ..create_vertical_slab_group("deepslate_vertical_slab", deepslate_faces),
   ..create_vertical_slab_group("oak_vertical_slab", ["classic/oak_planks"]),
   ..create_vertical_slab_group("cobblestone_vertical_slab", ["cobblestone"]),
   ..create_vertical_slab_group("brick_vertical_slab", ["bricks"]),
