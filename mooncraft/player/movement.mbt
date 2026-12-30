@@ -92,75 +92,72 @@ pub fn PlayerRuntime::collision_radius(
 }
 
 ///|
-priv enum MovementState {
-  Normal
-  InWater
+priv enum Posture {
+  Standing
   Sneaking
-}
-
-///|
-fn PlayerCollider::movement_state(
-  self : PlayerCollider,
-  position : Array[Double],
-  input : MoveInput,
-  game_mode : String,
-  velocity_y : Double,
-  flying : Bool,
-) -> MovementState {
-  if self.in_water(position) {
-    InWater
-  } else if input.down && !input.up && !flying && game_mode != "spectator" &&
-    velocity_y == 0.0 && self.ground_contact(position) is Some(_) {
-    Sneaking
-  } else {
-    Normal
-  }
+  Constrained
 }
 
 ///|
 pub fn PlayerRuntime::is_sneaking(self : PlayerRuntime) -> Bool {
-  self.collider().movement_state(
-    self.position,
-    self.move_intent,
-    self.inventory.snapshot().game_mode,
-    self.velocity_y,
-    self.flying,
-  ) is Sneaking
+  self.posture is Sneaking
+}
+
+///|
+pub fn PlayerRuntime::is_crouching(self : PlayerRuntime) -> Bool {
+  !(self.posture is Standing)
+}
+
+///|
+fn PlayerRuntime::crouched_height(self : PlayerRuntime) -> Double {
+  self.entity_height * (1.5 / 1.8)
+}
+
+///|
+pub fn PlayerRuntime::body_height(self : PlayerRuntime) -> Double {
+  if self.is_crouching() { self.crouched_height() } else { self.entity_height }
+}
+
+///|
+fn PlayerRuntime::refresh_posture(self : PlayerRuntime) -> Unit {
+  let input = self.move_intent
+  let standing = self.collider(height=self.entity_height)
+  self.posture = if self.is_boating() || self.inventory.snapshot().game_mode == "spectator" {
+    Standing
+  } else if input.down && !input.up && !self.flying && !self.vitals.dead &&
+    self.velocity_y == 0.0 && standing.ground_contact(self.position) is Some(_) &&
+    !self.collider().in_water(self.position) {
+    Sneaking
+  } else if standing.blocks_standing(self.position, self.crouched_height()) {
+    Constrained
+  } else {
+    Standing
+  }
 }
 
 ///|
 /// Move the player with collision resolution for solid blocks, applying
 /// gravity and jumping for non-spectator game modes.
-pub fn move_player(
-  chunk_map : @hashmap.HashMap[String, Array[UInt32]],
-  size : Int32,
-  position : Array[Double],
-  yaw : Double,
-  input : MoveInput,
-  speed : Double,
-  delta : Double,
-  entity_height : Double,
-  entity_radius : Double,
-  world_min_y : Int32,
+fn PlayerRuntime::move_player(
+  self : PlayerRuntime,
   game_mode : String,
-  velocity_y : Double,
-  fall_start_y : Double?,
-  flying : Bool,
+  delta : Double,
 ) -> PlayerMotion {
-  guard position.length() >= 3 else { return resting_motion([0.0, 0.0, 0.0]) }
-  let collider = PlayerCollider::{
-    chunk_map,
-    size,
-    entity_height,
-    entity_radius,
-  }
-  let forward = [@math.cos(yaw), 0.0, @math.sin(yaw)]
+  let position = self.position
+  let input = self.move_intent
+  let velocity_y = self.velocity_y
+  let collider = self.collider()
+  let forward = [@math.cos(self.yaw), 0.0, @math.sin(self.yaw)]
   let right = [-forward[2], 0.0, forward[0]]
-  let state = collider.movement_state(position, input, game_mode, velocity_y, flying)
-  let velocity = match state {
-    Normal => input.stride(speed, delta)
-    InWater => input.stride(speed, delta) * 0.45
-    Sneaking => speed * delta * 0.3
+  let sneaking = self.is_sneaking()
+  let in_water = !sneaking && collider.in_water(position)
+  let low_stride = self.is_crouching() && !self.flying && !in_water
+  let velocity = if low_stride {
+    self.speed * delta * 0.3
+  } else if in_water {
+    input.stride(self.speed, delta) * 0.45
+  } else {
+    input.stride(self.speed, delta)
   }
   let mut dx = 0.0
   let mut dz = 0.0
@@ -190,8 +187,7 @@ pub fn move_player(
   if game_mode == "spectator" {
     return resting_motion([position[0] + dx, position[1] + dy, position[2] + dz])
   }
-  let sneaking = state is Sneaking
-  let can_climb = !flying && state is Normal
+  let can_climb = !self.flying && !sneaking && !in_water
   let initial_ladder = if can_climb { collider.ladder_contact(position) } else { None }
   let horizontal = if sneaking {
     collider.sneak_horizontal(position, dx, dz)
@@ -209,8 +205,8 @@ pub fn move_player(
     collider.move_horizontal(position, dx, dz)
   }
   let (x, y, z) = (horizontal[0], horizontal[1], horizontal[2])
-  let min_y = world_min_y.to_double() - 1.0
-  if flying {
+  let min_y = self.world_min_y.to_double() - 1.0
+  if self.flying {
     let (flight_y, _) = collider.move_axis(horizontal, 1, dy)
     return resting_motion([x, flight_y.max(min_y), z])
   }
@@ -220,7 +216,6 @@ pub fn move_player(
     initial_ladder
   }
   // A jump uses support at takeoff; walking off a ledge loses support immediately.
-  let in_water = state is InWater
   let jump_input = input.up && !in_water && !(ladder is Some(Rungs(_, ..)))
   let footing = if jump_input { position } else { horizontal }
   let grounded = sneaking ||
@@ -262,7 +257,10 @@ pub fn move_player(
     None
   }
   let blocked = contact is Some(_) && catch_y.map_or(true, end => end <= resolved_y)
-  let on_ground = (vy < 0.0 && blocked) || (vy == 0.0 && grounded)
+  // A ceiling flush with the head prevents takeoff, including its hunger cost.
+  let pinned = jumped && blocked && resolved_y == y
+  let on_ground = (vy < 0.0 && blocked) || (vy == 0.0 && grounded) ||
+    (pinned && collider.ground_contact(horizontal) is Some(_))
   let next_y = catch_y.map_or(resolved_y, end => end.max(resolved_y))
   let next = [x, next_y.max(min_y), z]
   // Preserve the original height through contact. Reconstructing it from a
@@ -274,7 +272,7 @@ pub fn move_player(
     collider.in_water(next) {
     None
   } else {
-    Some(fall_start_y.unwrap_or(y))
+    Some(self.fall_start_y.unwrap_or(y))
   }
   {
     position: next,
@@ -287,10 +285,10 @@ pub fn move_player(
     },
     on_ground,
     fall_start_y,
-    jumped,
+    jumped: jumped && !pinned,
     pace: if x == position[0] && z == position[2] {
       Idle
-    } else if !sneaking && input.sprinting() {
+    } else if !low_stride && input.sprinting() {
       Sprint
     } else {
       Walk

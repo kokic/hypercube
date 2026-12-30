@@ -89,4 +89,5 @@ pub fn PlayerRuntime::respawn(self : PlayerRuntime, site : SpawnLanding) -> Unit
   self.vitals = Vitals::full()
   self.injury = None
   self.reset_travel()
+  self.refresh_posture()
 }

@@ -1,7 +1,4 @@
 ///|
-pub const PLAYER_EYE_HEIGHT : Double = 1.65
-
-///|
 pub const DEFAULT_RAYCAST_MAX_DISTANCE : Double = 10.0
 
 ///|
@@ -15,11 +12,12 @@ pub fn PlayerRuntime::seated_hip_height(self : PlayerRuntime) -> Double {
 
 ///|
 pub fn PlayerRuntime::eye_height(self : PlayerRuntime) -> Double {
+  let eye = self.body_height() - 0.15
   if self.is_boating() {
     let standing_hip = 12.0 * self.entity_height / 32.0
-    PLAYER_EYE_HEIGHT + self.seated_hip_height() - standing_hip
+    eye + self.seated_hip_height() - standing_hip
   } else {
-    PLAYER_EYE_HEIGHT
+    eye
   }
 }
 

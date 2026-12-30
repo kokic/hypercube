@@ -37,7 +37,8 @@ fn GameRuntime::load_save(
   let radius = if boating {
     @player.SKIFF_RADIUS
   } else {
-    self.player_runtime.entity_radius
+    // A connected block over the player's head can depend on the next column.
+    self.player_runtime.entity_radius + 1.0
   }
   self.chunk_runtime.prepare_collision_columns(pos[0], pos[2], radius)
   guard self.player_runtime.restore(

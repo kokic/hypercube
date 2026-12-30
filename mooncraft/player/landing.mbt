@@ -72,7 +72,7 @@ pub fn PlayerRuntime::camp_landing(
     return Some(site)
   }
   guard prepare_side is Some(prepare) else { return None }
-  let body = self.collider()
+  let body = self.collider(height=self.entity_height)
   // Sweep from the cot centre to catch partitions on either side of the
   // shared edge. A solid cap already covering the centre has no entering
   // face on this path. Ignore the cot frame and bolster, not the cell above.

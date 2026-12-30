@@ -42,7 +42,7 @@ pub fn PlayerRuntime::snapshot(self : PlayerRuntime) -> PlayerSnapshot {
     yaw: self.yaw,
     pitch: self.pitch,
     game_mode: self.inventory.snapshot().game_mode,
-    entity_height: self.entity_height,
+    entity_height: self.body_height(),
     entity_radius: self.entity_radius,
     velocity_y: self.velocity_y,
     on_ground: self.on_ground,

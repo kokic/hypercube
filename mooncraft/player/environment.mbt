@@ -75,52 +75,35 @@ fn is_player_touching_cactus(
 }
 
 ///|
-fn is_head_in_water(
-  chunk_map : @hashmap.HashMap[String, Array[UInt32]],
-  size : Int32,
-  position : Array[Double],
-  entity_height : Double,
-) -> Bool {
-  @level.is_water_at(
-    chunk_map,
-    size,
-    position[0].floor().to_int(),
-    (position[1] + entity_height * 0.9).floor().to_int(),
-    position[2].floor().to_int(),
-  )
-}
-
-///|
-/// Build the hazard and motion context for one survival tick.
-fn collect_vitals_context(
-  chunk_map : @hashmap.HashMap[String, Array[UInt32]],
-  size : Int32,
-  position : Array[Double],
-  entity_height : Double,
-  entity_radius : Double,
-  world_min_y : Int32,
+/// Resolve hazards at the final pose, including any change in headroom.
+fn PlayerRuntime::collect_vitals_context(
+  self : PlayerRuntime,
   game_mode : String,
-  pace : MovementPace,
-  jumped : Bool,
-  on_ground : Bool,
-  fall_distance : Double,
+  motion : PlayerMotion,
 ) -> VitalsContext {
-  let px = position[0]
-  let py = position[1]
-  let pz = position[2]
+  let px = self.position[0]
+  let py = self.position[1]
+  let pz = self.position[2]
+  let height = self.body_height()
   {
     game_mode,
-    pace,
-    jumped,
-    on_ground,
-    fall_distance,
-    head_in_water: is_head_in_water(chunk_map, size, position, entity_height),
+    pace: motion.pace,
+    jumped: motion.jumped,
+    on_ground: motion.on_ground,
+    fall_distance: motion.fall_start_y.map_or(0.0, start_y => start_y - py),
+    head_in_water: @level.is_water_at(
+      self.chunk_map,
+      self.chunk_size,
+      px.floor().to_int(),
+      (py + self.eye_height()).floor().to_int(),
+      pz.floor().to_int(),
+    ),
     in_lava: is_player_in_lava(
-      chunk_map, size, px, py, pz, entity_height, entity_radius,
+      self.chunk_map, self.chunk_size, px, py, pz, height, self.entity_radius,
     ),
     on_cactus: is_player_touching_cactus(
-      chunk_map, size, px, py, pz, entity_height, entity_radius,
+      self.chunk_map, self.chunk_size, px, py, pz, height, self.entity_radius,
     ),
-    below_world: py < world_min_y.to_double(),
+    below_world: py < self.world_min_y.to_double(),
   }
 }

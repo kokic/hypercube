@@ -8,7 +8,7 @@ pub fn PlayerRuntime::interaction(
     self.chunk_map,
     self.chunk_size,
     player_pos=self.position,
-    entity_height=self.entity_height,
+    entity_height=self.body_height(),
     entity_radius=self.entity_radius,
   )
 }

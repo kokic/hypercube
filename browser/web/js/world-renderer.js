@@ -360,13 +360,12 @@ async function renderTestChunk({
   const onMouseDown = (event) => {
     if (!canControl() || document.pointerLockElement !== canvas) return;
     event.preventDefault();
+    if (event.button !== 0 && event.button !== 1 && event.button !== 2) return;
+    // Shift can change eye height between the last movement tick and any raycast.
+    player.applyIntent();
     if (event.button === 1) {
       syncPick(window.mcPickBlock());
-      return;
-    }
-    if (event.button === 0 || event.button === 2) {
-      // A modifier may have changed since the last movement tick.
-      player.applyIntent();
+    } else {
       syncInventorySnapshot(window.mcInteract(event.button === 2, sound.play));
     }
   };

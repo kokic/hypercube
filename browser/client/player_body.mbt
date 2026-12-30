@@ -106,6 +106,21 @@ fn item_mount(
 }
 
 ///|
+/// Include the half-pixel outer skin on the eight-pixel head.
+fn player_head_half(player : @player.PlayerRuntime) -> Double {
+  4.5 * player.entity_height / 32.0
+}
+
+///|
+/// As the head tilts, bend the knees enough to keep its upper corner
+/// inside the crouched body.
+fn crouched_head_height(player : @player.PlayerRuntime) -> Double {
+  let pitch = player.pitch()
+  let crown = player_head_half(player) * (@math.cos(pitch) + @math.sin(pitch).abs())
+  player.body_height() - crown
+}
+
+///|
 fn SceneRenderer::prepare_player(
   self : SceneRenderer,
   game : GameRuntime,
@@ -119,8 +134,15 @@ fn SceneRenderer::prepare_player(
   let gait = if seated { PlayerGait::standing() } else { game.gait }
   let swing = @math.sin(gait.phase) * gait.amplitude
   let scale = player.entity_height / 32.0
+  // Lean from the hips, keeping the neck on the eye ray's vertical axis.
+  let crouching = player.is_crouching()
+  let lean = if crouching { 0.4 } else { 0.0 }
+  let hip_z = -12.0 * @math.sin(lean)
+  let neck = 12.0 * @math.cos(lean)
   let hip = if seated {
     player.seated_hip_height() / scale
+  } else if crouching {
+    crouched_head_height(player) / scale - 4.0 - neck
   } else {
     // The supporting foot is the lower edge of a rotated box, not the
     // projection of its centre. Keep that edge on the collision floor.
@@ -152,7 +174,7 @@ fn SceneRenderer::prepare_player(
     { primitive, model: @camera.mat4_mul(joint, root, joint), texture }
   }
   let mesh = self.mesh
-  let torso = part(mesh.torso, 0.0, 0.0, 0.0, 0.0, 0.0)
+  let torso = part(mesh.torso, 0.0, 0.0, hip_z, lean, 0.0)
   if seated {
     // Reach in towards the lap, with the heels just above the floorboards.
     return [
@@ -160,8 +182,8 @@ fn SceneRenderer::prepare_player(
       part(mesh.head, 0.0, 16.0, 0.0, -player.pitch(), 0.0),
       part(mesh.left_arm, 6.0, 10.0, 0.0, -0.78, -0.22),
       part(mesh.right_arm, -6.0, 10.0, 0.0, -0.78, 0.22),
-      part(mesh.left_leg, 2.0, 0.0, -2.0, -1.29, 0.0),
-      part(mesh.right_leg, -2.0, 0.0, -2.0, -1.29, 0.0),
+      part(mesh.left_leg.straight, 2.0, 0.0, -2.0, -1.29, 0.0),
+      part(mesh.right_leg.straight, -2.0, 0.0, -2.0, -1.29, 0.0),
     ]
   }
   fn draw_equipment(
@@ -193,7 +215,9 @@ fn SceneRenderer::prepare_player(
   } else {
     third_person_arm(game.hand_action, rest, player.pitch())
   }
-  let arm = part(mesh.right_arm, -6.0, 10.0, 0.0, pitch, turn)
+  let shoulder_y = 10.0 * @math.cos(lean)
+  let shoulder_z = -2.0 * @math.sin(lean)
+  let arm = part(mesh.right_arm, -6.0, shoulder_y, shoulder_z, pitch, turn)
   if target is Some(target) {
     let item = hand.item_mesh(target, held_by=game)
     let grip = if guarding {
@@ -211,12 +235,28 @@ fn SceneRenderer::prepare_player(
     }
     draw_equipment(item, arm, grip)
   }
-  [
+  let parts = [
     torso,
-    part(mesh.head, 0.0, 16.0, 0.0, -player.pitch(), gait.turn),
-    part(mesh.left_arm, 6.0, 10.0, 0.0, -0.8 * swing, 0.0),
+    part(mesh.head, 0.0, neck + 4.0, 0.0, -player.pitch(), gait.turn),
+    part(mesh.left_arm, 6.0, shoulder_y, shoulder_z, -0.8 * swing, 0.0),
     arm,
-    part(mesh.left_leg, 2.0, 0.0, 0.0, swing, 0.0),
-    part(mesh.right_leg, -2.0, 0.0, 0.0, -swing, 0.0),
   ]
+  fn add_leg(leg : PlayerLeg, x : Double, stride : Double, lift : Double) -> Unit {
+    guard crouching else {
+      parts.push(part(leg.straight, x, 0.0, 0.0, stride, 0.0))
+      return
+    }
+    // Solve the thigh angle from the height of the supporting sole. The
+    // other foot lifts as it swings forward, without raising the head.
+    let shin = 0.3 + stride
+    let knee = 6.0 * @math.cos(shin) + 2.0 * @math.sin(shin).abs() + lift.max(0.0)
+    let thigh = -@math.acos(((hip - knee) / 6.0).clamp(min=-1.0, max=1.0))
+    let knee_z = hip_z - 6.0 * @math.sin(thigh)
+    parts.push(part(leg.thigh, x, 0.0, hip_z, thigh, 0.0))
+    parts.push(part(leg.shin, x, knee - hip, knee_z, shin, 0.0))
+  }
+  let lift = -@math.cos(gait.phase) * gait.amplitude
+  add_leg(mesh.left_leg, 2.0, swing, lift)
+  add_leg(mesh.right_leg, -2.0, -swing, -lift)
+  parts
 }

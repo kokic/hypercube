@@ -150,7 +150,7 @@ fn GameRuntime::emit_water_particles(
     return
   }
   // A fast fall can finish several cells below the surface in a single step.
-  let eye = pos[1] + @player.PLAYER_EYE_HEIGHT
+  let eye = pos[1] + self.player_runtime.eye_height()
   let radius = player.entity_radius
   guard water_contact(
       self.chunk_runtime,

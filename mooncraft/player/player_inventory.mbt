@@ -16,6 +16,7 @@ pub fn PlayerRuntime::set_game_mode(
     self.held_use = Inactive
   }
   self.apply_mode(snapshot.game_mode)
+  self.refresh_posture()
   snapshot
 }
 
@@ -39,6 +40,7 @@ pub fn PlayerRuntime::toggle_flight(self : PlayerRuntime) -> PlayerSnapshot {
   self.flying = !self.flying
   self.velocity_y = 0.0
   self.fall_start_y = None
+  self.refresh_posture()
   self.snapshot()
 }
 

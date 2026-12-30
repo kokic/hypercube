@@ -117,21 +117,42 @@ fn GameRuntime::follow_player(
     FrontView(travel) => (true, travel)
   }
   let player = self.player_runtime
-  let origin = eye.position
   let yaw = player.yaw()
   let x = @math.cos(yaw)
   let z = @math.sin(yaw)
   let cos_pitch = @math.cos(player.pitch())
   let sin_pitch = eye.direction[1]
+  // Changing stance moves the pivot, not the zoom.
   let height = player.entity_height
   let reach = if front { height * 2.25 } else { height * 3.25 }
   let seated = player.is_boating()
-  let eye_height = player.eye_height()
+  let crouching = player.is_crouching()
+  let body_height = player.body_height()
+  // Include the rider's outstretched legs or the crouching player's hips.
+  let body_radius = if seated {
+    12.0 * height / 32.0
+  } else if crouching {
+    9.0 * height / 32.0
+  } else {
+    player.entity_radius
+  }
+  // The near plane's swept radius can exceed the gap from eyes to ceiling.
+  // Start the crouching boom at head centre, still aiming along the eye ray.
+  let pivot = if crouching {
+    crouched_head_height(player)
+  } else {
+    player.eye_height()
+  }
+  let origin : FixedArray[Double] = if crouching {
+    [eye.position[0], player.position()[1] + pivot, eye.position[2]]
+  } else {
+    eye.position
+  }
   let rise = if front { sin_pitch * reach } else { -sin_pitch * reach }
   // The hull stays visible even when the camera retracts into the rider.
   // Keep the entire sweep above its raised bow, including near-plane corners.
   let vertical = if seated {
-    rise.max(SKIFF_BOW_HEIGHT + clearance - eye_height)
+    rise.max(SKIFF_BOW_HEIGHT + clearance - pivot)
   } else {
     rise
   }
@@ -139,7 +160,7 @@ fn GameRuntime::follow_player(
     (reach * reach - vertical * vertical).max(0.0).sqrt()
   } else {
     // A downward boom must pass outside the legs before it reaches the floor.
-    (cos_pitch * reach).max(-vertical * player.entity_radius * 2.0 / eye_height)
+    (cos_pitch * reach).max(-vertical * body_radius * 2.0 / pivot)
   }
   fn place(
     along : Double,
@@ -167,27 +188,45 @@ fn GameRuntime::follow_player(
   }
 
   // Test near-plane clearance against the body, not the reticle ray.
-  fn clears_body(position : FixedArray[Double]) -> Bool {
-    let dx = position[0] - origin[0]
-    let dz = position[2] - origin[2]
-    let y = position[1] - origin[1] + eye_height
-    // Account for the rider's extended legs, not just the standing torso.
-    let body_radius = if seated { 12.0 * height / 32.0 } else { player.entity_radius }
+  fn clears_body(position : FixedArray[Double], scale~ : Double = 1.0) -> Bool {
+    let dx = (position[0] - origin[0]) * scale
+    let dz = (position[2] - origin[2]) * scale
+    let y = (position[1] - origin[1]) * scale + pivot
     let margin = body_radius + clearance
     dx * dx + dz * dz > margin * margin ||
-    y > height + clearance ||
+    y > body_height + clearance ||
     y < -clearance
   }
 
+  let aim = if seated {
+    @player.SKIFF_RADIUS
+  } else {
+    target_distance.unwrap_or(INTERACTION_DISTANCE)
+  }
+  fn clears_head(position : FixedArray[Double]) -> Bool {
+    // In head space the target lies on the eye axis, inside both side
+    // planes. The ray from the target can only enter through the front.
+    let half = player_head_half(player)
+    let eye_offset = eye.position[1] - origin[1]
+    let depth = aim + eye_offset * sin_pitch
+    guard depth > half else { return false }
+    let dx = position[0] - origin[0]
+    let dy = position[1] - origin[1]
+    let dz = position[2] - origin[2]
+    let forward = dx * x + dz * z
+    let along = forward * cos_pitch + dy * sin_pitch
+    guard along < half else { return true }
+    let t = (depth - half) / (depth - along)
+    let side = dz * x - dx * z
+    let up = dy * cos_pitch - forward * sin_pitch
+    (side * t).abs() > half ||
+    (eye_offset * cos_pitch * (1.0 - t) + up * t).abs() > half
+  }
+
   fn rear_camera(position : FixedArray[Double]) -> (@camera.Camera, Double) {
-    let aim = if seated {
-      @player.SKIFF_RADIUS
-    } else {
-      target_distance.unwrap_or(INTERACTION_DISTANCE)
-    }
-    let dx = origin[0] - position[0] + eye.direction[0] * aim
-    let dy = origin[1] - position[1] + sin_pitch * aim
-    let dz = origin[2] - position[2] + eye.direction[2] * aim
+    let dx = eye.position[0] - position[0] + eye.direction[0] * aim
+    let dy = eye.position[1] - position[1] + sin_pitch * aim
+    let dz = eye.position[2] - position[2] + eye.direction[2] * aim
     let lateral_sq = dx * dx + dz * dz
     let distance = (lateral_sq + dy * dy).sqrt()
     guard distance > 0.0 else { return (eye, 0.0) }
@@ -208,10 +247,12 @@ fn GameRuntime::follow_player(
     // In a corridor, retain the available shoulder clearance at half reach
     // rather than centring the reticle on the back of the head.
     let limit = 0.5
+    // A ceiling that limits lift need not limit sideways travel. Sweep the
+    // crouched shoulder at half width too, letting actual walls stop it.
     let (narrow, swept) = place(
       -horizontal * limit,
       vertical * limit + lift * fraction,
-      side * fraction,
+      side * (if crouching { limit } else { fraction }),
     )
     let travel = swept * limit
     if travel > fraction && (clears_body(narrow) || !clears_body(wide.0)) {
@@ -221,17 +262,37 @@ fn GameRuntime::follow_player(
     }
   }
 
+  fn blocked_target(position : FixedArray[Double]) -> Bool {
+    guard target_distance is Some(_) else { return false }
+    let (camera, distance) = rear_camera(position)
+    self.raycast(camera, distance=distance - 0.0001) is Some(_)
+  }
+
   fn rear_boom() -> (FixedArray[Double], Double) {
     let (position, travel) = shoulder()
-    guard target_distance is Some(_) else { return (position, travel) }
-    let (camera, distance) = rear_camera(position)
-    guard self.raycast(camera, distance=distance - 0.0001) is Some(_) else {
+    let blocked = blocked_target(position)
+    let clipped = !clears_body(position)
+    if crouching && (blocked || clipped || !clears_head(position)) {
+      // A low roof may stop the rising boom almost immediately. Try both
+      // shoulders at head level, widening the viewing angle for close targets.
+      let back = aim.clamp(min=height, max=reach)
+      for side in [height, -height] {
+        let (alternate, swept) = place(-back, 0.0, side)
+        if clears_body(alternate) && clears_head(alternate) &&
+          !blocked_target(alternate) {
+          return (alternate, swept * back / reach)
+        }
+      }
+    }
+    guard blocked || (crouching && clipped) else {
       return (position, travel)
     }
     // An overhang can block the shoulder's sightline but not the eye ray.
     let (center, fraction) = place(-cos_pitch * reach, vertical, 0.0)
-    if clears_body(center) || !clears_body(position) {
+    if clears_body(center) || (clipped && !crouching) {
       (center, fraction)
+    } else if clipped {
+      place(-reach, 0.0, 0.0)
     } else {
       (position, travel)
     }
@@ -240,11 +301,24 @@ fn GameRuntime::follow_player(
   // Choose the route at its collision limit, independently of the previous
   // frame. Otherwise extending the shoulder can repeatedly switch routes.
   let (end, maximum) = if front {
-    place(horizontal, vertical, 0.0)
+    let normal = place(horizontal, vertical, 0.0)
+    if crouching && !clears_body(normal.0) {
+      let level = place(reach, 0.0, 0.0)
+      if clears_body(level.0) { level } else { normal }
+    } else {
+      normal
+    }
   } else {
     rear_boom()
   }
-  let travel = maximum.min(previous + delta * 4.0)
+  let extending = maximum.min(previous + delta * 4.0)
+  let travel = if crouching && extending < maximum &&
+    !clears_body(end, scale=extending / maximum) {
+    // Do not linger inside the model when a blocked boom opens up.
+    maximum
+  } else {
+    extending
+  }
   let position : FixedArray[Double] = if travel < maximum {
     let scale = travel / maximum
     [
@@ -256,9 +330,12 @@ fn GameRuntime::follow_player(
     end
   }
   let camera = if front {
-    // Look back along the boom, including its leg clearance at steep angles.
-    // Travel only scales this vector; even at zero travel its heading is defined.
-    let pitch = @math.atan2(-vertical, horizontal)
+    // Look back along the chosen boom, including a level route under a roof.
+    let pitch = if end[1] == origin[1] && maximum > 0.0 {
+      0.0
+    } else {
+      @math.atan2(-vertical, horizontal)
+    }
     @camera.camera_from_yaw_pitch(position, yaw + @math.PI, pitch)
   } else {
     rear_camera(position).0

@@ -8,11 +8,14 @@ priv struct PlayerCollider {
 }
 
 ///|
-fn PlayerRuntime::collider(self : PlayerRuntime) -> PlayerCollider {
+fn PlayerRuntime::collider(
+  self : PlayerRuntime,
+  height~ : Double = self.body_height(),
+) -> PlayerCollider {
   {
     chunk_map: self.chunk_map,
     size: self.chunk_size,
-    entity_height: self.entity_height,
+    entity_height: height,
     entity_radius: self.entity_radius,
   }
 }
@@ -158,6 +161,20 @@ fn PlayerCollider::first_face(
 }
 
 ///|
+/// Only the band above a crouched body is new space. Touching the ceiling
+/// at full height is clear; touching it at the start prevents expansion.
+fn PlayerCollider::blocks_standing(
+  self : PlayerCollider,
+  pos : Array[Double],
+  crouched_height : Double,
+) -> Bool {
+  let start = body_edge(pos[1], crouched_height)
+  let (_, head) = self.span(pos, 1)
+  head > start && self.first_face(pos, 1, start, head - start, 0.0) is Some(hit) &&
+  hit.face < head
+}
+
+///|
 fn PlayerCollider::ground_contact(
   self : PlayerCollider,
   pos : Array[Double],
@@ -186,7 +203,10 @@ fn PlayerCollider::move_axis(
   guard hit is Some(contact) else { (pos[axis] + delta, None) }
   let eps = 0.0001
   let target = pos[axis] + (contact.face - start)
-  let next = if delta > 0.0 {
+  let next = if axis == 1 && delta > 0.0 && contact.face == start + delta {
+    // An exact fit above a half-step must not leave the feet below its lip.
+    pos[axis] + delta
+  } else if delta > 0.0 {
     (target - eps).max(pos[axis])
   } else if axis == 1 {
     // Feet are the Y origin. A clearance offset here would shorten every fall.

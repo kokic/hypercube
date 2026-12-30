@@ -126,7 +126,7 @@ fn DroppedItem::within_reach(
   let dz = player.position[2] - self.z
   let reach = player.entity_radius + 1.0
   let feet = player.position[1]
-  let head = feet + player.entity_height
+  let head = feet + player.body_height()
   guard dx * dx + dz * dz <= reach * reach &&
     self.y + DROP_SIZE >= feet - 0.5 && self.y <= head + 0.5 else {
     false

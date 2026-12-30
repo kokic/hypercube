@@ -25,7 +25,7 @@ let skiff_barrier : Array[@shape.Box] = [
 /// Reserve standing clearance over the turning envelope so a dismount never
 /// needs to relocate the rider. The bottom of the hull stays in the water cell.
 fn PlayerRuntime::skiff_collider(self : PlayerRuntime) -> PlayerCollider {
-  let body = self.collider()
+  let body = self.collider(height=self.entity_height)
   { ..body, entity_radius: SKIFF_RADIUS, }
 }
 
@@ -74,7 +74,7 @@ fn PlayerRuntime::can_reach_skiff(
   let dx = target[0] - start[0]
   let dz = target[2] - start[2]
   guard dx * dx + dz * dz <= SKIFF_BOARD_REACH * SKIFF_BOARD_REACH &&
-    start[1] + PLAYER_EYE_HEIGHT > target[1] && start[1] <= target[1] + 1.1 else {
+    start[1] + self.eye_height() > target[1] && start[1] <= target[1] + 1.1 else {
     return false
   }
   let body = self.collider()
@@ -187,6 +187,7 @@ fn PlayerRuntime::sit_in_skiff(self : PlayerRuntime) -> Unit {
   self.on_ground = false
   self.pace = Idle
   self.held_use = Boating({ vx: 0.0, vz: 0.0, })
+  self.refresh_posture()
 }
 
 ///|

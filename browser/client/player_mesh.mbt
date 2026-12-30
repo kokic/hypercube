@@ -1,11 +1,25 @@
 ///|
+priv struct PlayerLeg {
+  straight : @gltf.GltfPrimitiveInstance
+  thigh : @gltf.GltfPrimitiveInstance
+  shin : @gltf.GltfPrimitiveInstance
+}
+
+///|
+priv enum SkinSection {
+  Whole
+  Thigh
+  Shin
+}
+
+///|
 priv struct PlayerMesh {
   head : @gltf.GltfPrimitiveInstance
   torso : @gltf.GltfPrimitiveInstance
   left_arm : @gltf.GltfPrimitiveInstance
   right_arm : @gltf.GltfPrimitiveInstance
-  left_leg : @gltf.GltfPrimitiveInstance
-  right_leg : @gltf.GltfPrimitiveInstance
+  left_leg : PlayerLeg
+  right_leg : PlayerLeg
 }
 
 ///|
@@ -16,6 +30,7 @@ fn PlayerMesh::new(renderer : @gltf.GltfRenderer) -> PlayerMesh {
     skin : (Double, Double),
     outer : (Double, Double),
     expansion : Double,
+    section : SkinSection,
   ) -> @gltf.GltfPrimitiveInstance {
     let (width, depth, bottom, top) = shape
     let layers = [(skin, 0.0), (outer, expansion)]
@@ -47,16 +62,28 @@ fn PlayerMesh::new(renderer : @gltf.GltfRenderer) -> PlayerMesh {
       let u1 = u0 + depth
       let u2 = u1 + width
       let u3 = u2 + depth
-      let v1 = v0 + depth
+      let v1 = v0 + depth + (if section is Shin { 6.0 } else { 0.0 })
       let v2 = v1 + (top - bottom)
-      // Outside CCW from the upper left. Both caps put the front edge at v1.
+      // At the bent knee, close each cut with its adjacent row of fabric
+      // rather than repeating the sole or waistband from the skin.
+      let (top_v, top_end) = if section is Shin {
+        (v1, v1 + 1.0)
+      } else {
+        (v0, v1)
+      }
+      let (bottom_v, bottom_end) = if section is Thigh {
+        (v2, v2 - 1.0)
+      } else {
+        (v0 + depth, v0)
+      }
+      // Outside CCW from the upper left.
       let faces = [
         ([0, 4, 5, 1], (-1.0, 0.0, 0.0), u0, v1, u1, v2),
         ([1, 5, 6, 2], (0.0, 0.0, 1.0), u1, v1, u2, v2),
         ([2, 6, 7, 3], (1.0, 0.0, 0.0), u2, v1, u3, v2),
         ([3, 7, 4, 0], (0.0, 0.0, -1.0), u3, v1, u3 + width, v2),
-        ([0, 1, 2, 3], (0.0, 1.0, 0.0), u1, v0, u2, v1),
-        ([5, 4, 7, 6], (0.0, -1.0, 0.0), u2, v1, u2 + width, v0),
+        ([0, 1, 2, 3], (0.0, 1.0, 0.0), u1, top_v, u2, top_end),
+        ([5, 4, 7, 6], (0.0, -1.0, 0.0), u2, bottom_v, u2 + width, bottom_end),
       ]
       for side, face in faces {
         let (quad, (nx, ny, nz), left, upper, right, lower) = face
@@ -91,14 +118,22 @@ fn PlayerMesh::new(renderer : @gltf.GltfRenderer) -> PlayerMesh {
     )
   }
 
+  fn leg(skin : (Double, Double), outer : (Double, Double)) -> PlayerLeg {
+    let half = (4.0, 4.0, -6.0, 0.0)
+    {
+      straight: part((4.0, 4.0, -12.0, 0.0), skin, outer, 0.25, Whole),
+      thigh: part(half, skin, outer, 0.25, Thigh),
+      shin: part(half, skin, outer, 0.25, Shin),
+    }
+  }
+
   let arm = (4.0, 4.0, -10.0, 2.0)
-  let leg = (4.0, 4.0, -12.0, 0.0)
   {
-    head: part((8.0, 8.0, -4.0, 4.0), (0.0, 0.0), (32.0, 0.0), 0.5),
-    torso: part((8.0, 4.0, 0.0, 12.0), (16.0, 16.0), (16.0, 32.0), 0.25),
-    left_arm: part(arm, (32.0, 48.0), (48.0, 48.0), 0.25),
-    right_arm: part(arm, (40.0, 16.0), (40.0, 32.0), 0.25),
-    left_leg: part(leg, (16.0, 48.0), (0.0, 48.0), 0.25),
-    right_leg: part(leg, (0.0, 16.0), (0.0, 32.0), 0.25),
+    head: part((8.0, 8.0, -4.0, 4.0), (0.0, 0.0), (32.0, 0.0), 0.5, Whole),
+    torso: part((8.0, 4.0, 0.0, 12.0), (16.0, 16.0), (16.0, 32.0), 0.25, Whole),
+    left_arm: part(arm, (32.0, 48.0), (48.0, 48.0), 0.25, Whole),
+    right_arm: part(arm, (40.0, 16.0), (40.0, 32.0), 0.25, Whole),
+    left_leg: leg((16.0, 48.0), (0.0, 48.0)),
+    right_leg: leg((0.0, 16.0), (0.0, 32.0)),
   }
 }

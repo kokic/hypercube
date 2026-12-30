@@ -22,6 +22,7 @@ pub struct PlayerRuntime {
   entity_radius : Double
   mut move_intent : MoveInput
   priv mut pace : MovementPace
+  priv mut posture : Posture
   mut yaw_intent : Double
   mut pitch_intent : Double
   mut velocity_y : Double
@@ -71,6 +72,7 @@ pub fn PlayerRuntime::new(
     entity_radius,
     move_intent: idle_move_input(),
     pace: Idle,
+    posture: Standing,
     yaw_intent: 0.0,
     pitch_intent: 0.0,
     velocity_y: 0.0,
@@ -99,7 +101,12 @@ pub fn PlayerRuntime::set_move_intent(
   self : PlayerRuntime,
   intent : MoveInput,
 ) -> Unit {
+  let previous = self.move_intent
   self.move_intent = intent
+  // Mouse actions can apply a changed modifier before the next physics tick.
+  if previous.down != intent.down || (intent.down && previous.up != intent.up) {
+    self.refresh_posture()
+  }
 }
 
 ///|
@@ -134,6 +141,8 @@ pub fn PlayerRuntime::restore(
   if boating {
     guard self.can_resume_skiff() else { return false }
     self.sit_in_skiff()
+  } else {
+    self.refresh_posture()
   }
   true
 }
@@ -149,6 +158,7 @@ pub fn PlayerRuntime::teleport(
   self.position = [x, y, z]
   self.fall_start_y = None
   self.reset_travel()
+  self.refresh_posture()
   self.snapshot()
 }
 
@@ -205,22 +215,8 @@ fn PlayerRuntime::advance_motion(
     }
     self.pack_skiff()
   }
-  move_player(
-    self.chunk_map,
-    self.chunk_size,
-    self.position,
-    self.yaw,
-    self.move_intent,
-    self.speed,
-    delta,
-    self.entity_height,
-    self.entity_radius,
-    self.world_min_y,
-    game_mode,
-    self.velocity_y,
-    self.fall_start_y,
-    self.flying,
-  )
+  self.refresh_posture()
+  self.move_player(game_mode, delta)
 }
 
 ///|
@@ -231,29 +227,21 @@ pub fn PlayerRuntime::tick(self : PlayerRuntime, delta : Double) -> Unit {
   self.pitch_intent = 0.0
   // A dead player stops moving until respawn.
   if self.vitals.dead {
-    self.move_intent = idle_move_input()
+    self.set_move_intent(idle_move_input())
     self.velocity_y = 0.0
     return
   }
   let game_mode = self.inventory.snapshot().game_mode
+  let start = self.position
   let motion = self.advance_motion(game_mode, delta)
   self.pace = motion.pace
   self.position = motion.position
   self.velocity_y = motion.velocity_y
   self.on_ground = motion.on_ground
   self.fall_start_y = if motion.on_ground { None } else { motion.fall_start_y }
-  let ctx = collect_vitals_context(
-    self.chunk_map,
-    self.chunk_size,
-    self.position,
-    self.entity_height,
-    self.entity_radius,
-    self.world_min_y,
-    game_mode,
-    motion.pace,
-    motion.jumped,
-    motion.on_ground,
-    motion.fall_start_y.map_or(0.0, start_y => start_y - self.position[1]),
-  )
+  if (self.is_crouching() || self.move_intent.down) && start != self.position {
+    self.refresh_posture()
+  }
+  let ctx = self.collect_vitals_context(game_mode, motion)
   self.tick_vitals(ctx, delta)
 }
