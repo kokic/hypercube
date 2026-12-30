@@ -64,9 +64,12 @@ function createOutlineBuffer(gpu, bounds = { min: [0, 0, 0], max: [1, 1, 1] }, p
 function createCanvas() {
   const canvas = document.createElement("canvas");
   canvas.tabIndex = 0;
+  // Use the same viewport as the fixed crosshair, outside inline layout and scrolling.
+  canvas.style.position = "fixed";
+  canvas.style.inset = "0";
+  canvas.style.width = "100%";
+  canvas.style.height = "100%";
   document.body.appendChild(canvas);
-  canvas.style.width = "100vw";
-  canvas.style.height = "100vh";
   return canvas;
 }
 

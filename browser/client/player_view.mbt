@@ -207,10 +207,9 @@ fn GameRuntime::follow_player(
     end
   }
   let camera = if front {
-    // Frame the body midpoint at full extension. As the boom retracts,
-    // the focus moves back toward the eyes without flipping the camera.
-    let drop = @player.PLAYER_EYE_HEIGHT - height * 0.5
-    let pitch = @math.atan2(-vertical - drop, horizontal)
+    // Look back along the boom, including its leg clearance at steep angles.
+    // Travel only scales this vector; even at zero travel its heading is defined.
+    let pitch = @math.atan2(-vertical, horizontal)
     @camera.camera_from_yaw_pitch(position, yaw + @math.PI, pitch)
   } else {
     rear_camera(position).0
