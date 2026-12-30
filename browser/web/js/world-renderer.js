@@ -318,7 +318,7 @@ async function renderTestChunk({
     hotbarSize,
     getInventorySnapshot,
     onSelectHotbar: selectHotbarIndex,
-    onSwap: (index) => syncInventorySnapshot(window.mcSwapPlayerInventorySlot(index)),
+    interactStorage: (index, action) => syncInventorySnapshot(window.mcInteractPlayerStorage(index, action)),
     onPickItem: (item) => syncInventorySnapshot(window.mcSetPlayerHotbarSlot(
       getInventorySnapshot().selected_hotbar_index, item.name, item.category,
     )),

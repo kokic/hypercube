@@ -79,16 +79,55 @@ pub fn PlayerRuntime::replace_selected(
 }
 
 ///|
-pub fn PlayerRuntime::swap_inventory_slot(
+pub(all) enum StorageAction {
+  Primary
+  Secondary
+  TakeOne
+}
+
+///|
+pub fn PlayerRuntime::interact_storage(
   self : PlayerRuntime,
   index : StorageIndex,
+  action : StorageAction,
 ) -> Unit {
   let snapshot = self.inventory.snapshot
-  guard in_survival_mode(snapshot.game_mode) && !self.vitals.dead else {
+  guard snapshot.inventory_open &&
+    in_survival_mode(snapshot.game_mode) &&
+    !self.vitals.dead else {
     return
   }
+  let hotbar = snapshot.selected_hotbar_index.value
+  let taking = match action {
+    Primary | Secondary => snapshot.slots[hotbar] is None
+    TakeOne => true
+  }
+  let from = if taking { index.value } else { hotbar }
+  let to = if taking { hotbar } else { index.value }
+  guard snapshot.slots[from] is Some(source) else { return }
   let slots = snapshot.slots.copy()
-  slots.swap(snapshot.selected_hotbar_index.value, index.value)
+  match slots[to] {
+    Some(target) if !source.same_item(target) => {
+      guard action is Primary else { return }
+      slots.swap(from, to)
+    }
+    destination => {
+      let count = destination.map_or(0, stack => stack.count)
+      let requested = match action {
+        Primary => source.count
+        Secondary if taking => (source.count + 1) / 2
+        Secondary | TakeOne => 1
+      }
+      let moved = requested.min(source.stack_limit() - count)
+      guard moved > 0 else { return }
+      slots[to] = Some({ ..source, count: count + moved, })
+      slots[from] = if moved == source.count {
+        None
+      } else {
+        Some({ ..source, count: source.count - moved, })
+      }
+    }
+  }
   self.inventory.snapshot = { ..snapshot, slots, }
 }
 

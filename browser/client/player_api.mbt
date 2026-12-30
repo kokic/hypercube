@@ -7,6 +7,16 @@ fn slot_index(value : Double) -> Int32? {
 }
 
 ///|
+fn storage_action(tag : String) -> @player.StorageAction? {
+  match tag {
+    "primary" => Some(@player.StorageAction::Primary)
+    "secondary" => Some(@player.StorageAction::Secondary)
+    "take-one" => Some(@player.StorageAction::TakeOne)
+    _ => None
+  }
+}
+
+///|
 /// Player input, hotbar, and inventory state.
 fn register_player_api(game : GameRuntime) -> Unit {
   @ffi.cast_global_set("mcCollectInventoryItems", () => inventory_items)
@@ -33,9 +43,10 @@ fn register_player_api(game : GameRuntime) -> Unit {
     }
     game.inventory_view()
   })
-  @ffi.cast_global_set("mcSwapPlayerInventorySlot", (value : Double) => {
-    if slot_index(value).bind(@player.StorageIndex::parse) is Some(index) {
-      game.player_runtime.swap_inventory_slot(index)
+  @ffi.cast_global_set("mcInteractPlayerStorage", (value : Double, tag : String) => {
+    if slot_index(value).bind(@player.StorageIndex::parse) is Some(index) &&
+      storage_action(tag) is Some(action) {
+      game.player_runtime.interact_storage(index, action)
     }
     game.inventory_view()
   })

@@ -9,7 +9,7 @@ function createInventoryUI({
   hotbarSize,
   getInventorySnapshot,
   onSelectHotbar,
-  onSwap,
+  interactStorage,
   onPickItem,
   onToggle,
   canToggle,
@@ -30,10 +30,12 @@ function createInventoryUI({
         font: 12px monospace;
         user-select: none;
         --gap: 6px;
+        --hint-height: 0px;
         --size: min(52px,
           (100vw - 50px) / (var(--columns) + 2) - var(--gap),
-          (100vh - 80px) / var(--rows) - var(--gap));
+          (100vh - 80px - var(--hint-height)) / var(--rows) - var(--gap));
       }
+      .mc-inventory.survival { --hint-height: 3lh; }
       .mc-inventory[hidden] { display: none; }
       .mc-inventory .panel {
         position: relative;
@@ -116,7 +118,11 @@ function createInventoryUI({
     <div class="panel">
       <div class="name"></div>
       <div class="slots"></div>
-      <div class="hint">Select a hotbar slot, then a slot below to swap stacks.</div>
+      <div class="hint">
+        Select a hotbar slot. Left-click below to move or swap.<br>
+        Matching stacks merge into storage. Shift+left-click: take one.<br>
+        Right-click: store one. Empty hotbar slot? Take half (rounded up).
+      </div>
       <button type="button" aria-label="Close inventory">X</button>
     </div>
   `;
@@ -142,8 +148,14 @@ function createInventoryUI({
     nameLabel.style.left = `${cell.offsetLeft + cell.offsetWidth / 2}px`;
   };
 
-  const activate = (index) => {
+  const activate = (index, action) => {
     const snapshot = getInventorySnapshot();
+    if (snapshot.game_mode === "survival" && index >= hotbarSize) {
+      moveCursor(index);
+      interactStorage(index, action);
+      return;
+    }
+    if (action === "secondary") return;
     if (snapshot.game_mode === "creative") {
       const item = creativeItems[index];
       if (!item) return;
@@ -151,8 +163,7 @@ function createInventoryUI({
       onPickItem(item);
     } else if (snapshot.game_mode === "survival") {
       moveCursor(index);
-      if (index < hotbarSize) onSelectHotbar(index);
-      else onSwap(index);
+      onSelectHotbar(index);
     }
   };
 
@@ -169,7 +180,22 @@ function createInventoryUI({
       const canvas = document.createElement("canvas");
       canvas.width = canvas.height = ICON_DEFAULT_CANVAS_SIZE;
       cell.appendChild(canvas);
-      cell.addEventListener("click", () => activate(index));
+      cell.addEventListener("click", (event) => {
+        if (event.button !== 0) return;
+        event.stopPropagation();
+        activate(index, event.shiftKey ? "take-one" : "primary");
+      });
+      cell.addEventListener("auxclick", (event) => {
+        if (event.button !== 2 || event.shiftKey) return;
+        event.preventDefault();
+        event.stopPropagation();
+        activate(index, "secondary");
+      });
+      cell.addEventListener("contextmenu", (event) => {
+        if (index < hotbarSize || getInventorySnapshot().game_mode !== "survival") return;
+        event.preventDefault();
+        event.stopPropagation();
+      });
       grid.appendChild(cell);
       slots.push({ cell, canvas });
     }
@@ -239,7 +265,7 @@ function createInventoryUI({
         case "ArrowDown": step(0, 1); break;
         case "Enter":
         case "NumpadEnter":
-          if (!event.repeat) activate(cursor);
+          if (!event.repeat) activate(cursor, "primary");
           break;
         default: return;
       }
