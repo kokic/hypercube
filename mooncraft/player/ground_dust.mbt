@@ -91,12 +91,7 @@ pub fn GroundDustTrail::observe(
   let previous = self.distance
   self.distance = 0.0
   guard continuous && player.on_ground && !player.vitals.dead else { return }
-  let collider = PlayerCollider::{
-    chunk_map: player.chunk_map,
-    size: player.chunk_size,
-    entity_height: player.entity_height,
-    entity_radius: player.entity_radius,
-  }
+  let collider = player.collider()
   let end = player.position
   if start[1] > end[1] {
     if fall_speed >= 3.0 &&

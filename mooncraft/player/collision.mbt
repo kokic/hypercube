@@ -8,6 +8,16 @@ priv struct PlayerCollider {
 }
 
 ///|
+fn PlayerRuntime::collider(self : PlayerRuntime) -> PlayerCollider {
+  {
+    chunk_map: self.chunk_map,
+    size: self.chunk_size,
+    entity_height: self.entity_height,
+    entity_radius: self.entity_radius,
+  }
+}
+
+///|
 /// Ground contact tolerance in blocks.
 const GROUND_PROBE_TOLERANCE : Double = 0.05
 

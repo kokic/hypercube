@@ -248,7 +248,9 @@ fn GameRuntime::interact(self : GameRuntime, secondary : Bool) -> Unit {
   self.mining = Released
   let selected = inventory.held_item()
   let target = self.raycast(self.player_camera(), held=selected)
-  if target is Some(hit) {
+  // A blocked placement must not fall through to activating its support.
+  let sneak_place = selected is Some(KnownBlock(_)) && self.player_runtime.is_sneaking()
+  if !sneak_place && target is Some(hit) {
     let pos = hit.block
     if inventory.game_mode == "survival" && @block.is_camp_cot(hit.internal_id) {
       if self.world.world_type() is @level.WorldType::Design {

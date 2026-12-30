@@ -83,6 +83,43 @@ pub fn PlayerRuntime::collision_radius(
 }
 
 ///|
+priv enum MovementState {
+  Normal
+  InWater
+  Sneaking
+}
+
+///|
+fn PlayerCollider::movement_state(
+  self : PlayerCollider,
+  position : Array[Double],
+  input : MoveInput,
+  game_mode : String,
+  velocity_y : Double,
+  flying : Bool,
+) -> MovementState {
+  if self.in_water(position) {
+    InWater
+  } else if input.down && !input.up && !flying && game_mode != "spectator" &&
+    velocity_y == 0.0 && self.ground_contact(position) is Some(_) {
+    Sneaking
+  } else {
+    Normal
+  }
+}
+
+///|
+pub fn PlayerRuntime::is_sneaking(self : PlayerRuntime) -> Bool {
+  self.collider().movement_state(
+    self.position,
+    self.move_intent,
+    self.inventory.snapshot().game_mode,
+    self.velocity_y,
+    self.flying,
+  ) is Sneaking
+}
+
+///|
 /// Move the player with collision resolution for solid blocks, applying
 /// gravity and jumping for non-spectator game modes.
 pub fn move_player(
@@ -110,15 +147,11 @@ pub fn move_player(
   }
   let forward = [@math.cos(yaw), 0.0, @math.sin(yaw)]
   let right = [-forward[2], 0.0, forward[0]]
-  let in_water = collider.in_water(position)
-  let sneaking = input.down && !input.up && !flying && !in_water &&
-    game_mode != "spectator" && velocity_y == 0.0 &&
-    collider.ground_contact(position) is Some(_)
-  let velocity = if sneaking {
-    speed * delta * 0.3
-  } else {
-    let stride = input.stride(speed, delta)
-    if in_water { stride * 0.45 } else { stride }
+  let state = collider.movement_state(position, input, game_mode, velocity_y, flying)
+  let velocity = match state {
+    Normal => input.stride(speed, delta)
+    InWater => input.stride(speed, delta) * 0.45
+    Sneaking => speed * delta * 0.3
   }
   let mut dx = 0.0
   let mut dz = 0.0
@@ -149,6 +182,7 @@ pub fn move_player(
   if game_mode == "spectator" {
     return resting_motion([position[0] + dx, y + dy, position[2] + dz])
   }
+  let sneaking = state is Sneaking
   let horizontal = if sneaking {
     collider.sneak_horizontal(position, dx, dz)
   } else {
@@ -161,6 +195,7 @@ pub fn move_player(
     return resting_motion([x, flight_y.max(min_y), z])
   }
   // A jump uses support at takeoff; walking off a ledge loses support immediately.
+  let in_water = state is InWater
   let jump_input = input.up && !in_water
   let footing = if jump_input { position } else { horizontal }
   let grounded = sneaking ||

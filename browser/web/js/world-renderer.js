@@ -395,6 +395,8 @@ async function renderTestChunk({
     if (!canControl() || document.pointerLockElement !== canvas) return;
     event.preventDefault();
     if (event.button === 0 || event.button === 2) {
+      // A modifier may have changed since the last movement tick.
+      player.applyIntent();
       syncInventorySnapshot(window.mcInteract(event.button === 2));
     }
   };

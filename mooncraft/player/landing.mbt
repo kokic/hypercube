@@ -21,12 +21,7 @@ fn PlayerRuntime::support_height(
   self : PlayerRuntime,
   pos : @schema.BlockPos,
 ) -> Double? {
-  let body = PlayerCollider::{
-    chunk_map: self.chunk_map,
-    size: self.chunk_size,
-    entity_height: self.entity_height,
-    entity_radius: self.entity_radius,
-  }
+  let body = self.collider()
   let top = pos.y.to_double() + 1.0
   let center = [pos.x.to_double() + 0.5, top, pos.z.to_double() + 0.5]
   // Use the same footprint and contact face that stop a falling player.
