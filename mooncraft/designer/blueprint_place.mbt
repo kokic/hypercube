@@ -31,14 +31,19 @@ fn transform_offset(
 ///|
 /// Slabs encode the occupied half and torches the supporting side, not a facing.
 /// Only the four horizontal states participate in the signed direction mapping.
-fn remap_state(
-  block : @block.Block,
-  state : UInt32,
-  quarters : Int32,
-  mirror : Bool,
-) -> UInt32 {
+fn remap_state(block : @block.Block, quarters : Int32, mirror : Bool) -> UInt32 {
+  let state = block.state
   let (pos_x, neg_x, pos_z, neg_z) = match block.facing {
-    @block.Facing::Horizontal => (0U, 1U, 2U, 3U)
+    @block.Facing::Horizontal => {
+      fn state_for(direction : @genus.HorizontalFacing) -> UInt32 {
+        match block.shape {
+          FenceGate(gate) => gate.state(direction~)
+          _ => direction.state()
+        }
+      }
+
+      (state_for(PosX), state_for(NegX), state_for(PosZ), state_for(NegZ))
+    }
     @block.Facing::Six => (0U, 1U, 4U, 5U)
     @block.Facing::Axis =>
       return match (quarters, state) {
@@ -103,7 +108,7 @@ pub fn place_blueprint(
       variant.state == state else {
       return Err("Invalid blueprint block: \{entry}")
     }
-    let state = remap_state(block, state, quarters, mirror)
+    let state = remap_state(variant, quarters, mirror)
     ids[idx] = Some(block.internal_id(state~))
   }
   for y in 0..<bp.height() {

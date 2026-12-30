@@ -2,4 +2,5 @@ import {
   "moonbitlang/core/string",
   "moonbitlang/core/json",
   "kokic/mooncraft/block",
+  "kokic/mooncraft/block/genus",
 }

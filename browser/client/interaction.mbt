@@ -232,6 +232,24 @@ fn GameRuntime::interact(self : GameRuntime, secondary : Bool) -> Unit {
       }
       Unavailable => ()
     }
+    if @block.toggled_fence_gate(hit.internal_id) is Some(id) {
+      let player = self.player_runtime
+      guard @block.can_place_block(
+        id,
+        player.position(),
+        player.entity_height,
+        player.entity_radius,
+        pos.x,
+        pos.y,
+        pos.z,
+      ) else {
+        return
+      }
+      if self.chunk_runtime.set_block(pos.x, pos.y, pos.z, id) {
+        self.start_hand_action(Tool, inventory)
+      }
+      return
+    }
   }
   if self.player_runtime.try_eat_selected() {
     self.start_hand_action(Eat, inventory)

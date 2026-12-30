@@ -1,5 +1,20 @@
 ///|
-pub type HorizontalFacing
+pub(all) enum HorizontalFacing {
+  PosX
+  NegX
+  PosZ
+  NegZ
+}
+
+///|
+pub fn HorizontalFacing::state(self : HorizontalFacing) -> UInt32 {
+  match self {
+    PosX => 0
+    NegX => 1
+    PosZ => 2
+    NegZ => 3
+  }
+}
 
 ///|
 /// Horizontal facing states:
@@ -25,17 +40,18 @@ pub fn HorizontalFacing::state_from_player(
   let bz = place_wz.to_double() + 0.5
   let dx = player_pos[0] - bx
   let dz = player_pos[2] - bz
-  if dx.abs() >= dz.abs() {
+  let direction : HorizontalFacing = if dx.abs() >= dz.abs() {
     if dx >= 0.0 {
-      0
+      PosX
     } else {
-      1
+      NegX
     }
   } else if dz >= 0.0 {
-    2
+    PosZ
   } else {
-    3
+    NegZ
   }
+  direction.state()
 }
 
 ///|

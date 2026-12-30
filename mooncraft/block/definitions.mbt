@@ -228,6 +228,7 @@ pub let blocks : Array[Block] = [
   ),
   ..create_berry_bush_group(),
   Block::create("barrel", ["barrel_top", "barrel_bottom", "barrel_side"]),
+  ..create_fence_gate_group("oak_fence_gate", ["classic/oak_planks"]),
 
   // glTF model block (demo): geometry is baked from ./assets/models/zombie.gltf
   // into the chunk mesh. "zombie" packs at its native 64x32 resolution in the
@@ -347,6 +348,29 @@ fn create_facing_group(
       ]
     Facing::None => [create_facing(base, 0, faces, facing, id, shape~)]
   }
+}
+
+///|
+fn create_fence_gate_group(
+  base : String,
+  faces : FixedArray[String],
+) -> Array[Block] {
+  let id = alloc_block_id()
+  @genus.fence_gates.map(gate => {
+    let state = gate.state()
+    Block::unsafe_create_with_specified_id(
+      gate.unique_name(base),
+      faces,
+      id,
+      state~,
+      shape=FenceGate(gate),
+      facing=Horizontal,
+      category=if state == 0 { @item.Block } else { @item.None },
+      occlusion_cull=false,
+      same_block_cull=false,
+      opacity=0,
+    )
+  })
 }
 
 ///|

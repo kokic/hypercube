@@ -6,6 +6,7 @@ pub enum Shape {
   GrassPath
   Slab
   VerticalSlab
+  FenceGate(@genus.FenceGate)
   Liquid
   Cactus
   Torch
