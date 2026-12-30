@@ -45,7 +45,6 @@ function createInventoryUI({
   textures,
   creativeItems,
   columns,
-  rows,
   hotbarSize,
   getInventorySnapshot,
   onSelectHotbar,
@@ -68,7 +67,9 @@ function createInventoryUI({
         inset: 0;
         z-index: 8;
         display: grid;
-        place-items: center;
+        align-items: safe center;
+        justify-items: center;
+        overflow-y: auto;
         background: rgba(0, 0, 0, 0.6);
         color: #fff;
         font: 12px monospace;
@@ -78,14 +79,11 @@ function createInventoryUI({
         --side-columns: 2;
         --size: min(52px,
           (100vw - 50px) / (var(--columns) + var(--side-columns)) - var(--gap),
-          max(var(--min-size, 0px), (100vh - 80px - var(--hint-height)) / var(--rows) - var(--gap)));
+          max(18px, (100vh - 80px - var(--hint-height)) / var(--rows) - var(--gap)));
       }
       .mc-inventory.survival {
         --side-columns: 0;
-        --min-size: 18px;
         --hint-height: calc(3lh + 40px);
-        align-items: safe center;
-        overflow-y: auto;
       }
       .mc-inventory[hidden] { display: none; }
       .mc-inventory .panel {
@@ -327,6 +325,7 @@ function createInventoryUI({
   // The cursor can inspect storage without changing the active hotbar slot.
   let cursor = 0;
   const slots = [];
+  const creativeSlotCount = Math.ceil(creativeItems.length / columns) * columns;
   const itemCount = (snapshot) => snapshot.game_mode === "creative"
     ? creativeItems.length : snapshot.inventory_slots.length + (snapshot.container?.slots.length ?? 0);
   const itemAt = (snapshot, index) => {
@@ -359,7 +358,7 @@ function createInventoryUI({
   };
 
   let crafting = false;
-  const canScrollInventory = () => host.classList.contains("survival") && host.scrollHeight > host.clientHeight;
+  const canScrollInventory = () => host.scrollHeight > host.clientHeight;
   const navigateTo = (index) => {
     moveCursor(index);
     if (!crafting && canScrollInventory()) {
@@ -486,7 +485,7 @@ function createInventoryUI({
       Boolean(previous.container?.furnace) !== Boolean(snapshot.container?.furnace);
     const creative = snapshot.game_mode === "creative";
     if (!opening && creative) return;
-    const count = creative ? columns * rows : itemCount(snapshot);
+    const count = creative ? creativeSlotCount : itemCount(snapshot);
     if (opening) {
       showCrafting(false);
       layout(snapshot, count);
@@ -509,7 +508,7 @@ function createInventoryUI({
     if (crafting && stacksChanged) syncRecipes();
     const selected = snapshot.selected_hotbar_index;
     if (creative) {
-      moveCursor(cursor < creativeItems.length ? cursor : 0);
+      navigateTo(cursor < creativeItems.length ? cursor : 0);
     } else if (opening || previous.selected_hotbar_index !== selected) {
       if (!opening) slots[previous.selected_hotbar_index].cell.classList.remove("selected");
       slots[selected].cell.classList.add("selected");

@@ -334,7 +334,6 @@ async function renderTestChunk({
     textures,
     creativeItems,
     columns: window.mcInventoryGridX,
-    rows: window.mcInventoryGridY,
     hotbarSize,
     getInventorySnapshot,
     onSelectHotbar: selectHotbarIndex,
