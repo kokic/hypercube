@@ -74,7 +74,7 @@ pub fn BlockInteraction::set_block_id(
       return None
     }
     let above = @geometry.FaceName::PosY.neighbor(pos)
-    if current != @schema.AIR_ID && !@block.supports_door(id) &&
+    if current != @schema.AIR_ID && !@block.has_full_horizontal_face(id, PosY) &&
       self.world.contains_y(above.y) {
       guard self.block_at(above) is Some(block) &&
         !(@block.door_pair(block) is Some({ is_upper: false, .. })) else {

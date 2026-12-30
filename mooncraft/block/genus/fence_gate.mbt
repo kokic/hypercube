@@ -91,8 +91,8 @@ pub fn fence_gate_boxes(state : UInt32) -> Array[@shape.Box] {
 }
 
 ///|
-pub let fence_gate_model : @shape.Model = wood_model(
+pub let fence_gate_model : @shape.Model = box_model(
   gate_parts.map(boxes => {
-    boxes.map(box => { box, texture: PosX, shade: 1.0F })
+    boxes.map(box => { box, texture: PosX, shade: 1.0F, uv: None })
   }),
 )

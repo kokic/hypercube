@@ -1,15 +1,24 @@
 ///|
-priv struct WoodPart {
+priv struct BoxPart {
   box : @shape.Box
   texture : @shape.FaceName
   shade : Float
+  uv : @shape.UvRect?
+}
+
+///|
+fn part_bounds(parts : Array[BoxPart]) -> Array[@shape.Box] {
+  parts.map(part => part.box)
 }
 
 ///|
 /// Project in cell coordinates in the same winding as FaceGeom::corners_at.
-fn wood_uv(box : @shape.Box, face : @shape.FaceName) -> @shape.UvRect {
-  let lo = box.min
-  let hi = box.max
+fn BoxPart::face_uv(self : BoxPart, face : @shape.FaceName) -> @shape.UvRect {
+  if self.uv is Some(rect) {
+    return rect
+  }
+  let lo = self.box.min
+  let hi = self.box.max
   match face {
     PosX => (lo[2], 1.0F - lo[1], hi[2], 1.0F - hi[1])
     NegX => (1.0F - hi[2], 1.0F - lo[1], 1.0F - lo[2], 1.0F - hi[1])
@@ -21,10 +30,10 @@ fn wood_uv(box : @shape.Box, face : @shape.FaceName) -> @shape.UvRect {
 }
 
 ///|
-fn wood_model(variants : Array[Array[WoodPart]]) -> @shape.Model {
+fn box_model(variants : Array[Array[BoxPart]]) -> @shape.Model {
   fn each_face(
     state : UInt32,
-    visit : (WoodPart, @shape.FaceGeom, Float) -> Unit,
+    visit : (BoxPart, @shape.FaceGeom, Float) -> Unit,
   ) -> Unit {
     for part in variants[state.reinterpret_as_int()] {
       for face in @shape.faces {
@@ -55,7 +64,7 @@ fn wood_model(variants : Array[Array[WoodPart]]) -> @shape.Model {
           d,
           face.normal,
           layer,
-          wood_uv(box, face.name),
+          part.face_uv(face.name),
           false,
           shade,
         )

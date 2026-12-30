@@ -41,7 +41,11 @@ pub(all) enum BlockEditError {
   Unloaded
   OccupiedContainer
   Door(DoorEditError)
+  UnsupportedLantern
 }
+
+///|
+pub const LANTERN_SUPPORT_HINT : String = "A lantern needs a full supporting face on the floor or ceiling"
 
 ///|
 pub const OCCUPIED_CONTAINER_HINT : String = "Empty the container first and let hot furnaces cool down"
@@ -53,8 +57,12 @@ pub fn ChunkRuntime::apply_block_writes(
   replace_canvas~ : Bool = false,
 ) -> Result[Unit, BlockEditError] {
   let reset = replace_canvas && (self.world.kind is Design)
-  let doors = DoorWrites::{ halves: Map([]), supports: Map([]), }
-  self.commit_block_writes(writes, Some(doors), reset~)
+  let structures = StructureWrites::{
+    halves: Map([]),
+    attachments: Map([]),
+    supports: Map([]),
+  }
+  self.commit_block_writes(writes, Some(structures), reset~)
 }
 
 ///|
@@ -65,7 +73,7 @@ pub fn ChunkRuntime::apply_block_writes(
 fn ChunkRuntime::commit_block_writes(
   self : ChunkRuntime,
   writes : Array[BlockWrite],
-  doors : DoorWrites?,
+  structures : StructureWrites?,
   reset~ : Bool = false,
 ) -> Result[Unit, BlockEditError] {
   let removed = if reset { self.edits.containers.copy() } else { Map([]) }
@@ -82,12 +90,12 @@ fn ChunkRuntime::commit_block_writes(
         removed.remove(block_edit_key(x, y, z))
       }
     }
-    if doors is Some(plan) && plan.record(self, write, current, reset) is Err(error) {
+    if structures is Some(plan) && plan.record(self, write, current, reset) is Err(error) {
       return Err(error)
     }
   }
   guard removed.is_empty() else { return Err(OccupiedContainer) }
-  if doors is Some(plan) && plan.resolve(self, writes, reset) is Err(error) {
+  if structures is Some(plan) && plan.resolve(self, writes, reset) is Err(error) {
     return Err(error)
   }
   let interaction = self.block_interaction()

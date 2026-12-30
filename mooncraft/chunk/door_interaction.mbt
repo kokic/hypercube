@@ -35,7 +35,8 @@ pub fn ChunkRuntime::edit_door(
   let writes : Array[BlockWrite] = []
   match edit {
     Install(actor) | Toggle(actor) => {
-      guard at(y - 1) is Some(support) && @block.supports_door(support) else {
+      guard at(y - 1) is Some(support) &&
+        @block.has_full_horizontal_face(support, PosY) else {
         return false
       }
       let next = if edit is Toggle(_) { door.toggled() } else { door }

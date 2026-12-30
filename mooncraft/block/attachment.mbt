@@ -12,12 +12,43 @@ pub fn is_grass(name : @schema.UniqueID) -> Bool {
 }
 
 ///|
+/// The normal points from the supporting block towards the lantern.
+pub fn Block::lantern_support_face(self : Block) -> @shape.FaceName? {
+  guard self.shape is Lantern else { None }
+  if self.state == 1 { Some(NegY) } else { Some(PosY) }
+}
+
+///|
+pub fn lantern_support_face(id : @schema.InternalID) -> @shape.FaceName? {
+  lookup_by_internal_id(id).bind(Block::lantern_support_face)
+}
+
+///|
+/// One collision box must cover the whole shared plane, including on a slab.
+pub fn has_full_horizontal_face(
+  id : @schema.InternalID,
+  face : @shape.FaceName,
+) -> Bool {
+  guard face is (PosY | NegY) && lookup_by_internal_id(id) is Some(block) else {
+    false
+  }
+  block.collision_boxes().any(box => {
+    let flush = if face is PosY { box.max[1] == 1.0F } else { box.min[1] == 0.0F }
+    flush && box.min[0] == 0.0F && box.max[0] == 1.0F &&
+    box.min[2] == 0.0F && box.max[2] == 1.0F
+  })
+}
+
+///|
 /// The face points from the support voxel into the placement voxel.
 pub fn Block::can_place_on(
   self : Block,
   support_id : UInt32,
   face : @shape.FaceName,
 ) -> Bool {
+  if self.shape is Lantern {
+    return has_full_horizontal_face(support_id, face)
+  }
   if self.shape is Plant(_) {
     return face is PosY &&
       lookup_by_internal_id(support_id) is Some(soil) &&

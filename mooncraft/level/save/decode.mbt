@@ -30,6 +30,9 @@ pub fn decode_save_payload(text : String) -> SavePayload? {
     }
     let container_blocks : Map[String, @block.Block] = Map([])
     let doors : Map[String, @block.DoorPair] = Map([])
+    let lanterns : Map[String, @schema.UniqueID] = Map([])
+    let lantern_supports : Map[String, Array[@geometry.FaceName]] = Map([])
+    let { world_type, height, .. } = world
     for delta in payload.block_deltas {
       // Restoring an unknown block state would silently replace it with air.
       guard @block.lookup_by_name(delta.id) is Some(block) else { return None }
@@ -38,21 +41,42 @@ pub fn decode_save_payload(text : String) -> SavePayload? {
         guard !doors.contains(key) else { return None }
         doors[key] = door
       }
+      if block.lantern_support_face() is Some(face) {
+        let { x, y, z, .. } = delta
+        let key = block_key(x, y, z)
+        let support_y = if face is PosY { y - 1 } else { y + 1 }
+        guard !lanterns.contains(key) &&
+          world_type.can_edit_block(x, y, z, height~) &&
+          world_type.can_edit_block(x, support_y, z, height~) else {
+          return None
+        }
+        lanterns[key] = block.name
+        // The same voxel can carry a lantern on each of its two faces.
+        lantern_supports.get_or_init(block_key(x, support_y, z), () => []).push(face)
+      }
       if block.container_kind() is Some(_) {
         let key = block_key(delta.x, delta.y, delta.z)
         guard !container_blocks.contains(key) else { return None }
         container_blocks[key] = block
       }
     }
-    // Doors and containers only occur as edits. A conflicting override or
-    // one in chunk padding would make the structure or inventory unreachable.
-    if !container_blocks.is_empty() || !doors.is_empty() {
-      let { world_type, height, .. } = world
+    // Supports may be generated terrain, but explicit overrides must agree
+    // with the structures they support regardless of the order of the edits.
+    if !container_blocks.is_empty() || !doors.is_empty() || !lanterns.is_empty() {
       for delta in payload.block_deltas {
         let { x, y, z, .. } = delta
         let key = block_key(x, y, z)
         if container_blocks.get(key) is Some(block) {
           guard delta.id == block.name && world_type.can_edit_block(x, y, z, height~) else {
+            return None
+          }
+        }
+        if lanterns.get(key) is Some(name) && name != delta.id {
+          return None
+        }
+        if lantern_supports.get(key) is Some(faces) {
+          let id = @block.name_to_internal_id(delta.id)
+          guard faces.all(face => @block.has_full_horizontal_face(id, face)) else {
             return None
           }
         }
@@ -69,7 +93,8 @@ pub fn decode_save_payload(text : String) -> SavePayload? {
           }
         }
         if doors.get(block_key(x, y + 1, z)) is Some({ is_upper: false, .. }) {
-          guard @block.supports_door(@block.name_to_internal_id(delta.id)) else {
+          let id = @block.name_to_internal_id(delta.id)
+          guard @block.has_full_horizontal_face(id, PosY) else {
             return None
           }
         }

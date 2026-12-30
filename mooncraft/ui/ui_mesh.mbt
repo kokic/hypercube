@@ -20,8 +20,13 @@ pub fn build_ui_item_mesh(
   registry : @block.RenderRegistry,
   internal_id : UInt32,
 ) -> @mesh.MeshData {
-  guard @block.door_pair(internal_id) is Some(door) else {
+  let definition = @block.lookup_by_internal_id(internal_id)
+  guard definition is Some(block) && block.door_pair() is Some(door) else {
     let mesh = @mesh.build_chunk_mesh(registry, [internal_id], b"", 1)
+    if definition is Some({ shape: Lantern, .. }) {
+      // Centre the housing rather than the handle on the hand and slot pivot.
+      return center_item_mesh(mesh, 0.5F, 5.0F / 16, 0.5F, 1.25F)
+    }
     return center_item_mesh(mesh, 0.5F, 0.5F, 0.5F, 1)
   }
   // One column in a 2³ chunk. The grip follows the leaf, not the cell

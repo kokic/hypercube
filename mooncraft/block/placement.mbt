@@ -11,6 +11,7 @@ pub fn Block::placed_id(
       @genus.Slab::state_from_placement(face, click)
     VerticalSlab if self.state != @genus.VERTICAL_SLAB_DOUBLE_STATE =>
       @genus.VerticalSlab::state_from_placement(face, click)
+    Lantern => if face is NegY { 1U } else { 0U }
     shape if shape.is_torch() => @genus.Torch::state_from_face(face)
     _ => self.facing_state(face, pos, player_pos)
   }

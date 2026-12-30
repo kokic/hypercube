@@ -73,7 +73,7 @@ fn build_item_block(
     Six => @genus.SixFacing::state_from_face(PosY)
     _ => definition.state
   }
-  if definition.shape is (FenceGate(_) | Door(_) | CampCot) {
+  if definition.shape is (FenceGate(_) | Door(_) | CampCot | Lantern) {
     // Use the centred multi-part model shared by the hotbar and inventory.
     return @ui.build_ui_item_mesh(
       @block.render_registry,

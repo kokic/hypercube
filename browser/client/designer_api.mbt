@@ -106,6 +106,9 @@ fn GameRuntime::load_blueprint_into_world(
     if design && id == @schema.AIR_ID {
       return Err("Invalid blueprint air block")
     }
+    if @block.lantern_support_face(id) is Some(_) && !actor.fits(id, x, y, z) {
+      return Err("Move out of the lantern's way first")
+    }
     if @block.door_pair(id) is Some(_) && !actor.fits(id, x, y, z) {
       return Err("Move out of the doorway first")
     }
@@ -117,6 +120,7 @@ fn GameRuntime::load_blueprint_into_world(
     Err(Unloaded) => Err("Blueprint extends into unloaded chunks")
     Err(OccupiedContainer) => Err(@chunk.OCCUPIED_CONTAINER_HINT)
     Err(Door(error)) => Err(error.to_string())
+    Err(UnsupportedLantern) => Err(@chunk.LANTERN_SUPPORT_HINT)
   }
 }
 

@@ -64,8 +64,8 @@ fn Door::point(self : Door, depth : Float, across : Float) -> (Float, Float) {
 }
 
 ///|
-fn Door::parts(self : Door) -> Array[WoodPart] {
-  let parts : Array[WoodPart] = []
+fn Door::parts(self : Door) -> Array[BoxPart] {
+  let parts : Array[BoxPart] = []
   fn part(
     front : Float,
     back : Float,
@@ -81,7 +81,7 @@ fn Door::parts(self : Door) -> Array[WoodPart] {
       min: [x0.min(x1), bottom / 16, z0.min(z1)],
       max: [x0.max(x1), top / 16, z0.max(z1)],
     }
-    parts.push({ box, texture: PosX, shade, })
+    parts.push({ box, texture: PosX, shade, uv: None })
   }
 
   fn panel(start : Float, end : Float, bottom : Float, top : Float) -> Unit {
@@ -102,12 +102,10 @@ fn Door::parts(self : Door) -> Array[WoodPart] {
 }
 
 ///|
-let door_parts : Array[Array[WoodPart]] = doors.map(Door::parts)
+let door_parts : Array[Array[BoxPart]] = doors.map(Door::parts)
 
 ///|
-let door_bounds : Array[Array[@shape.Box]] = door_parts.map(parts => {
-  parts.map(part => part.box)
-})
+let door_bounds : Array[Array[@shape.Box]] = door_parts.map(part_bounds)
 
 ///|
 pub fn door_boxes(state : UInt32) -> Array[@shape.Box] {
@@ -115,4 +113,4 @@ pub fn door_boxes(state : UInt32) -> Array[@shape.Box] {
 }
 
 ///|
-pub let door_model : @shape.Model = wood_model(door_parts)
+pub let door_model : @shape.Model = box_model(door_parts)

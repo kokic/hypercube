@@ -248,6 +248,7 @@ pub let blocks : Array[Block] = [
     facing=Horizontal,
     shape=CampCot,
   ),
+  ..create_lantern_group(),
 
   // glTF model block (demo): geometry is baked from ./assets/models/zombie.gltf
   // into the chunk mesh. "zombie" packs at its native 64x32 resolution in the
@@ -261,6 +262,23 @@ pub let blocks : Array[Block] = [
   //   alpha_mode=AlphaMode::Cutout,
   // ),
 ]
+
+///|
+fn create_lantern_group() -> Array[Block] {
+  let lantern = Block::create(
+    "lantern",
+    ["torch", "gold_block", "furnace_top"],
+    shape=Lantern,
+    occlusion_cull=false,
+    same_block_cull=false,
+    opacity=0,
+    luminance=15,
+  )
+  [
+    lantern,
+    { ..lantern, name: "lantern:hanging", state: 1, category: @item.None },
+  ]
+}
 
 ///|
 fn create_torch(

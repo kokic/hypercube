@@ -1,8 +1,8 @@
 ///|
 /// The foot faces the player. Keep the raised bolster outside the centred
 /// player's footprint so their feet rest on the fabric in every orientation.
-fn camp_cot_parts(direction : HorizontalFacing) -> Array[WoodPart] {
-  let parts : Array[WoodPart] = []
+fn camp_cot_parts(direction : HorizontalFacing) -> Array[BoxPart] {
+  let parts : Array[BoxPart] = []
   fn part(
     x0 : Float,
     x1 : Float,
@@ -23,7 +23,7 @@ fn camp_cot_parts(direction : HorizontalFacing) -> Array[WoodPart] {
       min: [x0 / 16, y0 / 16, z0 / 16],
       max: [x1 / 16, y1 / 16, z1 / 16],
     }
-    parts.push({ box, texture, shade, })
+    parts.push({ box, texture, shade, uv: None })
   }
 
   // Material slots: side = oak frame, top = fabric, bottom = bolster.
@@ -39,14 +39,12 @@ fn camp_cot_parts(direction : HorizontalFacing) -> Array[WoodPart] {
 }
 
 ///|
-let cot_parts : Array[Array[WoodPart]] = [
+let cot_parts : Array[Array[BoxPart]] = [
   HorizontalFacing::PosX, NegX, PosZ, NegZ,
 ].map(camp_cot_parts)
 
 ///|
-let cot_bounds : Array[Array[@shape.Box]] = cot_parts.map(parts => {
-  parts.map(part => part.box)
-})
+let cot_bounds : Array[Array[@shape.Box]] = cot_parts.map(part_bounds)
 
 ///|
 pub fn camp_cot_boxes(state : UInt32) -> Array[@shape.Box] {
@@ -54,4 +52,4 @@ pub fn camp_cot_boxes(state : UInt32) -> Array[@shape.Box] {
 }
 
 ///|
-pub let camp_cot_model : @shape.Model = wood_model(cot_parts)
+pub let camp_cot_model : @shape.Model = box_model(cot_parts)

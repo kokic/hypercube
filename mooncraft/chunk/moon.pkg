@@ -1,5 +1,6 @@
 import {
   "kokic/cubical/voxel/storage",
+  "kokic/cubical/voxel/geometry",
   "moonbitlang/core/hashmap",
   "moonbitlang/core/hashset",
   "moonbitlang/core/int",

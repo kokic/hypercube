@@ -49,13 +49,3 @@ pub fn DoorPair::toggled(self : DoorPair) -> DoorPair {
     is_open: !panel.is_open,
   })
 }
-
-///|
-/// The whole sill rests on the top plane, including on an upper slab.
-pub fn supports_door(id : @schema.InternalID) -> Bool {
-  guard lookup_by_internal_id(id) is Some(block) else { false }
-  block.collision_boxes().any(box => {
-    box.max[1] == 1.0F && box.min[0] == 0.0F && box.max[0] == 1.0F &&
-    box.min[2] == 0.0F && box.max[2] == 1.0F
-  })
-}

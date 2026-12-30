@@ -13,6 +13,7 @@ priv suberror CommandError {
   UnloadedRegion
   OccupiedContainer
   Door(@chunk.DoorEditError)
+  UnsupportedLantern
   NoBlockInSight
   UnloadedStructure
   UnloadedTerrain
@@ -37,6 +38,7 @@ impl Show for CommandError with fn to_string(self) {
     UnloadedRegion => "Region extends into an unloaded chunk"
     OccupiedContainer => @chunk.OCCUPIED_CONTAINER_HINT
     Door(error) => error.to_string()
+    UnsupportedLantern => @chunk.LANTERN_SUPPORT_HINT
     NoBlockInSight => "No block in sight"
     UnloadedStructure =>
       "Structure extends outside the editable area or into an unloaded chunk"

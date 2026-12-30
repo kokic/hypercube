@@ -164,6 +164,16 @@ let camp_cot_profile : BlockProfile = {
 }
 
 ///|
+let lantern_profile : BlockProfile = {
+  model: @genus.lantern_model,
+  collision_boxes: @genus.lantern_boxes,
+  raycast_boxes: @genus.lantern_boxes,
+  outline_boxes: @genus.lantern_boxes,
+  selectable: true,
+  raycast_mode: RaycastMode::Bounds,
+}
+
+///|
 fn torch_profile(model : @shape.Model) -> BlockProfile {
   {
     model,
@@ -227,6 +237,7 @@ fn profile_by_block(block : Block) -> BlockProfile {
     Shape::FenceGate(_) => fence_gate_profile
     Shape::Door(_) => door_profile
     Shape::CampCot => camp_cot_profile
+    Shape::Lantern => lantern_profile
     Shape::Liquid => liquid_profile
     Shape::Cactus => cactus_profile
     Shape::Plant(BerryShoot) =>

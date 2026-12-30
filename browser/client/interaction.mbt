@@ -140,16 +140,27 @@ fn GameRuntime::apply_use_action(
         self.spawn_drop(stack, wx, wy, wz)
       }
       self.emit_block_debris(id, wx, wy, wz)
-      if above is Some(above) &&
-        @block.lookup_by_internal_id(above) is Some(plant) &&
-        plant.shape is Plant(_) && plant.can_place_on(id, PosY) {
-        let detached = self.chunk_runtime.set_block(wx, wy + 1, wz, @schema.AIR_ID)
-        if detached &&
-          drop is Some(_) &&
-          @block.harvest(above) is Some((item, count)) {
-          let stack = @player.InventoryStack::new(item.name, item.category, count~)
-          self.spawn_drop(stack, wx, wy + 1, wz)
+      fn detach(y : Int32, attached : @schema.InternalID) -> Unit {
+        let pos = @schema.BlockPos(wx, y, wz)
+        guard self.change_block(self.player_interaction(), pos, @schema.AIR_ID) else {
+          return
         }
+        guard drop is Some(_) && @block.harvest(attached) is Some((item, count)) else {
+          return
+        }
+        let stack = @player.InventoryStack::new(item.name, item.category, count~)
+        self.spawn_drop(stack, wx, y, wz)
+      }
+
+      if above is Some(above) &&
+        @block.lookup_by_internal_id(above) is Some(block) &&
+        (block.lantern_support_face() is Some(PosY) ||
+          (block.shape is Plant(_) && block.can_place_on(id, PosY))) {
+        detach(wy + 1, above)
+      }
+      if @level.get_block_id(map, size, wx, wy - 1, wz) is Some(below) &&
+        @block.lantern_support_face(below) is Some(NegY) {
+        detach(wy - 1, below)
       }
       true
     }

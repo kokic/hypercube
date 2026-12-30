@@ -9,6 +9,7 @@ pub enum Shape {
   FenceGate(@genus.FenceGate)
   Door(@genus.Door)
   CampCot
+  Lantern
   Liquid
   Cactus
   Torch
