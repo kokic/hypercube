@@ -59,17 +59,17 @@ pub fn HorizontalFacing::unique_name(base : String, state : UInt32) -> String {
 
 ///|
 /// Infer horizontal facing from player X/Z relative to placed block center.
-pub fn HorizontalFacing::state_from_player(
+pub fn HorizontalFacing::from_player(
   player_pos : Array[Double],
   place_wx : Int32,
   place_wz : Int32,
-) -> UInt32 {
-  guard player_pos.length() >= 3 else { 0 }
+) -> HorizontalFacing {
+  guard player_pos.length() >= 3 else { PosX }
   let bx = place_wx.to_double() + 0.5
   let bz = place_wz.to_double() + 0.5
   let dx = player_pos[0] - bx
   let dz = player_pos[2] - bz
-  let direction : HorizontalFacing = if dx.abs() >= dz.abs() {
+  if dx.abs() >= dz.abs() {
     if dx >= 0.0 {
       PosX
     } else {
@@ -80,7 +80,6 @@ pub fn HorizontalFacing::state_from_player(
   } else {
     NegZ
   }
-  direction.state()
 }
 
 ///|

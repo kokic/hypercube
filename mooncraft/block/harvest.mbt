@@ -112,7 +112,7 @@ fn mining_time(
         Torch | RedstoneTorch | RedstoneTorchClassic => Fixed(0.16, Timber)
         Cactus => Fixed(0.4, Soft)
         Door(_) | Fence | FenceGate(_) | Trapdoor(_) | CampCot | Ladder(_) |
-        Stairs | Waymark(_) => Wood
+        Stairs(_) | Waymark(_) => Wood
         _ => Fixed(1.2, Hard)
       }
   }

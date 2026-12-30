@@ -25,7 +25,14 @@ pub fn Block::placed_id(
 ) -> @schema.InternalID? {
   let state = match self.shape {
     Slab if self.state != @genus.SLAB_DOUBLE_STATE =>
-      @genus.Slab::state_from_placement(face, click)
+      if @genus.place_top_half(face, click.1) { 1U } else { 0U }
+    Stairs(_) => {
+      let stair = @genus.Stair::{
+        direction: @genus.HorizontalFacing::from_player(player_pos, pos.x, pos.z),
+        is_inverted: @genus.place_top_half(face, click.1),
+      }
+      stair.state()
+    }
     VerticalSlab if self.state != @genus.VERTICAL_SLAB_DOUBLE_STATE =>
       @genus.VerticalSlab::state_from_placement(face, click)
     Lantern => {

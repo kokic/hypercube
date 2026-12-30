@@ -124,8 +124,8 @@ fn Block::covers_face(
   // must not carry another fixture even if a collision box reaches the edge.
   guard !(self.shape is (Ladder(_) | Trapdoor(_) | Waymark(_))) else { false }
   // Both tiers meet on the back of a stair. Neither box alone spans it.
-  if self.shape is Stairs &&
-    @genus.HorizontalFacing::source_face_for_world_face(face, self.state) is NegX {
+  if self.shape is Stairs(stair) &&
+    @genus.opposite_face_name(stair.direction.face()).index() == face.index() {
     return true
   }
   let (x, y, z) = face.normal()

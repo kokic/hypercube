@@ -33,7 +33,7 @@ fn Block::facing_state(
     Axis => face.axis_index().reinterpret_as_uint()
     Six => @genus.SixFacing::state_from_face(face)
     Horizontal =>
-      @genus.HorizontalFacing::state_from_player(player_pos, pos.x, pos.z)
+      @genus.HorizontalFacing::from_player(player_pos, pos.x, pos.z).state()
     None => self.state
   }
 }

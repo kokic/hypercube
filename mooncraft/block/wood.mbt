@@ -91,12 +91,22 @@ fn WoodFamily::create_planks(self : WoodFamily) -> Block {
 
 ///|
 fn WoodFamily::create_stairs(self : WoodFamily) -> Array[Block] {
-  create_facing_group(
-    self.stairs,
-    [self.texture],
-    facing=Horizontal,
-    shape=Stairs,
-  )
+  let id = alloc_block_id()
+  @genus.stairs.map(stair => {
+    let state = stair.state()
+    Block::unsafe_create_with_specified_id(
+      stair.unique_name(self.stairs),
+      [self.texture],
+      id,
+      state~,
+      shape=Stairs(stair),
+      facing=Horizontal,
+      category=if state == 0 { @item.Block } else { @item.None },
+      occlusion_cull=false,
+      same_block_cull=false,
+      opacity=0,
+    )
+  })
 }
 
 ///|

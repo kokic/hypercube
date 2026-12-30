@@ -34,6 +34,7 @@ fn transform_offset(
 fn remap_state(block : @block.Block, quarters : Int32, mirror : Bool) -> UInt32 {
   let state = match block.shape {
     Door(door) => door.direction.state()
+    Stairs(stair) => stair.direction.state()
     FenceGate(panel) | Trapdoor(panel) => panel.direction.state()
     _ => block.state
   }
@@ -84,6 +85,7 @@ fn remap_state(block : @block.Block, quarters : Int32, mirror : Bool) -> UInt32 
       turned.state()
     }
     FenceGate(panel) | Trapdoor(panel) => panel.state(direction~)
+    Stairs(stair) => stair.state(direction~)
     _ =>
       match direction {
         PosX => pos_x

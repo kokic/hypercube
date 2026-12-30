@@ -55,17 +55,13 @@ fn slab_face_box(
 }
 
 ///|
-/// The half the placed slab takes is decided like vanilla: a block's top face
-/// gets the bottom half, its underside gets the top half, and side faces pick
-/// the half from the click height.
-pub fn Slab::state_from_placement(
-  face : @shape.FaceName,
-  click : (Float, Float, Float),
-) -> UInt32 {
+/// Slabs and stairs place their full-width half against the hit face.
+/// A hit exactly on the side's midline belongs to the lower half.
+pub fn place_top_half(face : @shape.FaceName, click_y : Float) -> Bool {
   match face {
-    @shape.FaceName::PosY => 0
-    @shape.FaceName::NegY => 1
-    _ => if click.1 > 0.5F { 1 } else { 0 }
+    PosY => false
+    NegY => true
+    _ => click_y > SLAB_MAX_Y
   }
 }
 

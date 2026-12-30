@@ -7,7 +7,7 @@ pub fn Block::is_connected(self : Block) -> Bool {
 fn Block::is_wall(self : Block, from_post : @shape.FaceName) -> Bool {
   match self.shape {
     Cube => !(self.material is TintedLeaf)
-    Slab | VerticalSlab | Stairs =>
+    Slab | VerticalSlab | Stairs(_) =>
       self.covers_face(@genus.opposite_face_name(from_post), wall_footprint)
     _ => false
   }

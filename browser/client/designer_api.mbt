@@ -109,7 +109,7 @@ fn GameRuntime::load_blueprint_into_world(
       Lantern => "Move out of the lantern's way first"
       Ladder(_) => "Move out of the ladder's way first"
       Trapdoor(_) => "Move clear of the trapdoor first"
-      Stairs => "Move clear of the stairs first"
+      Stairs(_) => "Move clear of the stairs first"
       Door(_) => "Move out of the doorway first"
       Fence | FenceGate(_) => "Move clear of the fence first"
       Pane => "Move clear of the glass pane first"

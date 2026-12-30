@@ -6,7 +6,7 @@ pub enum Shape {
   GrassPath
   Slab
   VerticalSlab
-  Stairs
+  Stairs(@genus.Stair)
   Fence
   Pane
   FenceGate(@genus.HingedPanel)

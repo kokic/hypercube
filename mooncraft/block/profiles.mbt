@@ -300,7 +300,7 @@ fn profile_by_block(block : Block) -> BlockProfile {
     Shape::GrassPath => grass_path_profile
     Shape::Slab => slab_profile
     Shape::VerticalSlab => vertical_slab_profile
-    Shape::Stairs => stairs_profile
+    Shape::Stairs(_) => stairs_profile
     Shape::Fence => fence_profile
     Shape::Pane => pane_profile
     Shape::FenceGate(_) => fence_gate_profile
