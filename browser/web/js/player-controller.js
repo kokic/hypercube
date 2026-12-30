@@ -8,9 +8,11 @@ function createPlayerController({
   const readSnapshot = window.mcPlayerSnapshot;
   const setMoveIntent = window.mcSetPlayerMoveIntent;
   const addLookIntent = window.mcAddPlayerLookIntent;
+  const stopMining = window.mcStopMining;
   if (typeof readSnapshot !== "function" ||
     typeof setMoveIntent !== "function" ||
-    typeof addLookIntent !== "function") {
+    typeof addLookIntent !== "function" ||
+    typeof stopMining !== "function") {
     throw new Error("MoonBit player runtime is unavailable");
   }
 
@@ -72,12 +74,17 @@ function createPlayerController({
     );
   };
 
+  const onMouseUp = (event) => {
+    if (event.button === 0) stopMining();
+  };
+
   const onClick = () => {
     canvas.requestPointerLock();
   };
 
   const applyIntent = (active = true) => {
     if (!active) {
+      stopMining();
       keys.clear();
       isRun = false;
       lastWUpTime = -Infinity;
@@ -116,6 +123,7 @@ function createPlayerController({
   window.addEventListener("keydown", onPerspectiveKey, { capture: true });
   window.addEventListener("keydown", onKeyDown);
   window.addEventListener("keyup", onKeyUp);
+  window.addEventListener("mouseup", onMouseUp);
   window.addEventListener("blur", releaseInput);
   document.addEventListener("pointerlockchange", onPointerLockChange);
   document.addEventListener("visibilitychange", onVisibilityChange);
@@ -128,6 +136,7 @@ function createPlayerController({
     window.removeEventListener("keydown", onPerspectiveKey, { capture: true });
     window.removeEventListener("keydown", onKeyDown);
     window.removeEventListener("keyup", onKeyUp);
+    window.removeEventListener("mouseup", onMouseUp);
     window.removeEventListener("blur", releaseInput);
     document.removeEventListener("pointerlockchange", onPointerLockChange);
     document.removeEventListener("visibilitychange", onVisibilityChange);

@@ -22,6 +22,9 @@ fn register_world_api(game : GameRuntime) -> Unit {
   @ffi.cast_global_set("mcPlayerView", (delta : Double, clearance : Double) => {
     game.player_view(delta, clearance)
   })
+  @ffi.cast_global_set("mcStopMining", () => {
+    game.mining = Released
+  })
   @ffi.cast_global_set("mcInteract", (secondary : Bool) => {
     game.interact(secondary)
   })

@@ -59,6 +59,47 @@ fn GameRuntime::debris_sampler(
 }
 
 ///|
+fn GameRuntime::emit_mining_chips(
+  self : GameRuntime,
+  hit : @level.RaycastResult,
+) -> Unit {
+  let pos = hit.block
+  guard @block.lookup_by_internal_id(hit.internal_id) is Some(block) &&
+    @shape.FaceName::from_adjacent_blocks(pos, hit.prev.cast_to()) is Some(face) else {
+    return
+  }
+  let sample = self.debris_sampler(block, pos[0], pos[2])
+  let (nx, ny, nz) = face.normal()
+  let (u, v, w) = hit.click
+  let x = pos[0].to_double() + u.to_double() + nx.to_double() * 0.035
+  let y = pos[1].to_double() + v.to_double() + ny.to_double() * 0.035
+  let z = pos[2].to_double() + w.to_double() + nz.to_double() * 0.035
+  let gravity = 14.0
+  for _ in 0..<4 {
+    let kick = 1.35 + debris_random.double() * 0.6
+    fn velocity(normal : Int32, lift : Double) -> Double {
+      if normal == 0 {
+        lift + (debris_random.double() - 0.5) * 2.4
+      } else {
+        normal.to_double() * kick
+      }
+    }
+    emit_particle(
+      x,
+      y,
+      z,
+      velocity(nx, 0.0),
+      velocity(ny, 0.8),
+      velocity(nz, 0.0),
+      gravity,
+      2.0 * kick / gravity,
+      0.035 + debris_random.double() * 0.03,
+      sample(),
+    )
+  }
+}
+
+///|
 fn GameRuntime::emit_block_debris(
   self : GameRuntime,
   id : UInt32,

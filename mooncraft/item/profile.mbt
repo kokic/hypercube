@@ -1,6 +1,7 @@
 ///|
 pub(all) struct ItemProfile {
   food : Food?
+  digs_loose_blocks : Bool
   use_action : (ItemStack, Array[Int32]) -> UseAction
   use_on_action : (
     ItemStack,
@@ -44,6 +45,7 @@ fn generic_use_on_action(
 ///|
 let generic_profile : ItemProfile = {
   food: None,
+  digs_loose_blocks: false,
   use_action: generic_use_action,
   use_on_action: generic_use_on_action,
   include_liquid: false,
@@ -52,6 +54,7 @@ let generic_profile : ItemProfile = {
 ///|
 let shovel_profile : ItemProfile = {
   ..generic_profile,
+  digs_loose_blocks: true,
   use_on_action: shovel_use_on,
 }
 

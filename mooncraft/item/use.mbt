@@ -4,7 +4,6 @@ pub fn use_item(
   block : Array[Int32],
 ) -> UseAction {
   guard block.length() >= 3 else { UseAction::None }
-  // Tool speed and durability are not modeled yet.
   match target {
     Some(KnownItem(item)) => item.use_action(ItemStack::from_item(item), block)
     Some(KnownBlock(_)) | None =>

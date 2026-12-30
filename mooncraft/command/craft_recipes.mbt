@@ -15,6 +15,10 @@ let craft_recipes : Map[String, CraftRecipe] = {
   }
   add(block("classic.oak_log", 1), block("oak_planks", 3))
   add(
+    block("classic.iron_ore", 1),
+    @player.InventoryStack::new("iron_shovel", @item.Item),
+  )
+  add(
     block("classic.iron_ore", 2),
     @player.InventoryStack::new("bucket", @item.Item),
   )

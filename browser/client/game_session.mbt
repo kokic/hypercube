@@ -40,6 +40,7 @@ fn GameRuntime::new(
     dropped_items: [],
     gait: PlayerGait::standing(),
     hand_action: None,
+    mining: Released,
     ground_dust: @player.GroundDustTrail::new(),
     precipitation: PrecipitationBatch::new(),
     mob_runtime,

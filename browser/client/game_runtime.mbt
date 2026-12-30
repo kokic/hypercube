@@ -23,6 +23,7 @@ fn GameRuntime::tick(
   if self.hand_action is Some(action) {
     self.hand_action = action.advance(self.player_runtime, delta)
   }
+  self.mining = self.advance_mining(delta)
   self.emit_water_particles(before, fall_speed, player, delta)
   let sunlight = Sunlight::at(self.world.day_ticks())
   self.emit_vegetation_particles(player.position, previous_tick, sunlight)

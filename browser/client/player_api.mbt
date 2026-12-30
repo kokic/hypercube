@@ -38,7 +38,9 @@ fn register_player_api(game : GameRuntime) -> Unit {
     ignore(game.player_runtime.toggle_flight())
   })
   @ffi.cast_global_set("mcSelectPlayerHotbar", (value : Double) => {
-    if slot_index(value).bind(@player.HotbarIndex::parse) is Some(index) {
+    if slot_index(value).bind(@player.HotbarIndex::parse) is Some(index) &&
+      index.value != game.player_runtime.inventory_snapshot().selected_hotbar_index.value {
+      game.mining = Released
       game.player_runtime.select_hotbar(index)
     }
     game.inventory_view()

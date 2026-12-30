@@ -23,6 +23,7 @@ pub struct GameRuntime {
   priv mut dropped_items : Array[@player.DroppedItem]
   priv mut gait : PlayerGait
   priv mut hand_action : HandAction?
+  priv mut mining : Mining
   priv ground_dust : @player.GroundDustTrail
   priv precipitation : PrecipitationBatch
   mob_runtime : @mob.MobRuntime

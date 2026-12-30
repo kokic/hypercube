@@ -83,32 +83,47 @@ fn GameRuntime::apply_use_on_action(
 }
 
 ///|
-/// Resolve the held item, target and all resulting world changes in one place.
+fn GameRuntime::break_target(
+  self : GameRuntime,
+  hit : @level.RaycastResult,
+  inventory : @player.PlayerInventorySnapshot,
+) -> Unit {
+  let action = @item.use_item(inventory.held_item(), hit.block)
+  guard !self.apply_use_action(action).is_empty() else { return }
+  if inventory.game_mode == "creative" {
+    self.start_hand_action(Strike, inventory)
+  }
+  self.chunk_runtime.mark_block_changed(
+    hit.block[0],
+    hit.block[1],
+    hit.block[2],
+  )
+}
+
+///|
 fn GameRuntime::interact(self : GameRuntime, secondary : Bool) -> Unit {
   let inventory = self.player_runtime.inventory_snapshot()
-  guard !self.player_runtime.vitals().dead && inventory.game_mode != "spectator" else {
+  guard !self.player_runtime.vitals().dead &&
+    !inventory.inventory_open &&
+    inventory.game_mode != "spectator" else {
     return
   }
-  let selected = inventory.held_item()
-  let camera = self.player_camera()
   if !secondary {
-    guard self.raycast(camera) is Some(hit) else { return }
-    let keys = self.apply_use_action(@item.use_item(selected, hit.block))
-    if !keys.is_empty() {
-      self.start_hand_action(Strike, inventory)
-      self.chunk_runtime.mark_block_changed(
-        hit.block[0],
-        hit.block[1],
-        hit.block[2],
-      )
+    if inventory.game_mode == "survival" {
+      self.mining = self.mine_target(inventory, None, 0.0)
+    } else if self.raycast(self.player_camera()) is Some(hit) {
+      self.break_target(hit, inventory)
     }
     return
   }
+  self.mining = Released
   if self.player_runtime.try_eat_selected() {
     self.start_hand_action(Eat, inventory)
     return
   }
-  guard self.raycast(camera, held=selected) is Some(hit) && !hit.prev.is_null() else {
+  let selected = inventory.held_item()
+  guard self.raycast(self.player_camera(), held=selected) is Some(hit) &&
+    !hit.prev.is_null() else {
     return
   }
   let previous : Array[Int32] = hit.prev.cast_to()
