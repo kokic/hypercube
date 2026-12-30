@@ -1,45 +1,80 @@
 ///|
-fn WildlifeView::woodhen_block(
-  self : WildlifeView,
-  node : PathNode,
-  dy : Int32,
-) -> UInt32? {
+fn WildlifeView::woodhen_floor(self : WildlifeView, node : PathNode) -> UInt32? {
   @level.get_block_id(
     self.terrain.chunk_map,
     self.terrain.chunk_size,
     node.wx,
-    node.wy + dy,
+    node.wy - 1,
     node.wz,
   )
 }
 
 ///|
-fn WildlifeView::woodhen_perch(self : WildlifeView, node : PathNode) -> Bool {
-  guard self.woodhen_block(node, 0) == Some(@schema.AIR_ID) &&
-    self.woodhen_block(node, -1) is Some(id) &&
-    @block.lookup_by_internal_id(id) is Some(floor) else {
+// Each leg is axis-aligned. Sweep the folded wings (half a block wide)
+// from the current position so closing a gate behind a bird cannot block it.
+fn WildlifeView::woodhen_clear(
+  self : WildlifeView,
+  start : @entity.EntityPosition,
+  end : @entity.EntityPosition,
+) -> Bool {
+  let min_x = start.x.min(end.x) - 0.25
+  let max_x = start.x.max(end.x) + 0.25
+  let min_y = start.y.min(end.y)
+  let max_y = start.y.max(end.y) + 1.0
+  let min_z = start.z.min(end.z) - 0.25
+  let max_z = start.z.max(end.z) + 0.25
+  let terrain = self.terrain
+  for x in min_x.floor().to_int()..<max_x.ceil().to_int() {
+    for y in min_y.floor().to_int()..<max_y.ceil().to_int() {
+      for z in min_z.floor().to_int()..<max_z.ceil().to_int() {
+        guard @level.get_block_id(terrain.chunk_map, terrain.chunk_size, x, y, z)
+          is Some(id) else { return false }
+        if id == @schema.AIR_ID { continue }
+        guard @block.lookup_by_internal_id(id) is Some(block) &&
+          !(block.shape is Liquid) else { return false }
+        for box in block.collision_boxes() {
+          if x.to_double() + box.min[0].to_double() < max_x &&
+            x.to_double() + box.max[0].to_double() > min_x &&
+            y.to_double() + box.min[1].to_double() < max_y &&
+            y.to_double() + box.max[1].to_double() > min_y &&
+            z.to_double() + box.min[2].to_double() < max_z &&
+            z.to_double() + box.max[2].to_double() > min_z {
+            return false
+          }
+        }
+      }
+    }
+  }
+  true
+}
+
+///|
+fn WildlifeView::woodhen_perch(
+  self : WildlifeView,
+  node : PathNode,
+  from~ : @entity.EntityPosition = node.position(),
+) -> Bool {
+  guard self.woodhen_floor(node) is Some(id) &&
+    @block.lookup_by_internal_id(id) is Some(floor) &&
+    floor.name is ("grass" | "dirt" | "sand" | "clay" | "classic.gravel" | "stone") else {
     return false
   }
-  match floor.name {
-    "grass" | "dirt" | "sand" | "clay" | "classic.gravel" | "stone" => true
-    _ => false
+  let target = node.position()
+  if from.y == target.y {
+    return self.woodhen_clear(from, target)
   }
+  let corner = from.step_corner(target)
+  self.woodhen_clear(from, corner) && self.woodhen_clear(corner, target)
 }
 
 ///|
 fn WildlifeView::woodhen_passage(
   self : WildlifeView,
-  start : PathNode,
+  from : @entity.EntityPosition,
   goal : PathNode,
 ) -> Bool {
-  guard self.woodhen_perch(goal) &&
-    self.terrain.has_rendered_section(goal.wx, goal.wy - 1, goal.wz) else {
-    return false
-  }
-  guard start.wy != goal.wy else { return true }
-  // EntityRuntime crosses at the higher elevation, directly over the lower cell.
-  let low = if start.wy < goal.wy { start } else { goal }
-  self.woodhen_block(low, 1) == Some(@schema.AIR_ID)
+  self.woodhen_perch(goal, from~) &&
+  self.terrain.has_rendered_section(goal.wx, goal.wy - 1, goal.wz)
 }
 
 ///|
@@ -60,7 +95,7 @@ fn WildlifeView::woodhen_neighbor(
       wy: start.wy + dy,
       wz: start.wz + dz,
     }
-    if self.woodhen_passage(start, goal) {
+    if self.woodhen_passage(start.position(), goal) {
       return Some(goal)
     }
   }
@@ -145,12 +180,12 @@ fn WoodhenBrain::tick(
   view : WildlifeView,
   runtime : @entity.EntityRuntime,
   id : String,
+  pos : @entity.EntityPosition,
   delta : Double,
 ) -> Bool {
   if self.activity is Stepping(goal) {
     if runtime.is_moving(id) {
-      return view.woodhen_perch(self.perch) &&
-        view.woodhen_passage(self.perch, goal)
+      return view.woodhen_passage(pos, goal)
     }
     self.perch = goal
     // Favor short pauses but let the longer rests reach the idle wing flutter.

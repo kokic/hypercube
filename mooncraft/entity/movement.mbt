@@ -96,7 +96,7 @@ fn EntityPosition::lerp(
 }
 
 ///|
-fn EntityPosition::step_corner(
+pub fn EntityPosition::step_corner(
   self : EntityPosition,
   target : EntityPosition,
 ) -> EntityPosition {

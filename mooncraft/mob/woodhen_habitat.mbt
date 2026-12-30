@@ -45,7 +45,7 @@ fn WildlifeView::woodhen_home(
     ) is Some(y) else { continue }
     let node : PathNode = { wx: cx * size + x, wy: y + 1, wz: cz * size + z, }
     guard terrain.world.contains_y(node.wy) &&
-      self.woodhen_block(node, -1) == Some(woodhen_grass_id) else { continue }
+      self.woodhen_floor(node) == Some(woodhen_grass_id) else { continue }
     return Some(node)
   }
   None
@@ -83,7 +83,7 @@ fn MobRuntime::tick_woodhens(
       )
       if (current.cx - center.cx).abs() <= radius &&
         (current.cz - center.cz).abs() <= radius &&
-        brain.tick(view, self.entity_runtime, id, delta) {
+        brain.tick(view, self.entity_runtime, id, pos, delta) {
         return true
       }
     }
