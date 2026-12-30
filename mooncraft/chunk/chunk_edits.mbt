@@ -74,7 +74,7 @@ pub fn ChunkRuntime::apply_block_writes(
   self.commit_block_writes(
     writes,
     Some(StructureWrites::new()),
-    actor=player.interaction(self.world),
+    player~,
     reset=replace_canvas && (self.world.kind is Design),
   )
 }
@@ -88,9 +88,12 @@ fn ChunkRuntime::commit_block_writes(
   self : ChunkRuntime,
   writes : Array[BlockWrite],
   structures : StructureWrites?,
-  actor? : @level.BlockInteraction,
+  player? : @player.PlayerRuntime,
   reset~ : Bool = false,
 ) -> Result[Unit, BlockEditError] {
+  let actor = player.map(p => p.interaction(self.world))
+  let camp = player.bind(p => p.camp_spawn())
+  let mut removes_camp = false
   let nearby = Map([])
   let removed = if reset { self.edits.containers.copy() } else { Map([]) }
   for write in writes {
@@ -105,6 +108,11 @@ fn ChunkRuntime::commit_block_writes(
       if reset {
         removed.remove(block_edit_key(x, y, z))
       }
+    }
+    // A structure can write one cell repeatedly. Only the final block
+    // replaces the original cot; changing its facing preserves the binding.
+    if camp is Some(pos) && x == pos.x && y == pos.y && z == pos.z {
+      removes_camp = @block.is_camp_cot(current) && !@block.is_camp_cot(id)
     }
     if actor is Some(body) && body.near_body(x, y, z) {
       nearby[(x, y, z)] = id
@@ -128,6 +136,9 @@ fn ChunkRuntime::commit_block_writes(
       self.edits.record(self.chunk_size, write.to_delta())
       self.mark_block_changed(write, address)
     }
+  }
+  if removes_camp && player is Some(owner) {
+    owner.set_camp_spawn(None)
   }
   Ok(())
 }
