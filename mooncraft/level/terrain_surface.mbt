@@ -42,7 +42,7 @@ fn preliminary_surface_height(shape : TerrainShape, world : World) -> Int32 {
 }
 
 ///|
-/// Select surface cover only after the continuous terrain shape is known.
+/// Classify the climate and preliminary terrain, not the final waterline.
 /// Height thresholds are derived from the canonical field lines so Finite keeps
 /// the same biome layout as Infinite.
 fn terrain_surface_biome(
@@ -61,7 +61,7 @@ fn terrain_surface_biome(
     _ if sample.continental < -0.455 => @biome.DeepOcean
     _ if sample.continental < -0.19 => @biome.Ocean
     _ if sample.river < 0.045 && height < sea =>
-      if sample.temperature < -0.45 {
+      if freezes_surface_water(sample) {
         @biome.FrozenRiver
       } else {
         @biome.River
@@ -77,8 +77,31 @@ fn terrain_surface_biome(
 }
 
 ///|
-/// Highest generated solid terrain block, excluding trees and other decoration.
-/// Infinite uses the same interpolated field as filling, including river ice.
+fn freezes_surface_water(sample : @biome.BiomeSample) -> Bool {
+  sample.temperature < -0.45
+}
+
+///|
+priv struct SurfaceWater {
+  level : Int32
+  frozen : Bool
+}
+
+///|
+/// Only the open column above the carved ground fills to sea level. Enclosed
+/// aquifers below it do not affect the bed material or freeze at the surface.
+fn surface_water(
+  world : World,
+  column : TerrainColumn,
+  ground_y : Int32,
+) -> SurfaceWater? {
+  let level = world.sea_level()
+  guard ground_y < level else { None }
+  Some({ level, frozen: freezes_surface_water(column.sample), })
+}
+
+///|
+/// Highest generated solid terrain block, including ice but not decoration.
 pub fn surface_height(world : World, wx : Int32, wz : Int32) -> Int32 {
   match world.kind {
     WorldType::Flat => flat_surface_height()
@@ -87,10 +110,9 @@ pub fn surface_height(world : World, wx : Int32, wz : Int32) -> Int32 {
     WorldType::Infinite | WorldType::Finite => {
       let terrain = terrain_column(world, wx, wz)
       let top = carved_surface_y(world, terrain)
-      if terrain.surface_biome is @biome.FrozenRiver && top < world.sea_level() {
-        world.sea_level()
-      } else {
-        top
+      match surface_water(world, terrain, top) {
+        Some({ level, frozen: true, }) => level
+        _ => top
       }
     }
   }
@@ -107,17 +129,16 @@ fn surface_dirt_depth(world : World, wx : Int32, wz : Int32) -> Int32 {
 }
 
 ///|
-/// Use the actual waterline, not the preliminary biome height: a river column
-/// can end up on dry ground after density sampling. Clay thins at patch edges.
+/// Shallow water spans four terrain-field units; deposits are whole blocks.
 fn shore_clay_depth(
   world : World,
   column : TerrainColumn,
   top : Int32,
+  water : SurfaceWater?,
 ) -> Int32 {
-  let depth = world.sea_level() - top
-  guard depth >= -1 && depth <= 4 else { 0 }
-  let biome = column.surface_biome
-  guard is_wet_surface_biome(biome) || biome is @biome.Beach else { 0 }
+  guard water is Some({ level, .. }) else { 0 }
+  let field_depth = (level - top).to_double() * world.terrain_field_scale()
+  guard field_depth <= 4.0 else { 0 }
   let deposit = world.terrain_noise.detail.gen2d(
     world.terrain_field_x(column.wx) / 15.0,
     world.terrain_field_z(column.wz) / 15.0,

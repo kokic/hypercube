@@ -17,9 +17,6 @@ fn aquifer_fluid_at(
   wy : Int32,
   top_solid_wy : Int32,
 ) -> TerrainFluid {
-  if wy > top_solid_wy && wy <= world.sea_level() {
-    return Water
-  }
   guard wy < top_solid_wy - 5 else { Air }
   if wy <= world.min_y() + 10 {
     let lava_barrier = world.terrain_noise.aquifer_lava.gen3d(

@@ -10,13 +10,20 @@ const DENSITY_SAMPLE_STEP : Int32 = 4
 const TREE_LINE : Int32 = 144
 
 ///|
+priv enum AboveGround {
+  Exposed
+  Cactus(Int32)
+  Flooded(SurfaceWater)
+}
+
+///|
 priv struct TerrainColumnSample {
   terrain : TerrainColumn
   dirt_depth : Int32
   sand_depth : Int32
   clay_depth : Int32
   top_solid_wy : Int32
-  cactus_top_wy : Int32
+  above_ground : AboveGround
   densities : Array[Double]
   fluids : Array[TerrainFluid]
 }
@@ -98,7 +105,9 @@ fn sample_chamber_densities(
     let span = (upper_y - lower_y).to_double()
     for wy in lower_y..<upper_y {
       let t = (wy - lower_y).to_double() / span
-      densities[wy - min_y] = lower_density + (upper_density - lower_density) * t
+      densities[wy - min_y] = density_between_knots(
+        lower_density, upper_density, t,
+      )
     }
     lower_y = upper_y
     lower_density = upper_density
@@ -182,10 +191,10 @@ fn prepare_terrain_column(
   let densities = sample_chamber_densities(world, terrain)
   tunnels.carve(terrain, densities)
   let min_y = world.min_y()
-  let max_y = world.max_y()
   let top_solid_wy = highest_solid_y(world, densities)
+  let water = surface_water(world, terrain, top_solid_wy)
   let fluids : Array[TerrainFluid] = []
-  for wy in min_y..<=max_y {
+  for wy in min_y..<top_solid_wy {
     let density = densities[wy - min_y]
     fluids.push(
       if density <= 0.0 {
@@ -199,10 +208,19 @@ fn prepare_terrain_column(
     terrain,
     dirt_depth: surface_dirt_depth(world, wx, wz),
     sand_depth: desert_sand_depth(world, wx, wz),
-    clay_depth: shore_clay_depth(world, terrain, top_solid_wy),
+    clay_depth: shore_clay_depth(world, terrain, top_solid_wy, water),
     top_solid_wy,
-    cactus_top_wy: top_solid_wy +
-    desert_cactus_height(world, terrain, top_solid_wy),
+    above_ground: match water {
+      Some(water) => Flooded(water)
+      None => {
+        let height = desert_cactus_height(world, terrain, top_solid_wy)
+        if height > 0 {
+          Cactus(top_solid_wy + height)
+        } else {
+          Exposed
+        }
+      }
+    },
     densities,
     fluids,
   }
@@ -223,9 +241,7 @@ fn desert_cactus_height(
   top : Int32,
 ) -> Int32 {
   guard column.surface_biome is (@biome.Desert | @biome.DesertLakes) else { 0 }
-  guard top >= world.sea_level() && below_snow_line(world, column, top) else {
-    0
-  }
+  guard below_snow_line(world, column, top) else { 0 }
   let params = desert_lakes_tree_params
   guard vegetation_density_at_anchor(world.noise, column.wx, column.wz, params)
     is Some(density) &&
@@ -241,25 +257,36 @@ fn desert_cactus_height(
 }
 
 ///|
-/// The block at the top of a solid column: sand for arid and ocean biomes,
-/// snow at mountain elevations, gravel in rivers, stone on peaks, grass otherwise.
-fn top_surface_block(
-  world : World,
-  column : TerrainColumn,
-  wy : Int32,
-  palette : TerrainBlockPalette,
-) -> UInt32 {
-  let biome = column.surface_biome
-  guard below_snow_line(world, column, wy) else { palette.snow }
+fn sandy_surface(biome : @biome.Biome) -> Bool {
   match biome {
     @biome.Ocean
     | @biome.DeepOcean
     | @biome.Desert
     | @biome.DesertLakes
-    | @biome.Beach => palette.sand
-    @biome.River | @biome.FrozenRiver => palette.gravel
-    @biome.Mountains => palette.stone
-    _ => palette.grass
+    | @biome.Beach => true
+    _ => false
+  }
+}
+
+///|
+fn top_surface_block(
+  world : World,
+  column : TerrainColumnSample,
+  palette : TerrainBlockPalette,
+) -> UInt32 {
+  let biome = column.terrain.surface_biome
+  if column.above_ground is Flooded(_) {
+    return if sandy_surface(biome) { palette.sand } else { palette.gravel }
+  }
+  guard below_snow_line(world, column.terrain, column.top_solid_wy) else {
+    palette.snow
+  }
+  if sandy_surface(biome) {
+    palette.sand
+  } else if biome is @biome.Mountains {
+    palette.stone
+  } else {
+    palette.grass
   }
 }
 
@@ -325,27 +352,24 @@ fn fill_terrain_block(
   let density = column.density_at(wy)
   let block = if is_terrain_bedrock(world, wx, wy, wz) {
     palette.bedrock
-  } else if density <= 0.0 {
-    if wy > column.top_solid_wy && wy <= column.cactus_top_wy {
-      palette.cactus
-    } else if biome is @biome.FrozenRiver &&
-      wy == world.sea_level() &&
-      column.fluid_at(wy) is Water {
-      palette.ice
-    } else {
-      fluid_block(column.fluid_at(wy), palette)
+  } else if wy > column.top_solid_wy {
+    match column.above_ground {
+      Flooded({ level, frozen, }) if wy <= level =>
+        if frozen && wy == level {
+          palette.ice
+        } else {
+          palette.water
+        }
+      Cactus(top) if wy <= top => palette.cactus
+      _ => @schema.AIR_ID
     }
+  } else if density <= 0.0 {
+    fluid_block(column.fluid_at(wy), palette)
   } else if wy > column.top_solid_wy - column.clay_depth {
     palette.clay
   } else if wy == column.top_solid_wy {
-    top_surface_block(world, column.terrain, wy, palette)
-  } else if (
-      biome is @biome.Desert ||
-      biome is @biome.DesertLakes ||
-      biome is @biome.Beach ||
-      biome is @biome.Ocean ||
-      biome is @biome.DeepOcean
-    ) &&
+    top_surface_block(world, column, palette)
+  } else if sandy_surface(biome) &&
     wy >= column.top_solid_wy - column.sand_depth {
     palette.sand
   } else if (biome is @biome.Desert || biome is @biome.DesertLakes) &&

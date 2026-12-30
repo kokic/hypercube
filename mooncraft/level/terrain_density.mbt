@@ -5,11 +5,15 @@ const CHEESE_CAVE_FREQ : Double = 0.028
 const CAVE_REGION_FREQ : Double = 0.009
 
 ///|
-fn is_wet_surface_biome(biome : @biome.Biome) -> Bool {
-  biome is @biome.Ocean ||
-  biome is @biome.DeepOcean ||
-  biome is @biome.River ||
-  biome is @biome.FrozenRiver
+/// Protective layers are physical blocks, like tunnel radii, not field units.
+const SUBMERGED_ROCK_COVER : Int32 = 8
+
+///|
+const CHAMBER_HEADROOM : Int32 = 11
+
+///|
+fn density_between_knots(lower : Double, upper : Double, t : Double) -> Double {
+  lower + (upper - lower) * t
 }
 
 ///|
@@ -38,11 +42,17 @@ fn terrain_shape_density(
 }
 
 ///|
-fn highest_cave_y(column : TerrainColumn) -> Int32 {
-  if is_wet_surface_biome(column.surface_biome) {
-    column.surface - 9
+/// Decide before carving: a dry hill can have a cave mouth, but a natural
+/// water bed must retain its cap even when noise lowers it below the spline.
+fn highest_chamber_y(
+  world : World,
+  column : TerrainColumn,
+  rock_top : Int32,
+) -> Int32 {
+  if rock_top < world.sea_level() {
+    rock_top - SUBMERGED_ROCK_COVER - 1
   } else {
-    column.surface + 11
+    (column.surface + CHAMBER_HEADROOM).min(rock_top)
   }
 }
 
@@ -65,7 +75,7 @@ fn carve_chambers(
   let x = world.terrain_field_x(column.wx)
   let z = world.terrain_field_z(column.wz)
   let min_y = world.min_y()
-  let ceiling = highest_cave_y(column).min(rock_top)
+  let ceiling = highest_chamber_y(world, column, rock_top)
   let chamber_threshold = 0.48 + column.sample.erosion * 0.05
   for wy in (min_y + 5)..=ceiling {
     guard densities[wy - min_y] > 0.0 else { continue }
