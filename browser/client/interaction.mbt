@@ -1,6 +1,23 @@
 ///|
+priv enum InventoryPanel {
+  Backpack
+  Container(@schema.BlockPos)
+  FieldMap(FieldMapView)
+}
+
+///|
+fn GameRuntime::open_inventory(self : GameRuntime, panel : InventoryPanel) -> Unit {
+  guard self.player_runtime.set_inventory_open(true).inventory_open else {
+    self.interaction_hint = Some("Right-click to pack the skiff first")
+    return
+  }
+  self.inventory_panel = panel
+  self.fishing = None
+}
+
+///|
 fn GameRuntime::close_inventory(self : GameRuntime) -> Unit {
-  self.open_container = None
+  self.inventory_panel = Backpack
   ignore(self.player_runtime.set_inventory_open(false))
 }
 
@@ -51,7 +68,7 @@ fn GameRuntime::refresh_inventory_access(
     self.close_inventory()
     return None
   }
-  guard self.open_container is Some(pos) else { None }
+  guard self.inventory_panel is Container(pos) else { None }
   guard self.container_access(inventory, pos) is Accessible(contents) else {
     self.close_inventory()
     return None
@@ -265,8 +282,7 @@ fn GameRuntime::activate_support(
       }
     }
     OpenContainer => {
-      self.open_container = Some(pos)
-      ignore(self.player_runtime.set_inventory_open(true))
+      self.open_inventory(Container(pos))
       return
     }
     RefuseStorage => {
@@ -342,6 +358,10 @@ fn GameRuntime::interact(self : GameRuntime, secondary : Bool) -> Unit {
   let target = self.raycast(self.player_camera(), held=selected)
   if target is Some(hit) && self.support_action(inventory, hit) is Some(action) {
     self.activate_support(action, hit.block, inventory)
+    return
+  }
+  if selected is Some(item) && item.is_field_map() {
+    self.open_inventory(FieldMap(self.field_map()))
     return
   }
   if self.player_runtime.start_guard() {

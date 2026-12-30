@@ -176,7 +176,9 @@ fn ChunkRuntime::reset_design_canvas(self : ChunkRuntime) -> Unit {
       if self.has_container_contents(x, y, z) {
         canvas.record(self.chunk_size, delta)
       } else if self.commit_block_id({ x, y, z, id: @schema.AIR_ID }) is Some(_) {
-        ignore(self.lighting.light_cache.update_block(x, y, z, @schema.AIR_ID))
+        ignore(
+          self.lighting.light_cache.update_block(self.chunk_map, x, y, z, @schema.AIR_ID),
+        )
       }
     }
   }
@@ -219,7 +221,7 @@ fn ChunkRuntime::mark_block_changed(
   if self.streaming.loaded_columns.contains(address.column_key()) {
     self.lighting.dirty_lights[address.chunk_key()] = true
   }
-  if self.lighting.light_cache.update_block(x, y, z, id) {
+  if self.lighting.light_cache.update_block(self.chunk_map, x, y, z, id) {
     let { cx, cz, .. } = address
     for cy in self.chunk_min_y..<=self.chunk_max_y {
       self.lighting.dirty_lights[@level.chunk_key_by_chunk_xyz(cx, cy, cz)] = true

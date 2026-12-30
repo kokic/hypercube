@@ -50,6 +50,7 @@ pub struct InventoryView {
   inventory_slots : FixedArray[InventorySlotView?]
   inventory_open : Bool
   container : ContainerView?
+  field_map : FieldMapView?
 }
 
 ///|
@@ -160,9 +161,10 @@ fn GameRuntime::container_view(
 ///|
 fn GameRuntime::inventory_view(
   self : GameRuntime,
-  contents~ : @player.ContainerInventory? = self.open_container.bind(pos => {
-    self.chunk_runtime.container_inventory(pos)
-  }),
+  contents~ : @player.ContainerInventory? = match self.inventory_panel {
+    Container(pos) => self.chunk_runtime.container_inventory(pos)
+    _ => None
+  },
 ) -> InventoryView {
   let snapshot = self.player_runtime.inventory_snapshot()
   {
@@ -171,5 +173,9 @@ fn GameRuntime::inventory_view(
     inventory_slots: self.slot_views(snapshot.slots()),
     inventory_open: snapshot.inventory_open,
     container: contents.map(container => self.container_view(container)),
+    field_map: match self.inventory_panel {
+      FieldMap(sheet) => Some(sheet)
+      _ => None
+    },
   }
 }

@@ -5,6 +5,7 @@ struct LightColumn {
   sky : FixedArray[Byte]
   sky_seeds : FixedArray[Int32]
   emitters : FixedArray[Int32]
+  surface_y : FixedArray[Int32?]
 }
 
 ///|
@@ -88,7 +89,8 @@ pub fn LightCache::update_column(
   x : Int32,
   z : Int32,
 ) -> Unit {
-  let cells = self.size * self.size * self.size
+  let plane = self.size * self.size
+  let cells = plane * self.size
   let height = self.max_cy - self.min_cy + 1
   let count = height * cells
   let column = LightColumn::{
@@ -97,6 +99,7 @@ pub fn LightCache::update_column(
     sky: FixedArray::make(count, 0),
     sky_seeds: FixedArray::make(height, 0),
     emitters: FixedArray::make(height, 0),
+    surface_y: FixedArray::make(plane, None),
   }
   for cy in self.min_cy..<=self.max_cy {
     guard chunks.get(chunk_key_by_chunk_xyz(x, cy, z)) is Some(data) else {
@@ -104,7 +107,13 @@ pub fn LightCache::update_column(
     }
     for i in 0..<cells {
       guard i < data.length() else { break }
-      let (opacity, luminance) = self.lookup.get(data[i]).unwrap_or((15, 0))
+      // The pass is bottom-up. Glass and other clear roofs count even when
+      // their direct skylight is indistinguishable from air.
+      let id = data[i]
+      if id != @schema.AIR_ID {
+        column.surface_y[i % plane] = Some(cy * self.size + i / plane)
+      }
+      let (opacity, luminance) = self.lookup.get(id).unwrap_or((15, 0))
       let index = (cy - self.min_cy) * cells + i
       column.opacity[index] = opacity
       column.luminance[index] = luminance
@@ -121,9 +130,16 @@ pub fn LightCache::update_column(
 }
 
 ///|
+pub fn LightCache::surface_y(self : LightCache, cell : BlockAddress) -> Int32? {
+  guard self.columns.get(cell.column_key()) is Some(column) else { None }
+  column.surface_y[cell.z * self.size + cell.x]
+}
+
+///|
 /// Return whether opacity changed, requiring a vertical sky invalidation.
 pub fn LightCache::update_block(
   self : LightCache,
+  chunks : @hashmap.HashMap[String, Array[UInt32]],
   wx : Int32,
   wy : Int32,
   wz : Int32,
@@ -134,7 +150,17 @@ pub fn LightCache::update_block(
   guard self.columns.get(chunk_column_key_by_chunk_xz(cx, cz)) is Some(column) else {
     false
   }
-  let xz = (wz - cz * self.size) * self.size + wx - cx * self.size
+  let x = wx - cx * self.size
+  let z = wz - cz * self.size
+  let xz = z * self.size + x
+  let top = column.surface_y[xz]
+  if id != @schema.AIR_ID {
+    column.surface_y[xz] = Some(wy.max(top.unwrap_or(wy)))
+  } else if top == Some(wy) {
+    column.surface_y[xz] = find_surface_y(
+      chunks, self.size, self.min_cy, @util.floor_div(wy, self.size), cx, cz, x, z,
+    )
+  }
   let index = (wy - self.min_cy * self.size) * self.size * self.size + xz
   let (opacity, luminance) = self.lookup.get(id).unwrap_or((15, 0))
   let changed = column.opacity[index] != opacity

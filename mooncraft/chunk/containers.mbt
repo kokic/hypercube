@@ -61,7 +61,7 @@ fn ChunkRuntime::refresh_furnace_render(
   guard self.chunk_map.get(key) is Some(data) else { () }
   let cold = data[address.index(self.chunk_size)]
   let id = if furnace.is_lit() { @block.lit_furnace_render_id(cold) } else { cold }
-  ignore(self.lighting.light_cache.update_block(x, y, z, id))
+  ignore(self.lighting.light_cache.update_block(self.chunk_map, x, y, z, id))
   self.lighting.dirty_lights[key] = true
   self.mark_section_by_world(x, y, z)
 }

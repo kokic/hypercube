@@ -24,6 +24,7 @@ pub let items : Array[Item] = [
   ),
   Item::create("iron_axe", "item/iron_axe", profile=mining_profile(Axe)),
   Item::create(CAMP_COMPASS, compass_frames[0]),
+  Item::create(FIELD_MAP, "item/" + FIELD_MAP),
   Item::create(FISHING_ROD, "item/" + FISHING_ROD, profile={
     ..generic_profile,
     include_liquid: true,

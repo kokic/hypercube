@@ -131,6 +131,16 @@ fn ChunkRuntime::ensure_column(self : ChunkRuntime, cx : Int32, cz : Int32) -> S
 }
 
 ///|
+/// A loaded column's highest non-air voxel, independent of the mesh window.
+pub fn ChunkRuntime::surface_y(
+  self : ChunkRuntime,
+  wx : Int32,
+  wz : Int32,
+) -> Int32? {
+  self.lighting.light_cache.surface_y(@level.BlockAddress::new(self.chunk_size, wx, 0, wz))
+}
+
+///|
 pub fn ChunkRuntime::render_distance(self : ChunkRuntime) -> Int32 {
   self.render_distance
 }

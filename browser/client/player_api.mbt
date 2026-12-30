@@ -70,7 +70,8 @@ fn register_player_api(game : GameRuntime) -> Unit {
   })
   @ffi.cast_global_set("mcPickBlock", () => game.pick_block())
   @ffi.cast_global_set("mcSelectPlayerHotbar", (value : Double) => {
-    if slot_index(value).bind(@player.HotbarIndex::parse) is Some(index) &&
+    if !(game.inventory_panel is FieldMap(_)) &&
+      slot_index(value).bind(@player.HotbarIndex::parse) is Some(index) &&
       game.player_runtime.select_hotbar(index) {
       game.mining = Released
       game.fishing = None
@@ -78,7 +79,8 @@ fn register_player_api(game : GameRuntime) -> Unit {
     game.inventory_view()
   })
   @ffi.cast_global_set("mcInteractPlayerStorage", (value : Double, tag : String) => {
-    if (!designer || game.player_runtime.inventory_snapshot().game_mode == "survival") &&
+    if !(game.inventory_panel is FieldMap(_)) &&
+      (!designer || game.player_runtime.inventory_snapshot().game_mode == "survival") &&
       slot_index(value).bind(@player.StorageIndex::parse) is Some(index) &&
       storage_action(tag) is Some(action) {
       game.player_runtime.interact_storage(index, action)
@@ -86,7 +88,7 @@ fn register_player_api(game : GameRuntime) -> Unit {
     game.inventory_view()
   })
   @ffi.cast_global_set("mcSwapPlayerStorage", (source : Double, target : Double) => {
-    if game.open_container is None && !designer &&
+    if game.inventory_panel is Backpack && !designer &&
       slot_index(source).bind(@player.StorageIndex::parse) is Some(index) &&
       slot_index(target).bind(@player.HotbarIndex::parse) is Some(hotbar) {
       game.player_runtime.swap_storage(index, hotbar)
@@ -103,20 +105,18 @@ fn register_player_api(game : GameRuntime) -> Unit {
     game.inventory_view()
   })
   @ffi.cast_global_set("mcPickCreativeItem", (name : String, category : String) => {
-    guard @item.Category::from_tag(category) is Some(kind) &&
+    guard game.inventory_panel is Backpack &&
+      @item.Category::from_tag(category) is Some(kind) &&
       @player.InventoryStack::parse(name, kind) is Some(stack) else { None }
     game.pick(CreativeCatalog(stack.target))
   })
   @ffi.cast_global_set("mcSetPlayerInventoryOpen", (open : Bool) => {
+    let inventory = game.player_runtime.inventory_snapshot()
     if !open {
       game.close_inventory()
-    } else if !game.player_runtime.vitals().dead &&
-      game.player_runtime.inventory_snapshot().game_mode != "spectator" {
-      if game.player_runtime.set_inventory_open(true).inventory_open {
-        game.fishing = None
-      } else {
-        game.interaction_hint = Some("Right-click to pack the skiff first")
-      }
+    } else if !inventory.inventory_open && !game.player_runtime.vitals().dead &&
+      inventory.game_mode != "spectator" {
+      game.open_inventory(Backpack)
     }
     game.inventory_view()
   })

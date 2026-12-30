@@ -64,6 +64,28 @@ function createRecipeRow({ product, materials }, textures, onCraft) {
   };
 }
 
+function drawFieldMap(panel, { size, rgba, heading, camp }) {
+  const canvas = panel.querySelector("canvas");
+  canvas.width = canvas.height = size;
+  const pixels = new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength);
+  canvas.getContext("2d").putImageData(new ImageData(pixels, size), 0, 0);
+
+  const overlay = panel.querySelector("svg");
+  overlay.querySelector(".player").setAttribute("transform", `rotate(${heading * 180 / Math.PI})`);
+  const marker = overlay.querySelector(".camp");
+  marker.style.display = camp ? "" : "none";
+  if (!camp) return;
+  const width = overlay.viewBox.baseVal.width;
+  const position = (index) => ((index + 0.5) / size - 0.5) * width;
+  const y = position(camp.y);
+  marker.setAttribute("transform", `translate(${position(camp.x)} ${y})`);
+  // Keep the pin on the exact cell, but point the tent away from the player and edges.
+  const outward = y < 0 ? -26 : 26;
+  const offset = Math.abs(y) + 40 > width / 2 ? -outward : outward;
+  marker.querySelector("line").setAttribute("y2", offset);
+  marker.querySelector("path").setAttribute("transform", `translate(0 ${offset})`);
+}
+
 function createInventoryUI({
   parent = document.body,
   designer,
@@ -125,6 +147,22 @@ function createInventoryUI({
       .mc-inventory:not(.catalog) .panel {
         width: min(100vw - 50px, var(--columns) * (52px + var(--gap)) - var(--gap));
       }
+      .mc-inventory .panel.field-map {
+        width: min(512px, 100vw - 50px, max(160px, 100vh - 90px));
+      }
+      .mc-inventory .map-title { display: flex; justify-content: space-between; }
+      .mc-inventory .map-sheet {
+        position: relative;
+        aspect-ratio: 1;
+        background: #e6d9ba;
+      }
+      .mc-inventory .map-sheet svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+      }
       .mc-inventory .slots {
         display: grid;
         justify-content: center;
@@ -138,8 +176,8 @@ function createInventoryUI({
         --hint-height: calc(5lh + 80px);
       }
       .mc-inventory .container-title { display: none; }
-      .mc-inventory.container .container-title {
-        display: block;
+      .mc-inventory.container .container-title { display: block; }
+      .mc-inventory .container-title, .mc-inventory .map-title {
         font-size: 15px;
         line-height: 28px;
         margin: 0 34px 12px 0;
@@ -192,7 +230,7 @@ function createInventoryUI({
         left: calc(100% + 2 * var(--gap));
         font-size: 16px;
       }
-      .mc-inventory:is(.tabbed, .container) .close {
+      .mc-inventory:is(.tabbed, .container) .close, .mc-inventory .field-map .close {
         left: auto;
         right: 18px;
         width: 28px;
@@ -352,8 +390,26 @@ function createInventoryUI({
       </div>
       <button type="button" class="close" aria-label="Close inventory">X</button>
     </div>
+    <div class="panel field-map" hidden>
+      <strong class="map-title">Field Map<span aria-label="North up">N ↑</span></strong>
+      <div class="map-sheet">
+        <canvas aria-label="Nearby terrain"></canvas>
+        <svg viewBox="-256 -256 512 512" stroke="#24212a" stroke-width="3" stroke-linejoin="round">
+          <g class="camp" fill="#ffbc4c">
+            <title>Camp</title>
+            <line/>
+            <circle r="4"/>
+            <path d="M-11 8 0 -10 11 8H4L0 0 -4 8Z"/>
+          </g>
+          <path class="player" fill="white" d="M0 -14 10 10 0 6 -10 10Z"><title>You</title></path>
+        </svg>
+      </div>
+      <button type="button" class="close" aria-label="Close Field Map">×</button>
+    </div>
     <div class="notice" role="status"></div>
   `;
+  const panel = host.querySelector(".panel");
+  const mapPanel = host.querySelector(".field-map");
   const grid = host.querySelector(".slots");
   const containerTitle = host.querySelector(".container-title");
   const [barrelLabel, inventoryLabel] = grid.querySelectorAll(".section-label");
@@ -372,8 +428,10 @@ function createInventoryUI({
     notice.textContent = "";
   };
   const recipeList = host.querySelector(".recipes");
-  const closeButton = host.querySelector(".close");
+  const closeButton = panel.querySelector(".close");
+  const mapClose = mapPanel.querySelector(".close");
   closeButton.addEventListener("click", onToggle);
+  mapClose.addEventListener("click", onToggle);
   parent.appendChild(host);
 
   // The cursor can inspect storage without changing the active hotbar slot.
@@ -559,12 +617,24 @@ function createInventoryUI({
       return;
     }
     const opening = !previous?.inventory_open || previous.game_mode !== snapshot.game_mode ||
+      previous.field_map !== snapshot.field_map ||
       Boolean(previous.container) !== Boolean(snapshot.container) ||
       Boolean(previous.container?.furnace) !== Boolean(snapshot.container?.furnace);
     if (opening) {
       host.hidden = false;
-      showPage(false);
-    } else if (page !== "catalog") {
+      panel.hidden = Boolean(snapshot.field_map);
+      mapPanel.hidden = !snapshot.field_map;
+      if (snapshot.field_map) {
+        page = "map";
+        releaseCursor();
+        clearNotice();
+        drawFieldMap(mapPanel, snapshot.field_map);
+        host.scrollTop = 0;
+        host.focus({ preventScroll: true });
+      } else {
+        showPage(false);
+      }
+    } else if (page !== "catalog" && page !== "map") {
       render(snapshot, previous);
     }
   };
@@ -655,6 +725,7 @@ function createInventoryUI({
       return;
     }
     if (code !== "Escape") {
+      if (snapshot.field_map) return;
       if (event.isComposing || event.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey) return;
       if (!host.contains(target) &&
         (target.isContentEditable || target.matches("input, textarea, select, button"))) return;

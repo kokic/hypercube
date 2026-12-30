@@ -122,7 +122,7 @@ async function renderTestChunk({
 
   let currentGameFrame = null;
   const canUseItems = () => currentGameFrame !== null && !currentGameFrame.player.dead &&
-    !pauseMenu.isOpen() && !chat.isOpen();
+    !currentGameFrame.inventory.field_map && !pauseMenu.isOpen() && !chat.isOpen();
   const canControl = () => canUseItems() && !isInventoryOpen();
   const player = createPlayerController({ canvas, canControl });
   let lastFrameTime = performance.now();

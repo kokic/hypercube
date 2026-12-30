@@ -52,7 +52,7 @@ fn GameRuntime::new(
     hand_action: None,
     mining: Released,
     fishing: None,
-    open_container: None,
+    inventory_panel: Backpack,
     interaction_hint: None,
     ground_trail: @player.GroundTrail::new(),
     sounds: [],

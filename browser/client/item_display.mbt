@@ -64,9 +64,9 @@ let rod_display : @ffi.Float32Array = right_hand_display(
 )
 
 ///|
-/// The compass face is already foreshortened in the sprites. Keep its +Z
-/// face parallel to the screen so the needle reads in screen coordinates.
-let compass_display : @ffi.Float32Array = right_hand_display(
+/// The map and compass sprites already encode perspective. Keep +Z parallel
+/// to the view axis so the compass needle reads in screen coordinates.
+let face_on_display : @ffi.Float32Array = right_hand_display(
   0.0, 0.0, (0.5, 1.5, 0.0), 0.54,
 )
 

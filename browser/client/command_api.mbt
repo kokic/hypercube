@@ -20,7 +20,7 @@ fn register_command_api(game : GameRuntime) -> Unit {
     FixedArray::from_iter(recipes.filter_map(craft_recipe_view))
   })
   @ffi.cast_global_set("mcCraftPlayerItem", (output : String, maximum : Bool) => {
-    if game.open_container is None {
+    if game.inventory_panel is Backpack {
       let quantity : @player.CraftQuantity = if maximum {
         Maximum
       } else {

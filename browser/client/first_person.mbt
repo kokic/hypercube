@@ -214,8 +214,8 @@ fn FirstPersonRenderer::frame(
     }
     Some(target) => {
       let held = self.item_mesh(target, held_by=game)
-      let display = if target.is_camp_compass() {
-        compass_display
+      let display = if target.is_camp_compass() || target.is_field_map() {
+        face_on_display
       } else if target.is_fishing_rod() {
         rod_display
       } else if target.is_shield() {
