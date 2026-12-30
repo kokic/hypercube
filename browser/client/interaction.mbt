@@ -208,6 +208,11 @@ fn GameRuntime::interact(self : GameRuntime, secondary : Bool) -> Unit {
   }
   self.mining = Released
   let selected = inventory.held_item()
+  let rod = selected is Some(item) && item.is_fishing_rod()
+  if rod && self.fishing is Some(_) {
+    self.reel_in(inventory)
+    return
+  }
   let target = self.raycast(self.player_camera(), held=selected)
   // A blocked placement must not fall through to activating its support.
   let sneak_place = selected is Some(KnownBlock(_)) && self.player_runtime.is_sneaking()
@@ -269,6 +274,10 @@ fn GameRuntime::interact(self : GameRuntime, secondary : Bool) -> Unit {
       self.start_hand_action(Tool, inventory)
       return
     }
+  }
+  if rod {
+    self.cast_line(inventory, target)
+    return
   }
   if selected is Some(item) && item.is_camp_compass() {
     self.interaction_hint = Some(self.compass_hint())

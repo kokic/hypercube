@@ -19,15 +19,28 @@ pub let items : Array[Item] = [
   ),
   Item::create("iron_axe", "item/iron_axe", profile=mining_profile(Axe)),
   Item::create(CAMP_COMPASS, compass_frames[0]),
+  Item::create(FISHING_ROD, "item/" + FISHING_ROD, profile={
+    ..generic_profile,
+    include_liquid: true,
+  }),
+  Item::create(
+    SALMON,
+    "item/" + SALMON,
+    profile={
+      ..generic_profile,
+      food: Some({ nutrition: 3.0, saturation: 2.0, }),
+    },
+    stackable=true,
+  ),
 ]
 
 ///|
 pub let sprite_textures : ReadOnlyArray[String] = ReadOnlyArray::from_iter(
   items.iter().flat_map(item => {
-    if item.name == CAMP_COMPASS {
-      compass_frames.iter()
-    } else {
-      Iter::singleton(item.texture)
+    match item.name {
+      CAMP_COMPASS => compass_frames.iter()
+      FISHING_ROD => [item.texture, CAST_ROD_TEXTURE].iter()
+      _ => Iter::singleton(item.texture)
     }
   }),
 )

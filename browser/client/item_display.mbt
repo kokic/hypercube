@@ -52,6 +52,13 @@ let generated_display : @ffi.Float32Array = right_hand_display(
 )
 
 ///|
+/// The rod tip is at the sprite's upper right. Its positive X must point
+/// down the view axis, away from the hand.
+let rod_display : @ffi.Float32Array = right_hand_display(
+  90.0, 12.0, (1.13, 3.2, 1.13), 0.82,
+)
+
+///|
 /// The compass face is already foreshortened in the sprites. Keep its +Z
 /// face parallel to the screen so the needle reads in screen coordinates.
 let compass_display : @ffi.Float32Array = right_hand_display(

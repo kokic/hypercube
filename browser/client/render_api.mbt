@@ -63,7 +63,12 @@ fn register_render_api(game : GameRuntime) -> Unit {
     fog_far,
     sample_light,
     draw,
-  ) => game.render_dropped_items(hand, camera, fog_far, sample_light, draw))
+  ) => {
+    game.render_dropped_items(hand, camera, fog_far, sample_light, draw)
+    if game.bobber() is Some(bobber) {
+      bobber.render(camera, sample_light, draw)
+    }
+  })
   @ffi.cast_global_set("mcMeshFloats", (values : Array[Float]) => {
     let buffer = @ffi.Float32Array::new(values.length())
     let data = buffer.as_array()

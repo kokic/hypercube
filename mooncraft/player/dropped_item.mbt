@@ -61,6 +61,31 @@ pub fn DroppedItem::spawn(
 }
 
 ///|
+/// Release the reeled stack within arm's reach, on the player's side of any
+/// railing. Allow pickup before gravity carries it below the bank.
+pub fn PlayerRuntime::land_catch(
+  self : PlayerRuntime,
+  fish : @item.Item,
+  x : Double,
+  z : Double,
+) -> DroppedItem {
+  let dx = x - self.position[0]
+  let dz = z - self.position[2]
+  let reach = 0.9
+  let scale = reach / (dx * dx + dz * dz).sqrt().max(reach)
+  let hand = self.collider().move_horizontal(self.position, dx * scale, dz * scale)
+  {
+    stack: { target: KnownItem(fish), count: 1 },
+    x: hand[0],
+    y: hand[1] + 1.0,
+    z: hand[2],
+    velocity_y: DROP_INITIAL_VELOCITY_Y,
+    throw_yaw: None,
+    pickup_delay: 0.25,
+  }
+}
+
+///|
 /// Start inside the player's body so the first step also sweeps the wall
 /// directly in front of the hand.
 pub fn PlayerRuntime::drop_selected(self : PlayerRuntime) -> DroppedItem? {

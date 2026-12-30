@@ -54,6 +54,7 @@ fn GameRuntime::tick(
     address.cz,
     center_y=player_y,
   )
+  self.advance_fishing(delta)
   let contents = self.refresh_inventory_access()
   let interaction_hint = self.interaction_hint
   self.interaction_hint = None

@@ -8,6 +8,7 @@ fn register_command_api(game : GameRuntime) -> Unit {
       game.mob_runtime,
       input,
     )
+    ignore(game.refresh_fishing())
     ignore(game.refresh_inventory_access())
     FlattenResult::from(result)
   })

@@ -51,6 +51,7 @@ fn GameRuntime::new(
     gait: PlayerGait::standing(),
     hand_action: None,
     mining: Released,
+    fishing: None,
     open_container: None,
     interaction_hint: None,
     ground_dust: @player.GroundDustTrail::new(),

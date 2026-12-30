@@ -10,6 +10,7 @@ pub fn register_survival_api(game : GameRuntime) -> Unit {
   @ffi.cast_global_set("mcApplyPlayerDamage", (amount : Double) => {
     let player = game.player_runtime.apply_damage(amount)
     if player.dead {
+      game.fishing = None
       game.close_inventory()
     }
     player

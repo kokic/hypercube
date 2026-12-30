@@ -25,6 +25,7 @@ pub struct GameRuntime {
   priv mut gait : PlayerGait
   priv mut hand_action : HandAction?
   priv mut mining : Mining
+  priv mut fishing : FishingLine?
   priv mut open_container : @schema.BlockPos?
   priv mut interaction_hint : String?
   priv ground_dust : @player.GroundDustTrail

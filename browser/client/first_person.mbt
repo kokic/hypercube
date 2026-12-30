@@ -58,8 +58,13 @@ fn FirstPersonRenderer::item_mesh(
   target : @item.UseTarget,
   held_by? : GameRuntime,
 ) -> HeldMesh {
-  if held_by is Some(game) && target.is_camp_compass() {
-    return self.sprites[game.compass_texture()]
+  if held_by is Some(game) {
+    if target.is_camp_compass() {
+      return self.sprites[game.compass_texture()]
+    }
+    if game.fishing is Some(_) && target.is_fishing_rod() {
+      return self.sprites[@item.CAST_ROD_TEXTURE]
+    }
   }
   match target {
     KnownBlock(name) => self.block(name)
@@ -200,6 +205,8 @@ fn FirstPersonRenderer::frame(
       let held = self.item_mesh(target, held_by=game)
       let display = if target.is_camp_compass() {
         compass_display
+      } else if target.is_fishing_rod() {
+        rod_display
       } else {
         held.model.first_person_transform()
       }

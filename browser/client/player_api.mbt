@@ -30,7 +30,10 @@ fn register_player_api(game : GameRuntime) -> Unit {
   })
   @ffi.cast_global_set("mcPlayerInventorySnapshot", () => game.inventory_view())
   @ffi.cast_global_set("mcSetPlayerGameMode", (mode : String) => {
-    ignore(game.player_runtime.set_game_mode(mode))
+    let inventory = game.player_runtime.set_game_mode(mode)
+    if inventory.game_mode != "survival" {
+      game.fishing = None
+    }
     let contents = game.refresh_inventory_access()
     game.inventory_view(contents~)
   })
@@ -42,6 +45,7 @@ fn register_player_api(game : GameRuntime) -> Unit {
     if slot_index(value).bind(@player.HotbarIndex::parse) is Some(index) &&
       index.value != game.player_runtime.inventory_snapshot().selected_hotbar_index.value {
       game.mining = Released
+      game.fishing = None
       game.player_runtime.select_hotbar(index)
     }
     game.inventory_view()
@@ -79,6 +83,7 @@ fn register_player_api(game : GameRuntime) -> Unit {
       game.close_inventory()
     } else if !game.player_runtime.vitals().dead &&
       game.player_runtime.inventory_snapshot().game_mode != "spectator" {
+      game.fishing = None
       ignore(game.player_runtime.set_inventory_open(true))
     }
     game.inventory_view()
