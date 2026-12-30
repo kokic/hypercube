@@ -21,9 +21,9 @@ fn register_world_api(game : GameRuntime) -> Unit {
   })
   let mut surface : @chunk.BlockSurface? = None
   @ffi.cast_global_set("mcPlayerView", (delta : Double, clearance : Double) => {
-    let mining = game.mining_view(surface)
-    surface = mining.map(view => view.surface)
-    game.player_view(delta, clearance, mining)
+    let view = game.player_view(delta, clearance, surface)
+    surface = view.mining.map(mining => mining.surface)
+    view
   })
   @ffi.cast_global_set("mcStopMining", () => {
     game.mining = Released

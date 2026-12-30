@@ -11,18 +11,24 @@ pub struct MiningView {
 }
 
 ///|
-fn GameRuntime::mining_view(
-  self : GameRuntime,
-  previous : @chunk.BlockSurface?,
-) -> MiningView? {
+fn GameRuntime::current_mining(self : GameRuntime) -> MiningProgress? {
   guard self.mining is Held(Some(work)) else { None }
   let chunks = self.chunk_runtime
-  let { x, y, z } = work.block
+  let { x, y, z } = work.hit.block
   // Growth can replace this cell after the mining step in the same tick.
   guard @level.get_block_id(chunks.chunk_map(), chunks.chunk_size, x, y, z) ==
-    Some(work.id) && chunks.block_surface(work.block, previous) is Some(surface) else {
-    None
-  }
+    Some(work.hit.internal_id) else { None }
+  Some(work)
+}
+
+///|
+fn GameRuntime::mining_view(
+  self : GameRuntime,
+  work : MiningProgress,
+  previous : @chunk.BlockSurface?,
+) -> MiningView? {
+  guard self.chunk_runtime.block_surface(work.hit.block, previous)
+    is Some(surface) else { None }
   let stages = @block.mining_textures
   let stage = (work.progress * stages.length().to_double()).to_int()
   Some({ surface, texture: stages[stage] })
@@ -266,22 +272,24 @@ fn GameRuntime::player_view(
   self : GameRuntime,
   delta : Double,
   clearance : Double,
-  mining : MiningView?,
+  previous_surface : @chunk.BlockSurface?,
 ) -> PlayerView {
   let eye = self.player_camera()
   let inventory = self.player_runtime.inventory_snapshot()
+  let mining = self.current_mining()
   // While steering, use packs the skiff rather than targeting a block.
   let target = if self.player_runtime.is_boating() {
     None
+  } else if mining is Some(work) {
+    Some(work.hit)
   } else {
     self.raycast(eye, held=inventory.held_item())
   }
   let (camera, show_local_player) = if inventory.game_mode == "spectator" {
     (eye, false)
   } else {
-    // Converge the shoulder camera on the contact point, not the wall
-    // behind it. The block outline still describes the held item's target.
-    let distance = if self.perspective is RearView(_) &&
+    // An active dig already resolved melee priority before the mobs moved.
+    let distance = if mining is None && self.perspective is RearView(_) &&
       inventory.game_mode == "survival" && !self.player_runtime.is_boating() &&
       self.mob_runtime.melee_target(eye, target) is Some(body) {
       Some(body.distance)
@@ -292,7 +300,7 @@ fn GameRuntime::player_view(
   }
   {
     camera,
-    mining,
+    mining: mining.bind(work => self.mining_view(work, previous_surface)),
     showLocalPlayer: show_local_player,
     underwater: @level.is_water_at(
       self.chunk_runtime.chunk_map(),

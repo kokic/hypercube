@@ -1,7 +1,6 @@
 ///|
 priv struct MiningProgress {
-  block : @schema.BlockPos
-  id : @schema.InternalID
+  hit : @level.RaycastResult
   progress : Double
 }
 
@@ -60,8 +59,8 @@ fn GameRuntime::survival_primary(
     Press => 0.0
     Hold(previous, delta) => {
       let completed = match previous {
-        Some(target) if target.id == hit.internal_id && target.block == hit.block =>
-          target.progress
+        Some({ hit: last, progress }) if last.internal_id == hit.internal_id &&
+          last.block == hit.block => progress
         _ => 0.0
       }
       completed + delta / seconds
@@ -75,5 +74,5 @@ fn GameRuntime::survival_primary(
     self.start_hand_action(Strike, inventory)
     self.emit_mining_chips(hit)
   }
-  Held(Some({ block: hit.block, id: hit.internal_id, progress, }))
+  Held(Some({ hit, progress }))
 }
