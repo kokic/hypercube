@@ -154,7 +154,7 @@ fn RockshellBrain::tick(
       // The lunge commits to the warned spot. Sidestepping, backing out or
       // putting a block between the jaws and the player all defeat the hit.
       if view.distance_squared(target) <= 0.8 * 0.8 && view.can_bite(pos) {
-        player.rockshell_bite()
+        player.rockshell_bite(pos.x, pos.z)
       }
       self.action = Watching(1.18)
       return true

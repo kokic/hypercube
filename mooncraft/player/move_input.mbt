@@ -32,7 +32,7 @@ fn MoveInput::sprinting(self : MoveInput) -> Bool {
 
 ///|
 fn PlayerRuntime::reset_travel(self : PlayerRuntime) -> Unit {
-  self.pack_skiff()
+  self.held_use = Inactive
   self.move_intent = MoveInput::new()
   self.yaw_intent = 0.0
   self.pitch_intent = 0.0

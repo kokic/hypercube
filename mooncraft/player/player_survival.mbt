@@ -14,8 +14,44 @@ pub fn PlayerRuntime::apply_damage(
 }
 
 ///|
-pub fn PlayerRuntime::rockshell_bite(self : PlayerRuntime) -> Unit {
-  self.take_damage(RockshellBite, 3.0)
+pub fn PlayerRuntime::start_guard(self : PlayerRuntime) -> Bool {
+  let inventory = self.inventory.snapshot
+  guard !self.vitals.dead && !self.is_boating() && !inventory.inventory_open &&
+    in_survival_mode(inventory.game_mode) &&
+    inventory.held_item() is Some(item) && item.is_shield() else {
+    false
+  }
+  self.held_use = Guarding
+  true
+}
+
+///|
+pub fn PlayerRuntime::stop_guard(self : PlayerRuntime) -> Unit {
+  if self.is_guarding() {
+    self.held_use = Inactive
+  }
+}
+
+///|
+pub fn PlayerRuntime::is_guarding(self : PlayerRuntime) -> Bool {
+  self.held_use is Guarding
+}
+
+///|
+pub fn PlayerRuntime::rockshell_bite(
+  self : PlayerRuntime,
+  x : Double,
+  z : Double,
+) -> Unit {
+  let dx = x - self.position[0]
+  let dz = z - self.position[2]
+  let damage = if self.is_guarding() &&
+    dx * @math.cos(self.yaw) + dz * @math.sin(self.yaw) > 0.0 {
+    1.0
+  } else {
+    3.0
+  }
+  self.take_damage(RockshellBite, damage)
 }
 
 ///|

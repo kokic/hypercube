@@ -28,6 +28,7 @@ fn register_world_api(game : GameRuntime) -> Unit {
   @ffi.cast_global_set("mcStopMining", () => {
     game.mining = Released
   })
+  @ffi.cast_global_set("mcStopGuard", () => game.player_runtime.stop_guard())
   @ffi.cast_global_set("mcDropSelected", () => {
     if game.player_runtime.drop_selected() is Some(drop) {
       game.dropped_items.push(drop)

@@ -227,6 +227,7 @@ fn GameRuntime::interact(self : GameRuntime, secondary : Bool) -> Unit {
     return
   }
   if !secondary {
+    self.player_runtime.stop_guard()
     if inventory.game_mode == "survival" {
       self.mining = self.survival_primary(inventory, Press)
     } else if self.raycast(self.player_camera()) is Some(hit) {
@@ -302,6 +303,10 @@ fn GameRuntime::interact(self : GameRuntime, secondary : Bool) -> Unit {
       self.start_hand_action(Tool, inventory)
       return
     }
+  }
+  if self.player_runtime.start_guard() {
+    self.hand_action = None
+    return
   }
   if self.player_runtime.launch_skiff(target) is Some(result) {
     self.interaction_hint = Some(match result {

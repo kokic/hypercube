@@ -182,7 +182,7 @@ fn PlayerRuntime::take_damage(
   let health = (before.health - amount).clamp(min=0.0, max=MAX_HEALTH)
   self.vitals = { ..before, health, dead: health <= 0.0, hurt_timer, }
   if self.vitals.dead {
-    self.pack_skiff()
+    self.held_use = Inactive
   }
   if health < before.health {
     self.injury = Some(cause)

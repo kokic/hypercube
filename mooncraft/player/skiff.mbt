@@ -186,7 +186,7 @@ fn PlayerRuntime::sit_in_skiff(self : PlayerRuntime) -> Unit {
   self.fall_start_y = None
   self.on_ground = false
   self.pace = Idle
-  self.skiff = Some({ vx: 0.0, vz: 0.0, })
+  self.held_use = Boating({ vx: 0.0, vz: 0.0, })
 }
 
 ///|
@@ -237,7 +237,7 @@ fn PlayerRuntime::skiff_motion(
     if body.skiff_cell(x, y, z, water_y) { [] } else { skiff_barrier }
   })
   // Discard the normal component on impact, retaining momentum along the bank.
-  self.skiff = Some({
+  self.held_use = Boating({
     vx: if (next[0] - (pos[0] + dx)).abs() > 1.0e-8 { 0.0 } else { speed.vx },
     vz: if (next[2] - (pos[2] + dz)).abs() > 1.0e-8 { 0.0 } else { speed.vz },
   })

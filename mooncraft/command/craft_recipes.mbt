@@ -56,6 +56,13 @@ let craft_recipes : Map[String, @player.CraftRecipe] = {
     @player.InventoryStack::new(@item.IRON_SWORD, @item.Item),
   )
   add(
+    [
+      Exact(@player.InventoryStack::new(@item.ROCKSHELL_PLATE, @item.Item)),
+      ingredient("oak_planks", 1),
+    ],
+    @player.InventoryStack::new(@item.ROCKSHELL_SHIELD, @item.Item),
+  )
+  add(
     [ingredient("classic.iron_ore", 2)],
     @player.InventoryStack::new("bucket", @item.Item),
   )

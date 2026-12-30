@@ -91,6 +91,21 @@ fn third_person_arm(
 }
 
 ///|
+fn hand_grip(
+  offset : Array[Double],
+  yaw : Double,
+  pitch : Double,
+  size : Double,
+) -> @ffi.Float32Array {
+  @camera.mat4_from_trs(
+    @camera.mat4_create(),
+    offset,
+    @camera.quat_from_yaw_pitch([0.0, 0.0, 0.0, 1.0], yaw, pitch),
+    [size, size, size],
+  )
+}
+
+///|
 fn SceneRenderer::prepare_player(
   self : SceneRenderer,
   game : GameRuntime,
@@ -150,22 +165,28 @@ fn SceneRenderer::prepare_player(
   }
   let target = game.displayed_item()
   let rest = if target is Some(_) { 0.4 * swing - 0.3 } else { 0.8 * swing }
-  let (pitch, turn) = third_person_arm(game.hand_action, rest, player.pitch())
+  let guarding = player.is_guarding()
+  let (pitch, turn) = if guarding {
+    (-1.42, 0.46)
+  } else {
+    third_person_arm(game.hand_action, rest, player.pitch())
+  }
   let arm = part(mesh.right_arm, -6.0, 10.0, 0.0, pitch, turn)
   if target is Some(target) {
     let item = hand.item_mesh(target, held_by=game)
-    // The palm ends 2.25 skin pixels in front of the arm axis. Thin sprites
-    // must meet it at their centre strip, not at a transparent outer edge.
-    let (size, angle, depth) = match item.model {
-      Generated => (9.0, -1.05, 2.5)
-      BlockModel | Orientable => (5.5, @math.PI, 4.5)
+    let grip = if guarding {
+      // Cancel the raised arm's pitch to keep the shield upright past the fist.
+      hand_grip([0.0, -10.65, 0.0], 0.0, -pitch, 13.0)
+    } else if target.is_shield() {
+      hand_grip([-2.65, -8.0, 0.0], -@math.PI / 2.0, 0.0, 13.0)
+    } else {
+      // The palm ends 2.25 skin pixels in front of the arm axis. Thin sprites
+      // must meet it at their centre strip, not at a transparent outer edge.
+      match item.model {
+        Generated => hand_grip([0.0, -8.0, 2.5], -1.05, 0.0, 9.0)
+        BlockModel | Orientable => hand_grip([0.0, -8.0, 4.5], @math.PI, 0.0, 5.5)
+      }
     }
-    let grip = @camera.mat4_from_trs(
-      @camera.mat4_create(),
-      [0.0, -8.0, depth],
-      @camera.quat_from_yaw_pitch([0.0, 0.0, 0.0, 1.0], angle, 0.0),
-      [size, size, size],
-    )
     let model = @camera.mat4_mul(grip, arm.model, grip)
     let m = model.values()
     let light = self.entities.sample_light.map_or(1.0F, sample => {

@@ -13,7 +13,7 @@ pub fn PlayerRuntime::set_game_mode(
   let previous = self.inventory.snapshot.game_mode
   let snapshot = self.inventory.set_game_mode(mode)
   if snapshot.game_mode != previous {
-    self.pack_skiff()
+    self.held_use = Inactive
   }
   self.apply_mode(snapshot.game_mode)
   snapshot
@@ -49,7 +49,7 @@ pub fn PlayerRuntime::select_hotbar(
 ) -> Bool {
   let snapshot = self.inventory.snapshot
   guard index.value != snapshot.selected_hotbar_index.value else { false }
-  self.pack_skiff()
+  self.held_use = Inactive
   self.inventory.snapshot = { ..snapshot, selected_hotbar_index: index, }
   true
 }
@@ -62,7 +62,7 @@ fn PlayerRuntime::set_hotbar_slot(
 ) -> Unit {
   let snapshot = self.inventory.snapshot
   if index.value == snapshot.selected_hotbar_index.value {
-    self.pack_skiff()
+    self.held_use = Inactive
   }
   let slots = snapshot.slots.copy()
   slots[index.value] = slot
@@ -201,5 +201,8 @@ pub fn PlayerRuntime::set_inventory_open(
 ) -> PlayerInventorySnapshot {
   // Opening the panel takes away swimming input. Never pack the skiff under it.
   guard !open || !self.is_boating() else { return self.inventory.snapshot }
+  if open {
+    self.stop_guard()
+  }
   self.inventory.set_inventory_open(open)
 }

@@ -1,4 +1,11 @@
 ///|
+priv enum HeldUse {
+  Inactive
+  Guarding
+  Boating(Skiff)
+}
+
+///|
 pub struct PlayerRuntime {
   chunk_map : @hashmap.HashMap[String, Array[UInt32]]
   chunk_size : Int32
@@ -20,7 +27,7 @@ pub struct PlayerRuntime {
   mut fall_start_y : Double?
   mut on_ground : Bool
   mut flying : Bool
-  priv mut skiff : Skiff?
+  priv mut held_use : HeldUse
   mut vitals : Vitals
   priv mut injury : DamageCause?
 }
@@ -69,7 +76,7 @@ pub fn PlayerRuntime::new(
     fall_start_y: None,
     on_ground: false,
     flying: false,
-    skiff: None,
+    held_use: Inactive,
     vitals: Vitals::full(),
     injury: None,
   }
@@ -146,13 +153,15 @@ pub fn PlayerRuntime::teleport(
 
 ///|
 pub fn PlayerRuntime::is_boating(self : PlayerRuntime) -> Bool {
-  self.skiff is Some(_)
+  self.held_use is Boating(_)
 }
 
 ///|
 /// The skiff stays in the selected slot. Only its motion is transient.
 pub fn PlayerRuntime::pack_skiff(self : PlayerRuntime) -> Unit {
-  self.skiff = None
+  if self.is_boating() {
+    self.held_use = Inactive
+  }
 }
 
 ///|
@@ -181,7 +190,7 @@ fn PlayerRuntime::advance_motion(
   game_mode : String,
   delta : Double,
 ) -> PlayerMotion {
-  if self.skiff is Some(skiff) {
+  if self.held_use is Boating(skiff) {
     if self.skiff_motion(skiff, delta) is Some(motion) {
       return motion
     }

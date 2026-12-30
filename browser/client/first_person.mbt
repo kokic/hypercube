@@ -121,6 +121,16 @@ let first_person_arm_model : @ffi.Float32Array = {
 }
 
 ///|
+let lowered_shield : @ffi.Float32Array = right_hand_display(
+  -52.0, -8.0, (2.0, -0.5, 0.0), 0.72,
+)
+
+///|
+let raised_shield : @ffi.Float32Array = right_hand_display(
+  -12.0, 0.0, (-2.0, 2.0, 1.0), 0.78,
+)
+
+///|
 fn GameRuntime::first_person_pose(
   self : GameRuntime,
   model : @ffi.Float32Array,
@@ -208,6 +218,8 @@ fn FirstPersonRenderer::frame(
         compass_display
       } else if target.is_fishing_rod() {
         rod_display
+      } else if target.is_shield() {
+        if player.is_guarding() { raised_shield } else { lowered_shield }
       } else if target is KnownItem({ name: @item.IRON_SWORD, .. }) {
         sword_display
       } else {
