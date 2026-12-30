@@ -154,13 +154,15 @@ function createPauseMenu({
     status.textContent = "";
     render();
     try {
-      await onSaveAndQuit();
+      const blocked = await onSaveAndQuit();
+      if (!blocked) return;
+      status.textContent = blocked;
     } catch (error) {
       console.error("[save] failed to save and quit", error);
       status.textContent = "Unable to save the world.";
-      saving = false;
-      render();
     }
+    saving = false;
+    render();
   };
 
   const onKeyDown = (event) => {

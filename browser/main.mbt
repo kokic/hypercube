@@ -67,13 +67,12 @@ pub fn launch_new_game(
     Some(world_type) => {
       let world = @level.World::new(seed~, world_type~, height~)
       launch_world(world, NewGame(mode))
-      true
     }
   }
 }
 
 ///|
-/// Reject an unrestorable save before creating or publishing any runtime.
+/// A saved ride needs resident terrain before we can publish the session.
 #export_name("launchSavedGame")
 pub fn launch_saved_game(
   expected_seed : UInt32,
@@ -89,7 +88,6 @@ pub fn launch_saved_game(
   let { seed, world_type, height, .. } = save.world
   let world = @level.World::new(seed~, world_type~, height~)
   launch_world(world, Resume(save))
-  true
 }
 
 ///|
@@ -99,7 +97,7 @@ pub fn launch_saved_game(
 pub fn launch_designer() -> Unit {
   @client.clear_save_api()
   let world = @level.World::new(seed=0U, world_type=Design)
-  launch_world(world, Design)
+  ignore(launch_world(world, Design))
 }
 
 ///|
@@ -110,8 +108,7 @@ pub fn decode_save_summary(text : String) -> @save.SaveSummary? {
 }
 
 ///|
-fn launch_world(world : @level.World, mode : @client.LaunchMode) -> Unit {
+fn launch_world(world : @level.World, mode : @client.LaunchMode) -> Bool {
   let initial_chunk = world.generate_chunk(0, 0, 0)
-  @client.register_gameplay_api(world)
   @client.register_runtime_api(world, initial_chunk.tile_map, mode)
 }

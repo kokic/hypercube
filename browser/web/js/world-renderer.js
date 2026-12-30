@@ -382,7 +382,11 @@ async function renderTestChunk({
         throw new Error("MoonBit game save encoder is unavailable");
       }
       player.applyIntent(false);
-      return onSaveAndQuit(encodeSave(Date.now()));
+      const payload = encodeSave(Date.now());
+      if (payload == null) {
+        return "The skiff is blocked. Resume play and get to safety before saving.";
+      }
+      return onSaveAndQuit(payload);
     },
   });
   const projMatrix = new Float32Array(16);

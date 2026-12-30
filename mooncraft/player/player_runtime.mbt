@@ -110,12 +110,11 @@ pub fn PlayerRuntime::restore(
   position : Array[Double],
   yaw : Double,
   pitch : Double,
-  vitals~ : Vitals? = None,
-  velocity_y~ : Double = 0.0,
-) -> PlayerSnapshot {
-  if position.length() >= 3 {
-    self.position = [position[0], position[1], position[2]]
-  }
+  vitals : Vitals,
+  velocity_y : Double,
+  boating~ : Bool,
+) -> Bool {
+  self.position = position
   self.yaw = yaw
   self.pitch = clamp_pitch(pitch)
   self.reset_travel()
@@ -123,10 +122,12 @@ pub fn PlayerRuntime::restore(
   self.fall_start_y = None
   self.flying = false
   self.injury = None
-  if vitals is Some(value) {
-    self.vitals = value
+  self.vitals = vitals
+  if boating {
+    guard self.can_resume_skiff() else { return false }
+    self.sit_in_skiff()
   }
-  self.snapshot()
+  true
 }
 
 ///|
@@ -166,10 +167,7 @@ pub fn PlayerRuntime::launch_skiff(
   self : PlayerRuntime,
   target : @level.RaycastResult?,
 ) -> SkiffLaunch? {
-  let inventory = self.inventory.snapshot
-  guard inventory.held_item() is Some(item) && item.is_skiff() &&
-    !self.is_boating() && !self.vitals.dead && !inventory.inventory_open &&
-    inventory.game_mode != "spectator" else { None }
+  guard !self.is_boating() && self.can_use_skiff() else { None }
   if self.flying {
     return Some(InFlight)
   }

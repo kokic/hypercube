@@ -4,7 +4,7 @@ fn GameRuntime::new(
   world : @level.World,
   chunk_data : Array[UInt32],
   mode : LaunchMode,
-) -> GameRuntime {
+) -> GameRuntime? {
   let mob_runtime = @mob.MobRuntime::new()
   if mode is NewGame(_) {
     mob_runtime.install_default_demo(world)
@@ -60,8 +60,8 @@ fn GameRuntime::new(
     debris_palettes: Map([]),
     perspective: FirstPerson,
   }
-  if mode is Resume(save) {
-    game.load_save(save)
+  if mode is Resume(save) && !game.load_save(save) {
+    return None
   }
-  game
+  Some(game)
 }

@@ -73,6 +73,12 @@ priv struct SavedCampSpawn {
 
 ///|
 #derive(Debug, ToJson, FromJson)
+priv enum SavedRide {
+  Skiff
+}
+
+///|
+#derive(Debug, ToJson, FromJson)
 pub struct SavePlayer {
   position : Array[Double]
   yaw : Double
@@ -80,6 +86,7 @@ pub struct SavePlayer {
   velocity_y : Double
   vitals : @player.Vitals
   priv camp_spawn : SavedCampSpawn?
+  priv ride : SavedRide?
 }
 
 ///|
@@ -122,13 +129,7 @@ pub fn SavePayload::new(
   world_type : @level.WorldType,
   height : Int32,
   clock : @level.ClockSnapshot,
-  position : Array[Double],
-  yaw : Double,
-  pitch : Double,
-  velocity_y : Double,
-  vitals : @player.Vitals,
-  camp_spawn : @schema.BlockPos?,
-  inventory : @player.PlayerInventorySnapshot,
+  player : @player.PlayerRuntime,
   block_deltas : Array[@level.BlockDelta],
   entities : Array[@entity.EntitySave],
   dropped_items : Array[@player.DroppedItem],
@@ -142,20 +143,23 @@ pub fn SavePayload::new(
       Furnace(furnace) => furnaces.push(furnace)
     }
   }
-  let position = if position.length() >= 3 {
-    [position[0], position[1], position[2]]
-  } else {
-    [0.0, 0.0, 0.0]
-  }
-  let camp_spawn = camp_spawn.map(pos => SavedCampSpawn::{
+  let camp_spawn = player.camp_spawn().map(pos => SavedCampSpawn::{
     x: pos.x, y: pos.y, z: pos.z,
   })
   {
     version: SAVE_SCHEMA_VERSION,
     saved_at,
     world: { seed, world_type, height, clock, },
-    player: { position, yaw, pitch, velocity_y, vitals, camp_spawn, },
-    inventory,
+    player: {
+      position: player.position(),
+      yaw: player.yaw(),
+      pitch: player.pitch(),
+      velocity_y: player.velocity_y(),
+      vitals: player.vitals(),
+      camp_spawn,
+      ride: if player.is_boating() { Some(Skiff) } else { None },
+    },
+    inventory: player.inventory_snapshot(),
     block_deltas,
     entities,
     dropped_items: if dropped_items.is_empty() {
@@ -208,6 +212,11 @@ pub fn SavePlayer::velocity_y(self : SavePlayer) -> Double {
 ///|
 pub fn SavePlayer::vitals(self : SavePlayer) -> @player.Vitals {
   self.vitals
+}
+
+///|
+pub fn SavePlayer::is_boating(self : SavePlayer) -> Bool {
+  self.ride is Some(Skiff)
 }
 
 ///|

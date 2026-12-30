@@ -11,8 +11,9 @@ pub fn register_runtime_api(
   world : @level.World,
   chunk_data : Array[UInt32],
   mode : LaunchMode,
-) -> Unit {
-  let game = GameRuntime::new(world, chunk_data, mode)
+) -> Bool {
+  guard GameRuntime::new(world, chunk_data, mode) is Some(game) else { false }
+  register_gameplay_api(world)
   register_render_api(game)
   register_world_api(game)
   register_player_api(game)
@@ -24,6 +25,7 @@ pub fn register_runtime_api(
   }
   register_command_api(game)
   register_designer_api(game, mode)
+  true
 }
 
 ///|

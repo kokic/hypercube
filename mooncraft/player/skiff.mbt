@@ -140,6 +140,14 @@ fn PlayerRuntime::can_reach_skiff(
 }
 
 ///|
+fn PlayerRuntime::can_use_skiff(self : PlayerRuntime) -> Bool {
+  let inventory = self.inventory.snapshot
+  !self.vitals.dead && !inventory.inventory_open &&
+  inventory.game_mode != "spectator" &&
+  inventory.held_item() is Some(item) && item.is_skiff()
+}
+
+///|
 fn PlayerRuntime::board_skiff(
   self : PlayerRuntime,
   hit : @level.RaycastResult,
@@ -149,22 +157,36 @@ fn PlayerRuntime::board_skiff(
     block.is_water() else {
     return false
   }
-  // Liquid raycast boxes and the visible top face share LIQUID_MAX_Y.
-  let (x, y, z) = hit.click
+  let (x, _, z) = hit.click
   let target = [
     hit.block.x.to_double() + x.to_double(),
-    hit.block.y.to_double() + y.to_double(),
+    hit.block.y.to_double() + @genus.LIQUID_MAX_Y.to_double(),
     hit.block.z.to_double() + z.to_double(),
   ]
   guard self.can_reach_skiff(target) &&
     self.skiff_collider().skiff_clear(target) else { return false }
   self.position = target
+  self.sit_in_skiff()
+  true
+}
+
+///|
+/// A terrain edit can invalidate a stationary hull between ticks. Check the
+/// same berth before writing a ride and before letting it suspend gravity.
+pub fn PlayerRuntime::can_resume_skiff(self : PlayerRuntime) -> Bool {
+  let y = self.position[1]
+  self.can_use_skiff() && !self.flying && self.velocity_y == 0.0 &&
+  y == y.floor() + @genus.LIQUID_MAX_Y.to_double() &&
+  self.skiff_collider().skiff_clear(self.position)
+}
+
+///|
+fn PlayerRuntime::sit_in_skiff(self : PlayerRuntime) -> Unit {
   self.velocity_y = 0.0
   self.fall_start_y = None
   self.on_ground = false
   self.pace = Idle
   self.skiff = Some({ vx: 0.0, vz: 0.0, })
-  true
 }
 
 ///|

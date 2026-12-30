@@ -26,7 +26,7 @@ fn block_outline_view(internal_id : @schema.InternalID) -> BlockOutlineView? {
 
 ///|
 /// Publish stateless block, item, localization, and biome APIs.
-pub fn register_gameplay_api(world : @level.World) -> Unit {
+fn register_gameplay_api(world : @level.World) -> Unit {
   @ffi.cast_global_set(
     "mcTorchShapeBoxByState",
     @genus.Torch::shape_box_by_state,
