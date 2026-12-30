@@ -40,7 +40,11 @@ pub(all) enum BlockEditError {
   Door(DoorEditError)
   UnsupportedLantern
   UnsupportedLadder
+  UnsupportedWheat
 }
+
+///|
+pub const WHEAT_SUPPORT_HINT : String = "Wheat needs farmland underneath"
 
 ///|
 pub const LADDER_SUPPORT_HINT : String = "A ladder needs a full wall face behind it"

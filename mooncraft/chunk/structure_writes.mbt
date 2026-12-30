@@ -19,6 +19,7 @@ pub fn DoorEditError::to_string(self : DoorEditError) -> String {
 ///|
 fn unsupported(fixture : @block.Attachment) -> BlockEditError {
   match fixture {
+    Wheat => UnsupportedWheat
     Door => Door(Unsupported)
     StandingLantern | HangingLantern => UnsupportedLantern
     Ladder(_) => UnsupportedLadder
@@ -143,7 +144,7 @@ fn StructureWrites::resolve(
         id
       }
     }
-    guard @block.has_full_face(support, fixture.face()) else {
+    guard fixture.supported_by(support) else {
       return Err(unsupported(fixture))
     }
   }

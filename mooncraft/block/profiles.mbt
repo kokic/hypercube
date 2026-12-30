@@ -268,6 +268,13 @@ fn profile_by_block(block : Block) -> BlockProfile {
         raycast_boxes: @genus.shoot_boxes,
         outline_boxes: @genus.shoot_boxes,
       }
+    Shape::Plant(WheatShoot | WheatSprout | WheatHead | RipeWheat) =>
+      {
+        ..plant_profile,
+        model: @genus.wheat_model,
+        raycast_boxes: @genus.wheat_boxes,
+        outline_boxes: @genus.wheat_boxes,
+      }
     Shape::Plant(_) => plant_profile
     Shape::Torch => torch_profile(@genus.torch_model)
     Shape::RedstoneTorch => torch_profile(@genus.redstone_torch_model)

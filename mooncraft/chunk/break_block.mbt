@@ -26,6 +26,8 @@ pub fn ChunkRuntime::break_block(
     ignore(self.ensure_column(address.cx, address.cz))
     broken.push({ pos: neighbor, id: fixture.internal_id() })
   })
+  // Wheat on farmland is already included by each_attachment. Only loose
+  // plants on grass or dirt need the separate lookup above their support.
   if @block.is_plant_soil(id) {
     let above = @geometry.FaceName::PosY.neighbor(pos)
     if at(above) is Some(plant) &&

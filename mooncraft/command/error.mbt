@@ -15,6 +15,7 @@ priv suberror CommandError {
   Door(@chunk.DoorEditError)
   UnsupportedLantern
   UnsupportedLadder
+  UnsupportedWheat
   NoBlockInSight
   UnloadedStructure
   UnloadedTerrain
@@ -42,6 +43,7 @@ impl Show for CommandError with fn to_string(self) {
     Door(error) => error.to_string()
     UnsupportedLantern => @chunk.LANTERN_SUPPORT_HINT
     UnsupportedLadder => @chunk.LADDER_SUPPORT_HINT
+    UnsupportedWheat => @chunk.WHEAT_SUPPORT_HINT
     NoBlockInSight => "No block in sight"
     UnloadedStructure =>
       "Structure extends outside the editable area or into an unloaded chunk"

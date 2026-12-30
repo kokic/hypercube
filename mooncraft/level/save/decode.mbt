@@ -46,7 +46,9 @@ pub fn decode_save_payload(text : String) -> SavePayload? {
     let container_blocks : Map[String, @block.Block] = Map([])
     let doors : Map[String, @block.DoorPair] = Map([])
     let attachments : Map[String, @schema.UniqueID] = Map([])
-    let supports : Map[String, Array[@geometry.FaceName]] = Map([])
+    let supports : Map[String, Array[@block.Attachment]] = Map([])
+    // Tilled soil, unlike other supports, never comes from terrain generation.
+    let required_farmland : @hashset.HashSet[String] = @hashset.HashSet([])
     let { world_type, height, .. } = world
     for delta in payload.block_deltas {
       // Restoring an unknown block state would silently replace it with air.
@@ -67,7 +69,10 @@ pub fn decode_save_payload(text : String) -> SavePayload? {
         }
         attachments[key] = block.name
         let support = block_key(pos.x, pos.y, pos.z)
-        supports.get_or_init(support, () => []).push(fixture.face())
+        supports.get_or_init(support, () => []).push(fixture)
+        if fixture is Wheat {
+          required_farmland.insert(support)
+        }
       }
       if block.container_kind() is Some(_) {
         let key = block_key(delta.x, delta.y, delta.z)
@@ -89,11 +94,12 @@ pub fn decode_save_payload(text : String) -> SavePayload? {
         if attachments.get(key) is Some(name) && name != delta.id {
           return None
         }
-        if supports.get(key) is Some(faces) {
+        if supports.get(key) is Some(fixtures) {
           let id = @block.name_to_internal_id(delta.id)
-          guard faces.all(face => @block.has_full_face(id, face)) else {
+          guard fixtures.all(fixture => fixture.supported_by(id)) else {
             return None
           }
+          required_farmland.remove(key)
         }
         guard !doors.is_empty() else { continue }
         if doors.get(key) is Some(door) {
@@ -106,6 +112,7 @@ pub fn decode_save_payload(text : String) -> SavePayload? {
         }
       }
     }
+    guard required_farmland.is_empty() else { return None }
     // Each record consumes one matching voxel. Empty, cold containers
     // need no inventory record.
     for contents in payload.container_inventories() {

@@ -152,6 +152,7 @@ fn apply_writes(
     Err(Door(error)) => raise CommandError::Door(error)
     Err(UnsupportedLantern) => raise CommandError::UnsupportedLantern
     Err(UnsupportedLadder) => raise CommandError::UnsupportedLadder
+    Err(UnsupportedWheat) => raise CommandError::UnsupportedWheat
     Err(OutsideWorld | Unloaded) => raise area_error
   }
 }

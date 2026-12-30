@@ -62,3 +62,57 @@ pub let plant_model : @shape.Model = {
   emit_mesh: emit_plant_mesh,
   emit_colors: emit_plant_colors,
 }
+
+///|
+fn wheat_bounds(rows : Int32, inset~ : Float = 0.0F) -> Array[@shape.Box] {
+  let end = 1.0F - inset
+  [
+    @shape.Box::{
+      min: [inset, 0, inset],
+      max: [end, Float::from_int(rows) / 16, end],
+    },
+  ]
+}
+
+///|
+// Opaque rows in the four 16px sprites, measured up from the soil.
+let wheat_stages : Array[Array[@shape.Box]] = [
+  wheat_bounds(3, inset=PLANT_INSET),
+  wheat_bounds(7),
+  wheat_bounds(15),
+  wheat_bounds(16),
+]
+
+///|
+pub fn wheat_boxes(state : UInt32) -> Array[@shape.Box] {
+  wheat_stages[state.reinterpret_as_int()]
+}
+
+///|
+pub let wheat_model : @shape.Model = {
+  ..default_model,
+  emit_mesh: fn(info, bx, by, bz, push_face, push_face_rev) {
+    let layer = Float::from_int(info.faces.pos_x)
+    let uv = uv_rect_default(info, PosX)
+    for face in @shape.faces {
+      let bounds = match face.name {
+        PosX | NegX => ((0.25F, 0.0F, 0.0F), (0.75F, 1.0F, 1.0F))
+        PosZ | NegZ => ((0.0F, 0.0F, 0.25F), (1.0F, 1.0F, 0.75F))
+        PosY | NegY => continue
+      }
+      let (a, b, c, d) = face.corners_at(
+        bx.to_int(),
+        by.to_int(),
+        bz.to_int(),
+        custom_box=Some(bounds),
+      )
+      push_face(a, b, c, d, face.normal, layer, uv, true, 1.0F)
+      push_face_rev(a, b, c, d, dir_neg(face.normal), layer, uv, true, 1.0F)
+    }
+    true
+  },
+  emit_colors: fn(_info, push_color) {
+    push_color(4 * 2 * 6, 1.0F)
+    true
+  },
+}

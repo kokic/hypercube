@@ -124,6 +124,7 @@ fn GameRuntime::load_blueprint_into_world(
     Err(Door(error)) => Err(error.to_string())
     Err(UnsupportedLantern) => Err(@chunk.LANTERN_SUPPORT_HINT)
     Err(UnsupportedLadder) => Err(@chunk.LADDER_SUPPORT_HINT)
+    Err(UnsupportedWheat) => Err(@chunk.WHEAT_SUPPORT_HINT)
   }
 }
 

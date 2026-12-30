@@ -28,6 +28,10 @@ pub enum Plant {
   BerryShoot
   BerryBush
   RipeBerryBush
+  WheatShoot
+  WheatSprout
+  WheatHead
+  RipeWheat
 }
 
 ///|

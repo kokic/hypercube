@@ -256,6 +256,12 @@ pub let blocks : Array[Block] = [
     facing=Horizontal,
     shape=Stairs,
   ),
+  Block::create(
+    "farmland",
+    ["farmland_moist", "dirt", "dirt"],
+    category=@item.None,
+  ),
+  ..create_wheat_group(),
 
   // glTF model block (demo): geometry is baked from ./assets/models/zombie.gltf
   // into the chunk mesh. "zombie" packs at its native 64x32 resolution in the
@@ -491,6 +497,37 @@ fn create_berry_bush_group() -> Array[Block] {
       shape: Plant(RipeBerryBush),
       faces: TextureNames::isotropic("sweet_berry_bush_stage3"),
     },
+  ]
+}
+
+///|
+fn create_wheat_group() -> Array[Block] {
+  let id = alloc_block_id()
+  fn stage(
+    state : UInt32,
+    name : String,
+    plant : Plant,
+    texture : String,
+  ) -> Block {
+    Block::unsafe_create_with_specified_id(
+      name,
+      [texture],
+      id,
+      state~,
+      shape=Plant(plant),
+      category=@item.None,
+      occlusion_cull=false,
+      same_block_cull=false,
+      opacity=0,
+      alpha_mode=Cutout,
+    )
+  }
+
+  [
+    stage(0, "wheat_shoot", WheatShoot, "wheat_stage0"),
+    stage(1, "wheat_sprout", WheatSprout, "wheat_stage2"),
+    stage(2, "wheat_head", WheatHead, "wheat_stage5"),
+    stage(3, "ripe_wheat", RipeWheat, "wheat_stage7"),
   ]
 }
 

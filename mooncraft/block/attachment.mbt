@@ -18,9 +18,15 @@ pub fn is_plant_soil(id : @schema.InternalID) -> Bool {
 }
 
 ///|
-/// A full-face attachment depends on one adjacent support. The upper half
+pub fn is_farmland(id : @schema.InternalID) -> Bool {
+  lookup_by_internal_id(id) is Some({ name: "farmland", .. })
+}
+
+///|
+/// An attachment depends on one adjacent support. The upper half
 /// of a door is paired with the lower half, not independently supported.
 pub enum Attachment {
+  Wheat
   Door
   StandingLantern
   HangingLantern
@@ -30,6 +36,7 @@ pub enum Attachment {
 ///|
 pub fn Block::attachment(self : Block) -> Attachment? {
   match self.shape {
+    Plant(WheatShoot | WheatSprout | WheatHead | RipeWheat) => Some(Wheat)
     Door(panel) if !panel.is_upper => Some(Door)
     Lantern => Some(if self.state == 1 { HangingLantern } else { StandingLantern })
     Ladder(direction) => Some(Ladder(direction))
@@ -46,7 +53,7 @@ pub fn attachment(id : @schema.InternalID) -> Attachment? {
 /// The normal points from the supporting block towards the attachment.
 pub fn Attachment::face(self : Attachment) -> @shape.FaceName {
   match self {
-    Door | StandingLantern => PosY
+    Wheat | Door | StandingLantern => PosY
     HangingLantern => NegY
     Ladder(direction) => direction.face()
   }
@@ -70,6 +77,17 @@ pub fn has_full_face(id : @schema.InternalID, face : @shape.FaceName) -> Bool {
   guard lookup_by_internal_id(id) is Some(block) &&
     !(block.shape is Ladder(_)) else { false }
   block.covers_face(face, wall_footprint)
+}
+
+///|
+pub fn Attachment::supported_by(
+  self : Attachment,
+  id : @schema.InternalID,
+) -> Bool {
+  match self {
+    Wheat => is_farmland(id)
+    _ => has_full_face(id, self.face())
+  }
 }
 
 ///|
