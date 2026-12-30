@@ -215,7 +215,10 @@ async function renderTestChunk({
     currentGameFrame = frame;
     renderPlayer();
     renderInventory(previous, deathChanged);
-    if (frame.interaction_hint) hotbar.showLabel(frame.interaction_hint);
+    if (frame.interaction_hint) {
+      const label = frame.inventory.inventory_open && frame.inventory.game_mode === "creative" ? inventory : hotbar;
+      label.showLabel(frame.interaction_hint);
+    }
     if (deathChanged) pauseMenu.sync();
     const cx = Math.floor(player.state.position[0] / size);
     const cz = Math.floor(player.state.position[2] / size);
@@ -340,12 +343,14 @@ async function renderTestChunk({
     interactContainer: (index, action) => syncInventorySnapshot(window.mcInteractContainer(index, action)),
     getCraftRecipes: window.mcPlayerCraftRecipes,
     onCraft: (name, maximum) => syncInventorySnapshot(window.mcCraftPlayerItem(name, maximum)),
-    onPickItem: (item) => syncInventorySnapshot(window.mcSetPlayerHotbarSlot(
-      getInventorySnapshot().selected_hotbar_index, item.name, item.category,
-    )),
+    onPickItem: (item) => syncPick(window.mcPickCreativeItem(item.name, item.category)),
     onToggle: () => syncInventorySnapshot(window.mcSetPlayerInventoryOpen(!isInventoryOpen())),
     canUseItems,
   });
+
+  function syncPick(snapshot) {
+    if (snapshot) syncInventorySnapshot(snapshot);
+  }
 
   function syncInventorySnapshot(snapshot) {
     const previous = getInventorySnapshot();
@@ -399,8 +404,7 @@ async function renderTestChunk({
     if (!canControl() || document.pointerLockElement !== canvas) return;
     event.preventDefault();
     if (event.button === 1) {
-      const picked = window.mcPickBlock();
-      if (picked) syncInventorySnapshot(picked);
+      syncPick(window.mcPickBlock());
       return;
     }
     if (event.button === 0 || event.button === 2) {

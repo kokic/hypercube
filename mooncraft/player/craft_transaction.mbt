@@ -112,7 +112,7 @@ fn PlayerRuntime::plan_craft(
     return { materials, result: Err(reason), }
   }
   let amount = recipe.product.count * batches.count
-  let remaining = insert_into_slots(slots, recipe.product, amount)
+  let remaining = insert_into_slots(slots.mut_view(), recipe.product, amount)
   guard remaining == 0 else {
     return { materials, result: Err(NotEnoughSpace(amount)), }
   }

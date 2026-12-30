@@ -26,7 +26,7 @@ fn PlayerRuntime::pick_up(
     return Some(stack)
   }
   let slots = snapshot.slots.copy()
-  let left = insert_into_slots(slots, stack, stack.count)
+  let left = insert_into_slots(slots.mut_view(), stack, stack.count)
   guard left < stack.count else { return Some(stack) }
   self.inventory.snapshot = { ..snapshot, slots, }
   on_pickup()
@@ -34,9 +34,9 @@ fn PlayerRuntime::pick_up(
 }
 
 ///|
-/// Merge across the entire inventory before filling holes, hotbar first.
+/// Merge within the destination range before filling holes.
 fn insert_into_slots(
-  slots : FixedArray[InventoryStack?],
+  slots : MutArrayView[InventoryStack?],
   item : InventoryStack,
   amount : Int32,
 ) -> Int32 {

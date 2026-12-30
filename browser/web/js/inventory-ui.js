@@ -679,6 +679,7 @@ function createInventoryUI({
 
   return {
     sync,
+    showLabel: (text) => { nameLabel.textContent = text; },
     dispose: () => {
       window.removeEventListener("keydown", onKeyDown, { capture: true });
       host.remove();

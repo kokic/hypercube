@@ -21,13 +21,25 @@ fn GameRuntime::pick_block(self : GameRuntime) -> InventoryView? {
   guard !(self.world.world_type() is @level.WorldType::Design) else { None }
   let inventory = self.player_runtime.inventory_snapshot()
   guard self.aimed_block(self.player_camera(), inventory, self.current_mining())
-    is Some(hit) && self.player_runtime.pick_block(hit.internal_id) else {
-    None
+    is Some(hit) else { None }
+  self.pick(WorldBlock(hit.internal_id))
+}
+
+///|
+fn GameRuntime::pick(self : GameRuntime, source : @player.PickSource) -> InventoryView? {
+  match self.player_runtime.pick(source) {
+    Unchanged => None
+    InventoryFull => {
+      self.interaction_hint = Some("Inventory full")
+      None
+    }
+    Picked => {
+      self.mining = Released
+      self.fishing = None
+      self.hand_action = None
+      Some(self.inventory_view())
+    }
   }
-  self.mining = Released
-  self.fishing = None
-  self.hand_action = None
-  Some(self.inventory_view())
 }
 
 ///|
@@ -89,17 +101,10 @@ fn register_player_api(game : GameRuntime) -> Unit {
     }
     game.inventory_view()
   })
-  @ffi.cast_global_set("mcSetPlayerHotbarSlot", (
-    value : Double,
-    name : String,
-    category : String,
-  ) => {
-    if slot_index(value).bind(@player.HotbarIndex::parse) is Some(index) &&
-      @item.Category::from_tag(category) is Some(kind) &&
-      @player.InventoryStack::parse(name, kind) is Some(stack) {
-      game.player_runtime.set_creative_slot(index, stack)
-    }
-    game.inventory_view()
+  @ffi.cast_global_set("mcPickCreativeItem", (name : String, category : String) => {
+    guard @item.Category::from_tag(category) is Some(kind) &&
+      @player.InventoryStack::parse(name, kind) is Some(stack) else { None }
+    game.pick(CreativeCatalog(stack.target))
   })
   @ffi.cast_global_set("mcSetPlayerInventoryOpen", (open : Bool) => {
     if !open {
