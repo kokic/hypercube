@@ -7,13 +7,9 @@ priv struct ChunkLighting {
   held_solver : @level.HeldLightSolver
   mut held_light : HeldLightSample?
   mut light_center_y : Int32
+  // Uniform fills and completed solves both include the one-cell chunk halo.
   lights : @hashmap.HashMap[String, Bytes]
   fixed_section_light : Bytes
-}
-
-///|
-pub fn ChunkRuntime::chunk_light(self : ChunkRuntime, key : String) -> Bytes? {
-  self.lighting.lights.get(key)
 }
 
 ///|
@@ -30,15 +26,7 @@ pub fn ChunkRuntime::light_at(
   let address = @level.BlockAddress::new(size, wx, wy, wz)
   let key = address.chunk_key()
   guard self.lighting.lights.get(key) is Some(light) else { 15 }
-  let pad = size + 2
-  let (stride, offset) = if light.length() == size * size * size {
-    (size, 0)
-  } else if light.length() == pad * pad * pad {
-    (pad, 1)
-  } else {
-    return 15
-  }
-  light[address.index(stride, padding=offset)]
+  light[address.index(size + 2, padding=1)]
 }
 
 ///|

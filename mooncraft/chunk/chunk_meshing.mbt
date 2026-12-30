@@ -46,10 +46,6 @@ fn ChunkRuntime::section_light(
     return Bytes::make(cell_count, 15)
   }
   let chunk_pad = self.chunk_size + 2
-  let chunk_pad_count = chunk_pad * chunk_pad * chunk_pad
-  guard chunk_light.length() == chunk_pad_count else {
-    return Bytes::make(cell_count, 15)
-  }
   let offset_x = section.x * self.section_size
   let offset_y = section.y * self.section_size
   let offset_z = section.z * self.section_size
