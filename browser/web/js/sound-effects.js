@@ -16,7 +16,7 @@ let volume = loadVolume();
 
 export function createSoundEffects(canvas, canControl) {
   const buffers = new Map();
-  const voices = new Set();
+  const voices = new Map();
   let context;
   let output;
 
@@ -41,13 +41,17 @@ export function createSoundEffects(canvas, canControl) {
     if (!event.repeat && document.pointerLockElement === canvas) unlock(event);
   };
 
+  const release = (voice) => {
+    voice.onended = null;
+    voice.disconnect();
+    voices.get(voice)?.disconnect();
+    voices.delete(voice);
+  };
   const stop = () => {
-    for (const voice of voices) {
-      voice.onended = null;
+    for (const voice of voices.keys()) {
       voice.stop();
-      voice.disconnect();
+      release(voice);
     }
-    voices.clear();
   };
   const onVisibilityChange = () => {
     if (document.hidden) stop();
@@ -69,7 +73,7 @@ export function createSoundEffects(canvas, canControl) {
         // Keep the requested volume for this page session.
       }
     },
-    play(synthesize) {
+    play({ synthesize, stereo }) {
       // Drop events while unlocking rather than replaying them out of time.
       if (!output || context.state !== "running" || voices.size >= MAX_VOICES || !audible()) return;
       try {
@@ -83,13 +87,16 @@ export function createSoundEffects(canvas, canControl) {
         const voice = context.createBufferSource();
         voice.buffer = buffer;
         voice.playbackRate.value = 0.96 + Math.random() * 0.08;
-        voice.connect(output);
-        voice.onended = () => {
-          voices.delete(voice);
-          voice.disconnect();
-        };
+        // A centered warning still needs the same equal-power mix as a side warning.
+        const panner = stereo ? context.createStereoPanner() : null;
+        if (panner) {
+          panner.pan.value = stereo.pan;
+          panner.connect(output);
+        }
+        voice.connect(panner ?? output);
+        voice.onended = () => release(voice);
         voice.start();
-        voices.add(voice);
+        voices.set(voice, panner);
       } catch {
         // An unavailable audio device must not interrupt a MoonBit tick.
       }

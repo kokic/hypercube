@@ -31,20 +31,25 @@ pub fn PlayerRuntime::is_guarding(self : PlayerRuntime) -> Bool {
 }
 
 ///|
+pub enum BiteImpact {
+  Direct
+  Guarded
+}
+
+///|
 pub fn PlayerRuntime::rockshell_bite(
   self : PlayerRuntime,
   x : Double,
   z : Double,
-) -> Unit {
+) -> BiteImpact? {
   let dx = x - self.position[0]
   let dz = z - self.position[2]
-  let damage = if self.is_guarding() &&
-    dx * @math.cos(self.yaw) + dz * @math.sin(self.yaw) > 0.0 {
-    1.0
-  } else {
-    3.0
-  }
-  self.take_damage(RockshellBite, damage)
+  let guarded = self.is_guarding() &&
+    dx * @math.cos(self.yaw) + dz * @math.sin(self.yaw) > 0.0
+  let health = self.vitals.health
+  self.take_damage(RockshellBite, if guarded { 1.0 } else { 3.0 })
+  guard self.vitals.health < health else { return None }
+  Some(if guarded { Guarded } else { Direct })
 }
 
 ///|

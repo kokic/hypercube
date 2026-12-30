@@ -92,13 +92,14 @@ pub fn MobRuntime::tick_encounters(
   terrain : @chunk.ChunkRuntime,
   player : @player.PlayerRuntime,
   delta : Double,
+  emit : (EncounterEvent) -> Unit,
 ) -> Unit {
   guard delta > 0.0 && !self.rockshells.residents.is_empty() &&
     player.inventory_snapshot().game_mode == "survival" && !player.vitals().dead else { return }
   let view = WildlifeView::new(terrain, player)
   self.rockshells.residents.retain((id, brain) => {
     if self.entity_runtime.position(id) is Some(pos) && view.nearby(pos) &&
-      brain.tick(view, self, player, id, pos, delta) {
+      brain.tick(view, self, player, id, pos, delta, emit) {
       return true
     }
     self.retire_wild(id)

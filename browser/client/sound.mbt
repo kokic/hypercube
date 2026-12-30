@@ -1,7 +1,15 @@
 ///|
 // Each recipe is a stable cache key. Only the audio host knows the sample rate
 // and whether a first playback actually needs samples.
-type Sound = (Int32) -> @ffi.Float32Array
+pub struct Sound {
+  synthesize : (Int32) -> @ffi.Float32Array
+  stereo : StereoPan?
+}
+
+///|
+pub struct StereoPan {
+  pan : Double
+}
 
 ///|
 priv struct Timbre {
@@ -58,7 +66,7 @@ fn Timbre::sound(
   strikes : ReadOnlyArray[Strike],
   attack_ms~ : Double = 2.0,
 ) -> Sound {
-  sample_rate => {
+  let synthesize = (sample_rate : Int32) => {
     let rate = sample_rate.to_double()
     let buffer = @ffi.Float32Array::new((duration_ms * rate / 1000.0).to_int())
     let samples = buffer.as_array()
@@ -71,6 +79,7 @@ fn Timbre::sound(
     }
     buffer
   }
+  { synthesize, stereo: None, }
 }
 
 ///|
@@ -142,6 +151,55 @@ let pickup_sound : Sound = Timbre::{
 )
 
 ///|
+let windup_sound : Sound = Timbre::{
+  body_hz: 820.0, edge_hz: 4100.0, grit: 0.82,
+}.sound(
+  232.0,
+  0.17,
+  [
+    { delay_ms: 0.0, pressure: 0.2, noise: 0.55 },
+    { delay_ms: 64.0, pressure: 0.1, noise: 0.85 },
+    { delay_ms: 106.0, pressure: 0.25, noise: 1.0 },
+  ],
+  attack_ms=19.0,
+)
+
+///|
+let melee_hit_sound : Sound = Timbre::{
+  body_hz: 490.0, edge_hz: 3600.0, grit: 0.55,
+}.sound(102.0, 0.18, [
+  { delay_ms: 0.0, pressure: 1.0, noise: 0.8 },
+  { delay_ms: 13.0, pressure: 0.55, noise: 0.35 },
+])
+
+///|
+let shield_sound : Sound = Timbre::{
+  body_hz: 190.0, edge_hz: 820.0, grit: 0.08,
+}.sound(158.0, 0.18, [
+  { delay_ms: 0.0, pressure: 1.0, noise: 0.52 },
+  { delay_ms: 33.0, pressure: 0.55, noise: 0.38 },
+])
+
+///|
+fn GameRuntime::sound_encounter(
+  self : GameRuntime,
+  event : @mob.EncounterEvent,
+) -> Unit {
+  self.sounds.push(match event {
+    Windup(dx~, dz~) => {
+      let yaw = self.player_runtime.yaw()
+      let right = dz * @math.cos(yaw) - dx * @math.sin(yaw)
+      let distance = (dx * dx + dz * dz).sqrt()
+      let side = if self.perspective is FrontView(_) { -right } else { right }
+      let pan = if distance > 0.0 { 0.65 * side / distance } else { 0.0 }
+      { ..windup_sound, stereo: Some({ pan, }), }
+    }
+    Bite(Direct) => melee_hit_sound
+    Bite(Guarded) => shield_sound
+  })
+}
+
+///|
 fn GameRuntime::sound_contact(
   self : GameRuntime,
   id : @schema.InternalID,
@@ -164,8 +222,11 @@ fn GameRuntime::sound_contact(
 // Drain at both input and tick boundaries: even a pause before the next tick
 // must not postpone a completed interaction until the game resumes.
 fn GameRuntime::play_sounds(self : GameRuntime, play : (Sound) -> Unit) -> Unit {
-  for sound in self.sounds {
-    play(sound)
+  // The host updates its control state only after this tick returns.
+  if !self.player_runtime.vitals().dead {
+    for sound in self.sounds {
+      play(sound)
+    }
   }
   self.sounds.clear()
 }

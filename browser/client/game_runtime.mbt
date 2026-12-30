@@ -40,7 +40,12 @@ fn GameRuntime::tick(
   let fall_speed = -self.player_runtime.velocity_y()
   let was_boating = self.player_runtime.is_boating()
   self.player_runtime.tick(delta)
-  self.mob_runtime.tick_encounters(self.chunk_runtime, self.player_runtime, delta)
+  self.mob_runtime.tick_encounters(
+    self.chunk_runtime,
+    self.player_runtime,
+    delta,
+    event => self.sound_encounter(event),
+  )
   let player = self.player_runtime.snapshot()
   if was_boating && !self.player_runtime.is_boating() && !player.dead {
     self.interaction_hint = Some("Skiff packed: no open water here")

@@ -21,11 +21,17 @@ fn RockshellBrain::new(home : PathNode) -> RockshellBrain {
 }
 
 ///|
+pub enum MeleeHit {
+  Wounded
+  Defeated(@player.DroppedItem)
+}
+
+///|
 pub fn MobRuntime::strike(
   self : MobRuntime,
   target : MeleeTarget,
   damage~ : Int32,
-) -> @player.DroppedItem? {
+) -> MeleeHit? {
   let id = target.id
   guard self.rockshells.residents.get(id) is Some(brain) else { return None }
   let step = match brain.action {
@@ -42,14 +48,15 @@ pub fn MobRuntime::strike(
     self.retire_wild(id)
     self.rockshells.survey_delay = 20.0
     let pos = target.position
-    return Some(@player.DroppedItem::spawn_at(rockshell_loot, pos.x, pos.y, pos.z))
+    let drop = @player.DroppedItem::spawn_at(rockshell_loot, pos.x, pos.y, pos.z)
+    return Some(Defeated(drop))
   }
   brain.health -= damage
   brain.action = Staggered(0.32, step)
   self.animation_requests[id] = Once(
     ROCKSHELL_HURT, rockshell_spec().idle_animation,
   )
-  None
+  Some(Wounded)
 }
 
 ///|
@@ -91,6 +98,12 @@ fn WildlifeView::can_bite(
 }
 
 ///|
+pub enum EncounterEvent {
+  Windup(dx~ : Double, dz~ : Double)
+  Bite(@player.BiteImpact)
+}
+
+///|
 fn RockshellBrain::tick(
   self : RockshellBrain,
   view : WildlifeView,
@@ -99,6 +112,7 @@ fn RockshellBrain::tick(
   id : String,
   pos : @entity.EntityPosition,
   delta : Double,
+  emit : (EncounterEvent) -> Unit,
 ) -> Bool {
   let runtime = mobs.entity_runtime
   if self.action is Staggered(left, step) {
@@ -154,7 +168,9 @@ fn RockshellBrain::tick(
       // The lunge commits to the warned spot. Sidestepping, backing out or
       // putting a block between the jaws and the player all defeat the hit.
       if view.distance_squared(target) <= 0.8 * 0.8 && view.can_bite(pos) {
-        player.rockshell_bite(pos.x, pos.z)
+        if player.rockshell_bite(pos.x, pos.z) is Some(impact) {
+          emit(Bite(impact))
+        }
       }
       self.action = Watching(1.18)
       return true
@@ -167,6 +183,7 @@ fn RockshellBrain::tick(
     runtime.turn_toward(id, view.player, delta)
     self.action = WindingUp(view.player, 0.75)
     mobs.animation_requests[id] = Named(ROCKSHELL_WARN)
+    emit(Windup(dx=pos.x - view.player.x, dz=pos.z - view.player.z))
   } else if view.rockshell_line_clear(pos, target_height=player.eye_height()) &&
     self.approach(view) is Some(goal) && runtime.set_path(id, [goal.position()]) {
     self.action = Pursuing(goal)
