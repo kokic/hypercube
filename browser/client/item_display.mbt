@@ -33,14 +33,17 @@ fn right_hand_display(
 }
 
 ///|
-let block_display : @ffi.Float32Array = right_hand_display(
-  45.0, 0.0, (0.0, 0.0, 0.0), 0.4,
-)
+fn right_hand_block_display(front_yaw : Double) -> @ffi.Float32Array {
+  // The grip is already off-axis to the right. A full 45° turn would put
+  // the near corner almost on the right silhouette, hiding the second side.
+  right_hand_display(30.0 + front_yaw, 0.0, (0.0, 0.0, 0.0), 0.4)
+}
 
 ///|
-let orientable_display : @ffi.Float32Array = right_hand_display(
-  135.0, 0.0, (0.0, 0.0, 0.0), 0.4,
-)
+let block_display : @ffi.Float32Array = right_hand_block_display(0.0)
+
+///|
+let orientable_display : @ffi.Float32Array = right_hand_block_display(90.0)
 
 ///|
 /// The generated and handheld parents have identical first-person displays.
