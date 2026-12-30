@@ -23,6 +23,12 @@ pub impl ToJson for FurnaceInventory with fn to_json(self) {
 }
 
 ///|
+// Remaining heat belongs to the unit already consumed, not the current slot.
+let max_fuel_ticks : Int32 = furnace_fuels
+  .iter()
+  .fold(init=0, (longest, rule) => longest.max(rule.ticks))
+
+///|
 pub impl FromJson for FurnaceInventory with fn from_json(json, path) {
   let saved : SavedFurnace = FromJson::from_json(json, path)
   let pos = @schema.BlockPos(saved.x, saved.y, saved.z)
@@ -37,7 +43,7 @@ pub impl FromJson for FurnaceInventory with fn from_json(json, path) {
     raise path.add_key("slots").add_index(2).error("Invalid furnace product")
   }
   // Ignition always spends at least one tick before publishing a snapshot.
-  guard saved.burn_ticks >= 0 && saved.burn_ticks < LOG_BURN_TICKS else {
+  guard saved.burn_ticks >= 0 && saved.burn_ticks < max_fuel_ticks else {
     raise path.add_key("burn_ticks").error("Invalid remaining furnace heat")
   }
   let furnace = { ..fueled, output, burn_ticks: saved.burn_ticks, }

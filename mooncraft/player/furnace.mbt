@@ -2,7 +2,23 @@
 const SMELT_TICKS : Int32 = 5 * @level.TICKS_PER_SECOND
 
 ///|
-const LOG_BURN_TICKS : Int32 = 30 * @level.TICKS_PER_SECOND
+pub struct FurnaceFuelRule {
+  material : CraftMaterial
+  ticks : Int32
+}
+
+///|
+pub let furnace_fuels : ReadOnlyArray[FurnaceFuelRule] = [
+  {
+    material: Exact(InventoryStack::new("classic.coal_ore", Block)),
+    ticks: 60 * @level.TICKS_PER_SECOND,
+  },
+  {
+    material: Exact(InventoryStack::new("oak_planks", Block)),
+    ticks: 10 * @level.TICKS_PER_SECOND,
+  },
+  { material: AnyLog, ticks: 30 * @level.TICKS_PER_SECOND, },
+]
 
 ///|
 priv enum FurnaceIndex {
@@ -106,12 +122,9 @@ fn FurnaceInventory::with_slot(
     }
     Fuel => {
       guard slot is Some(stack) else { return Some({ ..self, fuel: None, }) }
-      let ticks = match stack.target {
-        KnownBlock("oak_planks") => 10 * @level.TICKS_PER_SECOND
-        KnownBlock(name) if @block.is_log(name) => LOG_BURN_TICKS
-        _ => return None
-      }
-      Some({ ..self, fuel: Some({ stack, ticks, }), })
+      guard furnace_fuels.iter().find_first(rule => rule.material.matches(stack))
+        is Some(rule) else { None }
+      Some({ ..self, fuel: Some({ stack, ticks: rule.ticks, }), })
     }
     Output => Some({ ..self, output: slot, })
   }

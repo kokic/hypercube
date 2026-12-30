@@ -118,11 +118,21 @@ let smelting_menu : String = @player.smelting_recipes
   .join(" · ")
 
 ///|
+let fuel_menu : String = @player.furnace_fuels
+  .iter()
+  .map(rule => {
+    let name = @i18n.item_display_name(rule.material.name())
+    let seconds = rule.ticks / @level.TICKS_PER_SECOND
+    "\{name} \{seconds}s"
+  })
+  .join(" / ")
+
+///|
 fn furnace_label(status : @player.SmeltingStatus) -> String {
   match status {
-    Idle => "\{smelting_menu} · Fuel: Planks / Logs"
+    Idle => "\{smelting_menu} · Fuel: \{fuel_menu}"
     OutputBlocked(recipe) => "\{smelting_label(recipe)} · Take output first"
-    NeedsFuel(recipe) => "\{smelting_label(recipe)} · Add planks / logs"
+    NeedsFuel(recipe) => "\{smelting_label(recipe)} · Add fuel: \{fuel_menu}"
     Smelting(recipe) => "\{smelting_label(recipe)} · Smelting"
   }
 }
