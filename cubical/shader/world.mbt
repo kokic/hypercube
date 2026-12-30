@@ -7,10 +7,13 @@ let world_vertex_source : String =
   #| };
   #| @vertex fn vs(@location(0) position: vec3f, @location(1) color: vec4f, @location(2) uv: vec2f, @location(4) light: vec2f) -> VertexOut {
   #|   var out: VertexOut;
-  #|   out.position = clipPosition(u.mvp * vec4f(position, 1));
+  #|   // Chunk vertices are already in world space. Loose items supply an affine model matrix.
+  #|   var world = vec4f(position, 1);
+  #|   if (u.model[3].w > 0) { world = u.model * world; }
+  #|   out.position = clipPosition(u.mvp * world);
   #|   let brightness = max(light.x * u.sun.w, light.y);
-  #|   out.color = vec4f(color.rgb * brightness, color.a); out.uv = uv; out.worldXZ = position.xz;
-  #|   out.fogDistance = distance(position, u.camera.xyz);
+  #|   out.color = vec4f(color.rgb * brightness, color.a); out.uv = uv; out.worldXZ = world.xz;
+  #|   out.fogDistance = distance(world.xyz, u.camera.xyz);
   #|   return out;
   #| }
 

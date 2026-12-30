@@ -21,6 +21,7 @@ pub struct GameRuntime {
   chunk_runtime : @chunk.ChunkRuntime
   player_runtime : @player.PlayerRuntime
   priv mut gait : PlayerGait
+  priv mut hand_action : HandAction?
   priv ground_dust : @player.GroundDustTrail
   priv precipitation : PrecipitationBatch
   mob_runtime : @mob.MobRuntime

@@ -112,6 +112,48 @@ let first_person_arm_model : @ffi.Float32Array = {
 }
 
 ///|
+fn GameRuntime::first_person_pose(
+  self : GameRuntime,
+  model : @ffi.Float32Array,
+) -> @ffi.Float32Array {
+  guard self.hand_action is Some(action) else { return model }
+  let reach = action.reach()
+  let sweep = @math.sin(2.0 * @math.PI * action.progress)
+  let (x, y, z, yaw, pitch) = match (action.held, action.kind) {
+    (None, _) =>
+      (-0.04 * reach, 0.0, -0.05 * reach, 0.53 * reach, 0.12 * sweep)
+    (_, Strike) =>
+      (-0.29 * reach, 0.10 * reach + 0.11 * sweep, -0.18 * reach,
+       0.52 * reach, -0.36 * reach + 0.25 * sweep)
+    (_, Tool) =>
+      (-0.23 * reach, 0.06 * reach + 0.12 * sweep, -0.18 * reach,
+       0.56 * reach, -0.68 * reach)
+    (_, Place) =>
+      (-0.16 * reach, 0.09 * reach, -0.22 * reach, 0.16 * reach, -0.14 * reach)
+    (_, Bucket) =>
+      (-0.21 * reach, 0.07 * reach - 0.07 * sweep, -0.12 * reach,
+       0.46 * reach, -0.58 * reach)
+    (_, Eat) =>
+      (-0.51 * reach, (0.04 + 0.035 * action.bite()) * reach, 0.04 * reach,
+       1.15 * reach, -0.18 * reach)
+  }
+  // Rotate about the model's own grip (the shoulder for an empty hand),
+  // then displace that grip in camera space. Never mutate the cached pose.
+  let pose = @camera.mat4_from_trs(
+    @camera.mat4_create(),
+    [0.0, 0.0, 0.0],
+    @camera.quat_from_yaw_pitch([0.0, 0.0, 0.0, 1.0], yaw, pitch),
+    [1.0, 1.0, 1.0],
+  )
+  let m = @camera.mat4_mul(pose, pose, model).values()
+  let base = model.values()
+  m[12] = base[12] + x
+  m[13] = base[13] + y
+  m[14] = base[14] + z
+  pose
+}
+
+///|
 fn FirstPersonRenderer::frame(
   self : FirstPersonRenderer,
   game : GameRuntime,
@@ -128,7 +170,7 @@ fn FirstPersonRenderer::frame(
     !player.vitals().dead else {
     return None
   }
-  let target = inventory.held_item()
+  let target = game.displayed_item()
   let key = target.map(item => (item.category(), item.name()))
   if self.equipped != key {
     self.equipped = key
@@ -145,14 +187,14 @@ fn FirstPersonRenderer::frame(
       guard scene.skin is Some(texture) else { return None }
       let arm = @gltf.CutoutPrimitive::{
         primitive: scene.mesh.right_arm,
-        model: first_person_arm_model,
+        model: game.first_person_pose(first_person_arm_model),
         texture,
       }
       return Some(() => draw_arm(arm, projection, light))
     }
     Some(target) => {
       let held = self.item_mesh(target)
-      (held, held.model.first_person_transform())
+      (held, game.first_person_pose(held.model.first_person_transform()))
     }
   }
   let mvp = @camera.mat4_mul(projection, projection, model)

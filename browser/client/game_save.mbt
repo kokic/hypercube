@@ -34,6 +34,7 @@ fn GameRuntime::load_save(
     velocity_y=saved_player.velocity_y(),
   )
   ignore(self.player_runtime.restore_inventory(payload.inventory()))
+  self.hand_action = None
   for delta in payload.block_deltas() {
     self.chunk_runtime.load_block_delta(delta.x, delta.y, delta.z, delta.id)
   }

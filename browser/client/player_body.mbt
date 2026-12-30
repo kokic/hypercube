@@ -70,12 +70,37 @@ fn SceneRenderer::new(entities : @gltf.GltfRenderer) -> SceneRenderer {
 }
 
 ///|
-fn SceneRenderer::player_parts(
+fn third_person_arm(
+  action : HandAction?,
+  rest : Double,
+  aim : Double,
+) -> (Double, Double) {
+  guard action is Some(active) else { return (rest, 0.0) }
+  let reach = active.reach()
+  let sweep = @math.cos(@math.PI * active.progress)
+  // The arm hangs down along -Y. Negative pitch lifts it towards +Z;
+  // positive yaw brings the right hand in towards the face.
+  let (lift, turn) = match active.kind {
+    Strike => (1.55 + 1.2 * sweep + 0.5 * aim, 0.16 - 0.2 * sweep)
+    Place => (1.5 + 0.55 * aim, 0.2)
+    Eat => (1.62 + 0.08 * active.bite(), 0.56)
+    Bucket => (1.25 - 0.42 * sweep + 0.4 * aim, 0.14)
+    Tool => (1.32 + 0.85 * sweep + 0.45 * aim, 0.22)
+  }
+  (rest - (rest + lift) * reach, turn * reach)
+}
+
+///|
+fn SceneRenderer::prepare_player(
   self : SceneRenderer,
-  player : @player.PlayerRuntime,
-  gait : PlayerGait,
+  game : GameRuntime,
+  hand : FirstPersonRenderer,
+  camera_position : FixedArray[Double],
+  draw_item : (HeldMesh, @ffi.Float32Array, Float, Double) -> Unit,
 ) -> Array[@gltf.CutoutPrimitive] {
   guard self.skin is Some(texture) else { return [] }
+  let player = game.player_runtime
+  let gait = game.gait
   let swing = @math.sin(gait.phase) * gait.amplitude
   // The supporting foot is the lower edge of a rotated box, not the
   // projection of its centre. Keep that edge on the collision floor.
@@ -106,11 +131,39 @@ fn SceneRenderer::player_parts(
     { primitive, model: @camera.mat4_mul(joint, root, joint), texture }
   }
   let mesh = self.mesh
+  let target = game.displayed_item()
+  let rest = if target is Some(_) { 0.4 * swing - 0.3 } else { 0.8 * swing }
+  let (pitch, turn) = third_person_arm(game.hand_action, rest, player.pitch())
+  let arm = part(mesh.right_arm, -6.0, 10.0, pitch, turn)
+  if target is Some(target) {
+    let item = hand.item_mesh(target)
+    // The palm ends 2.25 skin pixels in front of the arm axis. Thin sprites
+    // must meet it at their centre strip, not at a transparent outer edge.
+    let (size, angle, depth) = match item.model {
+      Generated => (9.0, -1.05, 2.5)
+      BlockModel | Orientable => (5.5, @math.PI, 4.5)
+    }
+    let grip = @camera.mat4_from_trs(
+      @camera.mat4_create(),
+      [0.0, -8.0, depth],
+      @camera.quat_from_yaw_pitch([0.0, 0.0, 0.0, 1.0], angle, 0.0),
+      [size, size, size],
+    )
+    let model = @camera.mat4_mul(grip, arm.model, grip)
+    let m = model.values()
+    let light = self.entities.sample_light.map_or(1.0F, sample => {
+      sample(m[12], m[13], m[14])
+    })
+    let dx = m[12] - camera_position[0]
+    let dy = m[13] - camera_position[1]
+    let dz = m[14] - camera_position[2]
+    draw_item(item, model, light, dx * dx + dy * dy + dz * dz)
+  }
   [
     part(mesh.torso, 0.0, 0.0, 0.0, 0.0),
     part(mesh.head, 0.0, 16.0, -player.pitch(), gait.turn),
     part(mesh.left_arm, 6.0, 10.0, -0.8 * swing, 0.0),
-    part(mesh.right_arm, -6.0, 10.0, 0.8 * swing, 0.0),
+    arm,
     part(mesh.left_leg, 2.0, 0.0, swing, 0.0),
     part(mesh.right_leg, -2.0, 0.0, -swing, 0.0),
   ]

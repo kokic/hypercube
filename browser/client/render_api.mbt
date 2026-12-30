@@ -114,9 +114,10 @@ fn register_render_api(game : GameRuntime) -> Unit {
     fog_near,
     fog_far,
     submit_blend,
+    draw_item,
   ) => {
     let cutouts = if show_local_player {
-      scene.player_parts(game.player_runtime, game.gait)
+      scene.prepare_player(game, hand, camera_position, draw_item)
     } else {
       []
     }

@@ -38,6 +38,7 @@ fn GameRuntime::new(
     chunk_runtime,
     player_runtime,
     gait: PlayerGait::standing(),
+    hand_action: None,
     ground_dust: @player.GroundDustTrail::new(),
     precipitation: PrecipitationBatch::new(),
     mob_runtime,

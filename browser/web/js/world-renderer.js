@@ -13,7 +13,7 @@ import { createInventoryUI } from "./inventory-ui.js";
 import { createChatUI } from "./chat-ui.js";
 import { createBlueprintFs } from "./blueprint-fs.js";
 import { createPauseMenu } from "./pause-menu.js";
-import { createBlockAtlasTexture } from "./block-textures.js";
+import { createBlockAtlasTexture, createBlockBuffers } from "./block-textures.js";
 import { createFirstPersonRenderer } from "./first-person.js";
 import {
   mcMat4Perspective as mat4Perspective,
@@ -121,6 +121,7 @@ async function renderTestChunk({
     ? Math.max(1, Math.floor(meshSectionRaw))
     : DEFAULT_MESH_SECTION_SIZE;
   const blockAtlas = createBlockAtlasTexture(gpu, textures);
+  const worldItemBuffers = new WeakMap();
   const scene = window.mcCreateGltfRenderer(
     gpu,
     Array.isArray(window.mcGltfEntities) ? window.mcGltfEntities : [],
@@ -393,6 +394,17 @@ async function renderTestChunk({
   let disposed = false;
 
   let worldUniforms, leafUniforms, waterUniforms;
+  function drawWorldItem({ mesh, shader, blend }, model, light, distanceSquared) {
+    if (!worldItemBuffers.has(mesh)) worldItemBuffers.set(mesh, createBlockBuffers(gpu, textures, mesh));
+    const uniforms = shader === "leaf" ? leafUniforms : shader === "water" ? waterUniforms : worldUniforms;
+    const tint = shader === "leaf" ? biomeTints.leafTexture : shader === "water" ? biomeTints.waterTexture : undefined;
+    const draw = () => gpu.draw(shader, worldItemBuffers.get(mesh), mesh.count, {
+      ...uniforms, model, sun: [0, 0, 0, light],
+    }, blockAtlas, tint, { blend });
+    if (blend) transparentDraws.push({ distanceSquared, draw });
+    else draw();
+  }
+
   function drawTransparentMeshes() {
     transparentDraws.sort((a, b) => b.distanceSquared - a.distanceSquared);
     for (const entry of transparentDraws) {
@@ -505,6 +517,7 @@ async function renderTestChunk({
       fogNear,
       fogFar,
       (distanceSquared, draw) => transparentDraws.push({ distanceSquared, draw }),
+      drawWorldItem,
     );
 
     gpu.drawParticles(window.mcParticleFrame(paused ? 0 : delta), worldUniforms, viewMatrix);
