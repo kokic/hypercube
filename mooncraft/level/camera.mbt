@@ -60,7 +60,7 @@ pub fn camera_travel(
           continue
         }
         let cell : FixedArray[Int32] = [x, y, z]
-        for box in block.collision_boxes() {
+        for box in bounds_at(block, chunk_map, size, x, y, z).collision_boxes() {
           travel = clip_camera_travel(origin, offset, padding, cell, box, travel)
           if travel == 0.0 {
             return 0.0

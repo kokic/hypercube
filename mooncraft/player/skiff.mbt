@@ -123,7 +123,7 @@ fn PlayerRuntime::can_reach_skiff(
         }
       }
     }
-    block.collision_boxes()
+    @level.bounds_at(block, world.chunk_map, world.size, x, y, z).collision_boxes()
   }
   fn clear(
     pos : Array[Double],

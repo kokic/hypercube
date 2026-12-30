@@ -107,7 +107,9 @@ fn GameRuntime::emit_block_debris(
   z : Int32,
 ) -> Unit {
   guard @block.lookup_by_internal_id(id) is Some(block) else { return }
-  let boxes = block.outline_boxes()
+  let chunks = self.chunk_runtime
+  let boxes = @level.bounds_at(block, chunks.chunk_map, chunks.chunk_size, x, y, z)
+    .outline_boxes()
   guard !boxes.is_empty() else { return }
   let sample = self.debris_sampler(block, x, z)
   for i in 0..<18 {

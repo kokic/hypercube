@@ -139,6 +139,26 @@ fn emit_forward_face(
 }
 
 ///|
+/// Geometry and recoloring must traverse exactly the same parts. Only connected
+/// models need the neighboring IDs, all within the section's one-cell padding.
+fn PaddedChunk::face_source(
+  self : PaddedChunk,
+  render : @block.RenderBlock,
+  x : Int32,
+  y : Int32,
+  z : Int32,
+) -> @shape.FaceSource {
+  let state = match render.block.geometry {
+    Connected(resolve) => resolve(face => {
+      let (dx, dy, dz) = face.normal()
+      self.block(x + dx, y + dy, z + dz).internal_id
+    })
+    _ => render.block.state
+  }
+  { faces: render.faces, state, }
+}
+
+///|
 /// Emit custom model geometry or the visible faces of a block.
 fn emit_model_faces(
   chunk : PaddedChunk,
@@ -149,10 +169,7 @@ fn emit_model_faces(
   z : Int32,
 ) -> Unit {
   let model = render_block.block.model
-  let render_info = @shape.FaceSource::{
-    faces: render_block.faces,
-    state: render_block.block.state,
-  }
+  let render_info = chunk.face_source(render_block, x, y, z)
   let bx = Float::from_int(x)
   let by = Float::from_int(y)
   let bz = Float::from_int(z)
@@ -266,10 +283,7 @@ fn emit_face_colors(
   z : Int32,
 ) -> Unit {
   let model = render_block.block.model
-  let render_info = @shape.FaceSource::{
-    faces: render_block.faces,
-    state: render_block.block.state,
-  }
+  let render_info = chunk.face_source(render_block, x, y, z)
   let tint = render_block.block.tint
   let push_color = (count : Int32, shade : Float) => {
     model_lighting(shade, chunk.light(x, y, z)).push_colors(target, count, tint)

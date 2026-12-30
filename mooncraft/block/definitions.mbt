@@ -263,6 +263,14 @@ pub let blocks : Array[Block] = [
   ),
   ..create_wheat_group(),
   create_leaves("classic.spruce_leaves", "classic/spruce_leaves"),
+  Block::create(
+    "oak_fence",
+    ["classic/oak_planks"],
+    shape=Fence,
+    occlusion_cull=false,
+    same_block_cull=false,
+    opacity=0,
+  ),
 
   // glTF model block (demo): geometry is baked from ./assets/models/zombie.gltf
   // into the chunk mesh. "zombie" packs at its native 64x32 resolution in the

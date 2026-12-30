@@ -115,7 +115,9 @@ fn Block::covers_face(
   }
   let (x, y, z) = face.normal()
   let normal = [x, y, z]
-  self.collision_boxes().any(box => {
+  // Support must be intrinsic: a rail added by its own neighbor cannot
+  // provide the supporting face for that neighbor.
+  (self.profile().collision_boxes)(self.state).any(box => {
     for axis, direction in normal {
       let covers = match direction {
         1 => box.max[axis] == 1.0F

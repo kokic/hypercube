@@ -12,6 +12,7 @@ priv suberror CommandError {
   RegionTooLarge
   UnloadedRegion
   OccupiedContainer
+  Obstructed
   Door(@chunk.DoorEditError)
   UnsupportedLantern
   UnsupportedLadder
@@ -40,6 +41,7 @@ impl Show for CommandError with fn to_string(self) {
     RegionTooLarge => "Region exceeds the limit of \{REGION_MAX_VOLUME} blocks"
     UnloadedRegion => "Region extends into an unloaded chunk"
     OccupiedContainer => @chunk.OCCUPIED_CONTAINER_HINT
+    Obstructed => "Move clear of the edit first; no blocks changed"
     Door(error) => error.to_string()
     UnsupportedLantern => @chunk.LANTERN_SUPPORT_HINT
     UnsupportedLadder => @chunk.LADDER_SUPPORT_HINT

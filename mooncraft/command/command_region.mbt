@@ -35,13 +35,14 @@ fn region_usage(cmd : StringView) -> String {
 
 ///|
 fn region_command(
+  player : @player.PlayerRuntime,
   chunk : @chunk.ChunkRuntime,
   s : ParseScope,
 ) -> String raise CommandError {
   guard chunk.world.world_type() is @level.WorldType::Design else {
     raise CommandError::DesignOnly
   }
-  let changed = parse_region(s).apply(chunk)
+  let changed = parse_region(s).apply(player, chunk)
   if changed == 1 {
     "Changed 1 block"
   } else {

@@ -1,12 +1,17 @@
 ///|
+fn Block::geometry(self : Block) -> @engine.Geometry {
+  match self.shape {
+    Air => Empty
+    Gltf => Gltf
+    Fence => Connected(fence_state)
+    _ => Procedural
+  }
+}
+
+///|
 /// Resolve game-specific families and materials at the engine boundary.
 fn Block::engine_block(self : Block) -> @engine.Block {
   let profile = self.profile()
-  let geometry = match self.shape {
-    Air => @engine.Geometry::Empty
-    Gltf => @engine.Geometry::Gltf
-    _ => @engine.Geometry::Procedural
-  }
   let render_pass = if self.is_water() {
     @engine.RenderPass::Liquid
   } else if self.material is Material::TintedLeaf {
@@ -23,7 +28,7 @@ fn Block::engine_block(self : Block) -> @engine.Block {
     inter_cull: self.inter_cull,
     luminance: self.luminance,
     opacity: self.opacity,
-    geometry,
+    geometry: self.geometry(),
     model: profile.model,
     tint: self.material.tint(),
     render_pass,

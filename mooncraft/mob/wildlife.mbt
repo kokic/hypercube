@@ -85,7 +85,8 @@ fn WildlifeView::clear_leg(
         if id == @schema.AIR_ID { continue }
         guard @block.lookup_by_internal_id(id) is Some(block) &&
           !(block.shape is Liquid) else { return false }
-        for box in block.collision_boxes() {
+        let bounds = @level.bounds_at(block, terrain.chunk_map, terrain.chunk_size, x, y, z)
+        for box in bounds.collision_boxes() {
           if x.to_double() + box.min[0].to_double() < max_x &&
             x.to_double() + box.max[0].to_double() > min_x &&
             y.to_double() + box.min[1].to_double() < max_y &&

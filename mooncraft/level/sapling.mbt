@@ -25,12 +25,13 @@ pub fn grow_oak_sapling(
     seed=world.seed(),
   )
   // Do not write even the first log until the entire tree fits.
+  let actor = BlockInteraction::new(world, chunk_map, size, player_pos~, entity_height~, entity_radius~)
   for cell in tree {
     let { x, y, z, id, } = cell
     let is_root = x == root.x && y == root.y && z == root.z
     guard world.can_edit_block(x, y, z) &&
       (is_root || get_block_id(chunk_map, size, x, y, z) == Some(@schema.AIR_ID)) &&
-      @block.can_place_block(id, player_pos, entity_height, entity_radius, x, y, z) else {
+      actor.fits(id, x, y, z) else {
       return
     }
   }

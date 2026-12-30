@@ -46,9 +46,8 @@ fn PlayerRuntime::stand_on(
     guard @level.get_block_id(self.chunk_map, self.chunk_size, x, wy, z)
       is Some(id) && @block.lookup_by_internal_id(id) is Some(block) &&
       !(block.shape is Liquid) && !block.is_cactus() &&
-      @block.can_place_block(
-        id, position, self.entity_height, self.entity_radius, x, wy, z,
-      ) else {
+      @level.bounds_at(block, self.chunk_map, self.chunk_size, x, wy, z)
+      .fits(position, self.entity_height, self.entity_radius, x, wy, z) else {
       return None
     }
   }

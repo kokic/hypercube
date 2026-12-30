@@ -100,23 +100,19 @@ fn GameRuntime::load_blueprint_into_world(
   guard !writes.is_empty() else { Err("Blueprint is empty") }
   let chunk = self.chunk_runtime
   let design = chunk.world.world_type() is @level.WorldType::Design
-  let actor = self.player_interaction()
-  for write in writes {
-    let { x, y, z, id, } = write
-    if design && id == @schema.AIR_ID {
-      return Err("Invalid blueprint air block")
-    }
-    guard @block.lookup_by_internal_id(id) is Some(block) else { continue }
-    match block.shape {
-      Lantern if !actor.fits(id, x, y, z) => return Err("Move out of the lantern's way first")
-      Ladder(_) if !actor.fits(id, x, y, z) => return Err("Move out of the ladder's way first")
-      Stairs if !actor.fits(id, x, y, z) => return Err("Move clear of the stairs first")
-      Door(_) if !actor.fits(id, x, y, z) => return Err("Move out of the doorway first")
-      _ => ()
-    }
+  if design && writes.any(write => write.id == @schema.AIR_ID) {
+    return Err("Invalid blueprint air block")
   }
-  match chunk.apply_block_writes(writes, replace_canvas=design) {
+  match chunk.apply_block_writes(writes, self.player_runtime, replace_canvas=design) {
     Ok(_) => Ok(())
+    Err(Obstructed(shape)) => Err(match shape {
+      Lantern => "Move out of the lantern's way first"
+      Ladder(_) => "Move out of the ladder's way first"
+      Stairs => "Move clear of the stairs first"
+      Door(_) => "Move out of the doorway first"
+      Fence | FenceGate(_) => "Move clear of the fence first"
+      _ => "Move clear of the blueprint first"
+    })
     Err(OutsideWorld) if design => Err("Blueprint extends outside the design canvas")
     Err(OutsideWorld) => Err("Blueprint extends outside the world height")
     Err(Unloaded) => Err("Blueprint extends into unloaded chunks")

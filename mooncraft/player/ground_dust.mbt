@@ -60,7 +60,8 @@ fn PlayerCollider::contact_patch(
       guard @block.lookup_by_internal_id(block_id) is Some(block) else {
         continue
       }
-      for box in block.collision_boxes() {
+      let bounds = @level.bounds_at(block, self.chunk_map, self.size, x, y, z)
+      for box in bounds.collision_boxes() {
         guard y.to_double() + box.max[1].to_double() == hit.face else {
           continue
         }

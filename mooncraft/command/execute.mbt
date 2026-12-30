@@ -79,7 +79,7 @@ pub fn execute_command(
       })
     Some(Craft) => craft_command(player, tokens)
     Some(Region) =>
-      parse(tokens, region_usage(cmd), s => region_command(chunk, s))
+      parse(tokens, region_usage(cmd), s => region_command(player, chunk, s))
     Some(Noise) =>
       parse(tokens, noise_usage(cmd), s => noise_command(player, chunk, s))
     Some(Heal) =>
@@ -142,12 +142,14 @@ fn surface_edit_origin(
 
 ///|
 fn apply_writes(
+  player : @player.PlayerRuntime,
   chunk : @chunk.ChunkRuntime,
   writes : Array[@chunk.BlockWrite],
   area_error : CommandError,
 ) -> Unit raise CommandError {
-  match chunk.apply_block_writes(writes) {
+  match chunk.apply_block_writes(writes, player) {
     Ok(_) => ()
+    Err(Obstructed(_)) => raise CommandError::Obstructed
     Err(@chunk.BlockEditError::OccupiedContainer) => raise CommandError::OccupiedContainer
     Err(Door(error)) => raise CommandError::Door(error)
     Err(UnsupportedLantern) => raise CommandError::UnsupportedLantern
@@ -183,7 +185,7 @@ fn build_command(
     position.y,
     position.z,
   )
-  apply_writes(chunk, writes, CommandError::UnloadedStructure)
+  apply_writes(player, chunk, writes, CommandError::UnloadedStructure)
   "Built structure"
 }
 
@@ -233,6 +235,6 @@ fn noise_command(
   guard target is Some(target) else { raise CommandError::NoBlockInSight }
   let writes = noise_writes(chunk, target)
   guard !writes.is_empty() else { return "Changed 0 blocks" }
-  apply_writes(chunk, writes, CommandError::UnloadedTerrain)
+  apply_writes(player, chunk, writes, CommandError::UnloadedTerrain)
   "\{target.size}x\{target.size} noise terrain placed at (\{target.center_x()}, \{target.position.y}, \{target.center_z()})"
 }

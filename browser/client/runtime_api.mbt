@@ -13,7 +13,7 @@ pub fn register_runtime_api(
   mode : LaunchMode,
 ) -> Bool {
   guard GameRuntime::new(world, chunk_data, mode) is Some(game) else { false }
-  register_gameplay_api(world)
+  register_gameplay_api(game)
   register_render_api(game)
   register_world_api(game)
   register_player_api(game)

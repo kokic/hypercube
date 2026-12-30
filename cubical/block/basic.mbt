@@ -3,6 +3,7 @@
 pub(all) enum Geometry {
   Empty
   Procedural
+  Connected(((@shape.FaceName) -> @schema.InternalID) -> UInt32)
   Gltf
 }
 

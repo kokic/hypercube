@@ -43,7 +43,7 @@ fn double_sided_false(_info : @shape.FaceSource) -> Bool {
 let face_boundary_eps : Float = 0.0001F
 
 ///|
-fn opposite_face_name(face : @shape.FaceName) -> @shape.FaceName {
+pub fn opposite_face_name(face : @shape.FaceName) -> @shape.FaceName {
   match face {
     @shape.FaceName::PosX => @shape.FaceName::NegX
     @shape.FaceName::NegX => @shape.FaceName::PosX

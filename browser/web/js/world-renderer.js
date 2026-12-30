@@ -24,10 +24,6 @@ import {
 
 const DEFAULT_MESH_SECTION_SIZE = 8;
 
-function getBlockOutlineDesc(internalId) {
-  return window.mcGetBlockOutlineDesc(internalId);
-}
-
 function createOutlineBuffer(gpu, bounds = { min: [0, 0, 0], max: [1, 1, 1] }, pad = {
   sx: 0,
   sy: 0,
@@ -468,7 +464,7 @@ async function renderTestChunk({
 
   function drawOutline(outlineBlock, camera) {
     if (!outlineBlock) return;
-    const boxes = getBlockOutlineDesc(outlineBlock.internalId)?.boxes;
+    const boxes = window.mcGetBlockOutlineDesc(outlineBlock.internalId, ...outlineBlock.pos)?.boxes;
     const offset = outlineBlock.pos.map((value, index) => value - camera.direction[index] * 0.006);
     for (const box of Array.isArray(boxes) ? boxes : []) {
       const outline = getOutlineBuffer(box);

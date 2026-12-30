@@ -7,7 +7,9 @@ fn GameRuntime::emit_placement_dust(
   merged~ : Bool,
 ) -> Unit {
   guard @block.lookup_by_internal_id(added) is Some(block) else { return }
-  let boxes = block.collision_boxes()
+  let chunks = self.chunk_runtime
+  let boxes = @level.bounds_at(block, chunks.chunk_map, chunks.chunk_size, pos.x, pos.y, pos.z)
+    .collision_boxes()
   guard !boxes.is_empty() else { return }
   let sample = self.debris_sampler(block, pos.x, pos.z)
   let (axis, sign) = match face {

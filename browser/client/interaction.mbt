@@ -81,19 +81,6 @@ fn GameRuntime::refuse_container_edit(
 }
 
 ///|
-fn GameRuntime::player_interaction(self : GameRuntime) -> @level.BlockInteraction {
-  let player = self.player_runtime.snapshot()
-  @level.BlockInteraction::new(
-    self.world,
-    self.chunk_runtime.chunk_map(),
-    self.chunk_runtime.chunk_size,
-    player_pos=Array::from_fixed_array(player.position),
-    entity_height=player.entity_height,
-    entity_radius=player.entity_radius,
-  )
-}
-
-///|
 fn GameRuntime::spawn_harvest(
   self : GameRuntime,
   pos : @schema.BlockPos,
@@ -167,7 +154,7 @@ fn GameRuntime::apply_use_on_action(
   hit : @level.RaycastResult,
   inventory : @player.PlayerInventorySnapshot,
 ) -> Unit {
-  let interaction = self.player_interaction()
+  let interaction = self.player_runtime.interaction(self.world)
   let changes = interaction.apply_use_on_action(action, (pos, id) => {
     if @block.door_pair(id) is Some(door) {
       return self.chunk_runtime.edit_door(pos, door, Install(interaction))
@@ -287,12 +274,13 @@ fn GameRuntime::activate_support(
       return
     }
     ToggleDoor(door) => {
-      guard self.chunk_runtime.edit_door(pos, door, Toggle(self.player_interaction())) else {
+      let actor = self.player_runtime.interaction(self.world)
+      guard self.chunk_runtime.edit_door(pos, door, Toggle(actor)) else {
         return
       }
     }
     ToggleGate(id) => {
-      guard self.player_interaction().fits(id, pos.x, pos.y, pos.z) &&
+      guard self.player_runtime.interaction(self.world).fits(id, pos.x, pos.y, pos.z) &&
         self.chunk_runtime.set_block(pos.x, pos.y, pos.z, id) else { return }
     }
     Pick({ shoot, berries }) => {

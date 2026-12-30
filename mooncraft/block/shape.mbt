@@ -7,6 +7,7 @@ pub enum Shape {
   Slab
   VerticalSlab
   Stairs
+  Fence
   FenceGate(@genus.FenceGate)
   Door(@genus.Door)
   CampCot
@@ -67,32 +68,36 @@ pub fn model_by_block(block : Block) -> @shape.Model {
 }
 
 ///|
-pub fn Block::collision_boxes(block : Block) -> Array[@shape.Box] {
-  (block.profile().collision_boxes)(block.state)
-}
-
-///|
 pub fn Block::is_selectable(block : Block) -> Bool {
   block.profile().selectable
 }
 
 ///|
-pub fn Block::outline_boxes(block : Block) -> Array[@shape.Box] {
-  (block.profile().outline_boxes)(block.state)
+/// A resolved model state is local to the query. In particular it must never
+/// be encoded as the variant of an item, a voxel or a saved block.
+struct Bounds {
+  profile : BlockProfile
+  state : UInt32
 }
 
 ///|
-pub fn get_shape_desc(internal_id : @schema.InternalID) -> @shape.Source? {
-  lookup_by_internal_id(internal_id).map(block => @shape.Source::{
-    boxes: block.collision_boxes(),
-    facing: -1,
-  })
+pub fn Block::bounds(
+  self : Block,
+  neighbor : (@shape.FaceName) -> @schema.InternalID,
+) -> Bounds {
+  let state = match self.geometry() {
+    Connected(resolve) => resolve(neighbor)
+    _ => self.state
+  }
+  { profile: self.profile(), state, }
 }
 
 ///|
-pub fn get_outline_desc(internal_id : @schema.InternalID) -> @shape.Source? {
-  lookup_by_internal_id(internal_id).map(block => @shape.Source::{
-    boxes: block.outline_boxes(),
-    facing: -1,
-  })
+pub fn Bounds::collision_boxes(self : Bounds) -> Array[@shape.Box] {
+  (self.profile.collision_boxes)(self.state)
+}
+
+///|
+pub fn Bounds::outline_boxes(self : Bounds) -> Array[@shape.Box] {
+  (self.profile.outline_boxes)(self.state)
 }

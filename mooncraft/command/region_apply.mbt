@@ -1,6 +1,7 @@
 ///|
 fn RegionEdit::apply(
   self : RegionEdit,
+  player : @player.PlayerRuntime,
   chunk : @chunk.ChunkRuntime,
 ) -> Int32 raise CommandError {
   let size = chunk.chunk_size
@@ -39,6 +40,6 @@ fn RegionEdit::apply(
       }
     }
   }
-  apply_writes(chunk, writes, CommandError::UnloadedRegion)
+  apply_writes(player, chunk, writes, CommandError::UnloadedRegion)
   writes.length()
 }

@@ -1,8 +1,8 @@
 ///|
 /// Check placement against an entity body using the block's collision boxes.
 /// An empty position means that placement has no entity collision constraint.
-pub fn can_place_block(
-  internal_id : UInt32,
+pub fn Bounds::fits(
+  self : Bounds,
   player_pos : Array[Double],
   entity_height : Double,
   entity_radius : Double,
@@ -10,8 +10,7 @@ pub fn can_place_block(
   wy : Int32,
   wz : Int32,
 ) -> Bool {
-  guard internal_id != @schema.AIR_ID && player_pos.length() >= 3 else { true }
-  guard get_shape_desc(internal_id) is Some(desc) else { false }
+  guard player_pos.length() >= 3 else { true }
   fn overlaps(box : @shape.Box, axis : Int32, cell : Int32) -> Bool {
     let origin = player_pos[axis]
     let lo = cell.to_double() + box.min[axis].to_double()
@@ -26,7 +25,7 @@ pub fn can_place_block(
     origin + above > lo && origin > lo - above &&
     origin - below < hi && origin < hi + below
   }
-  for box in desc.boxes {
+  for box in self.collision_boxes() {
     if overlaps(box, 0, wx) && overlaps(box, 1, wy) && overlaps(box, 2, wz) {
       return false
     }

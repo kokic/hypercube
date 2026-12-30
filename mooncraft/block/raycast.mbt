@@ -79,11 +79,11 @@ fn raycast_box(
 }
 
 ///|
-pub fn Block::raycast_boxes(
-  self : Block,
+pub fn Bounds::raycast_boxes(
+  self : Bounds,
   include_liquid : Bool,
 ) -> Array[@shape.Box] {
-  let profile = self.profile()
+  let profile = self.profile
   match profile.raycast_mode {
     Skip => []
     LiquidBounds if !include_liquid => []
@@ -94,8 +94,8 @@ pub fn Block::raycast_boxes(
 ///|
 /// Find the nearest actual surface of a block, respecting liquid selection and reach.
 /// The caller supplies a unit direction when max_dist represents world distance.
-pub fn raycast_hit(
-  internal_id : @schema.InternalID,
+pub fn Bounds::raycast_hit(
+  self : Bounds,
   origin : Array[Double],
   direction : Array[Double],
   wx : Int32,
@@ -110,8 +110,7 @@ pub fn raycast_hit(
   guard direction[0] != 0.0 || direction[1] != 0.0 || direction[2] != 0.0 else {
     None
   }
-  guard lookup_by_internal_id(internal_id) is Some(block) else { None }
-  let boxes = block.raycast_boxes(include_liquid)
+  let boxes = self.raycast_boxes(include_liquid)
   for index = 0, closest = (None : RayHit?); index < boxes.length(); {
     guard raycast_box(origin, direction, wx, wy, wz, boxes[index], max_dist)
       is Some(hit) else {
@@ -128,19 +127,4 @@ pub fn raycast_hit(
   } nobreak {
     closest
   }
-}
-
-///|
-/// Test whether a ray can target the block's profile-defined bounds.
-pub fn raycast_intersects(
-  internal_id : @schema.InternalID,
-  origin : Array[Double],
-  direction : Array[Double],
-  wx : Int32,
-  wy : Int32,
-  wz : Int32,
-  include_liquid : Bool,
-) -> Bool {
-  raycast_hit(internal_id, origin, direction, wx, wy, wz, include_liquid)
-  is Some(_)
 }

@@ -23,6 +23,23 @@ pub fn get_block_id(
 }
 
 ///|
+/// Use the same unloaded border as the mesh padding. The supplied definition
+/// may be a proposed placement or a just-broken block, not the current cell.
+pub fn bounds_at(
+  block : @block.Block,
+  chunk_map : @hashmap.HashMap[String, Array[UInt32]],
+  size : Int32,
+  x : Int32,
+  y : Int32,
+  z : Int32,
+) -> @block.Bounds {
+  block.bounds(face => {
+    let (dx, dy, dz) = face.normal()
+    get_block_id(chunk_map, size, x + dx, y + dy, z + dz).unwrap_or(@schema.AIR_ID)
+  })
+}
+
+///|
 pub fn is_water_at(
   chunk_map : @hashmap.HashMap[String, Array[UInt32]],
   size : Int32,

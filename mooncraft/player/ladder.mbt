@@ -44,7 +44,8 @@ fn PlayerCollider::ladder_contact(
           @block.lookup_by_internal_id(id) is Some(block) &&
           block.shape is Ladder(direction) else { continue }
         let face = direction.face()
-        let box = block.collision_boxes()[0]
+        let bounds = @level.bounds_at(block, self.chunk_map, self.size, wx, wy, wz)
+        let box = bounds.collision_boxes()[0]
         let left = wx.to_double() + box.min[0].to_double()
         let right = wx.to_double() + box.max[0].to_double()
         let near = wz.to_double() + box.min[2].to_double()

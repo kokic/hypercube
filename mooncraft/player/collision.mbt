@@ -28,9 +28,11 @@ fn PlayerCollider::block_boxes_at(
   wy : Int32,
   wz : Int32,
 ) -> Array[@shape.Box] {
-  @level.get_block_id(self.chunk_map, self.size, wx, wy, wz)
-  .bind(id => @block.lookup_by_internal_id(id))
-  .map_or([], block => block.collision_boxes())
+  guard @level.get_block_id(self.chunk_map, self.size, wx, wy, wz) is Some(id) &&
+    id != @schema.AIR_ID && @block.lookup_by_internal_id(id) is Some(block) else {
+    []
+  }
+  @level.bounds_at(block, self.chunk_map, self.size, wx, wy, wz).collision_boxes()
 }
 
 ///|

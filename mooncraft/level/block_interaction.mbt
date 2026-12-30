@@ -45,7 +45,60 @@ pub fn BlockInteraction::fits(
   y : Int32,
   z : Int32,
 ) -> Bool {
-  @block.can_place_block(id, self.player_pos, self.entity_height, self.entity_radius, x, y, z)
+  guard @block.lookup_by_internal_id(id) is Some(_) else { false }
+  !self.near_body(x, y, z) ||
+  self.obstruction(Map([((x, y, z), id)]), reset=false) is None
+}
+
+///|
+/// Only cells overlapping the body or one horizontal neighbor can change a
+/// rail inside it. Keep the same bounded footprint even for a large blueprint.
+pub fn BlockInteraction::near_body(
+  self : BlockInteraction,
+  x : Int32,
+  y : Int32,
+  z : Int32,
+) -> Bool {
+  let p = self.player_pos
+  guard p.length() >= 3 else { false }
+  let reach = self.entity_radius + 1.5
+  y.to_double() < p[1] + self.entity_height && y.to_double() + 1.0 > p[1] &&
+  (x.to_double() + 0.5 - p[0]).abs() < reach &&
+  (z.to_double() + 0.5 - p[2]).abs() < reach
+}
+
+///|
+/// A new post, gate or wall can extend an existing rail into the player.
+/// Resolve against the final neighborhood, not the order of the writes.
+pub fn BlockInteraction::obstruction(
+  self : BlockInteraction,
+  writes : Map[(Int32, Int32, Int32), @schema.InternalID],
+  reset~ : Bool,
+) -> @block.Shape? {
+  guard !writes.is_empty() && self.player_pos.length() >= 3 else { None }
+  fn after(pos : @schema.BlockPos) -> @schema.InternalID {
+    match writes.get((pos.x, pos.y, pos.z)) {
+      Some(id) => id
+      None if reset => @schema.AIR_ID
+      None => self.block_at(pos).unwrap_or(@schema.AIR_ID)
+    }
+  }
+  let p = self.player_pos
+  let r = self.entity_radius
+  for x in (p[0] - r).floor().to_int()..<(p[0] + r).ceil().to_int() {
+    for y in p[1].floor().to_int()..<(p[1] + self.entity_height).ceil().to_int() {
+      for z in (p[2] - r).floor().to_int()..<(p[2] + r).ceil().to_int() {
+        let pos = @schema.BlockPos(x, y, z)
+        guard @block.lookup_by_internal_id(after(pos)) is Some(block) &&
+          (block.shape is Fence || writes.contains((x, y, z))) else { continue }
+        let bounds = block.bounds(face => after(face.neighbor(pos)))
+        guard bounds.fits(p, self.entity_height, r, x, y, z) else {
+          return Some(block.shape)
+        }
+      }
+    }
+  }
+  None
 }
 
 ///|

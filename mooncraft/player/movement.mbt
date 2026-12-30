@@ -79,9 +79,11 @@ pub fn PlayerRuntime::collision_radius(
   } else {
     0.0
   }
+  // At render distance zero a fence inside the sweep may depend on the first
+  // cell beyond it. Load that neighbor before moving, never from a mesh query.
+  let radius = self.entity_radius + reach + 1.0
   // Coasting still sweeps the hull. Keep the ordinary bound as well: a
   // changed waterway can end the ride before this frame's movement.
-  let radius = self.entity_radius + reach
   if self.is_boating() {
     Some(radius.max(SKIFF_RADIUS + SKIFF_SPEED * delta))
   } else {

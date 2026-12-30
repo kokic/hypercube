@@ -24,7 +24,7 @@ pub fn ChunkRuntime::set_block(
   z : Int32,
   id : UInt32,
 ) -> Bool {
-  self.apply_block_writes([{ x, y, z, id, }]) is Ok(_)
+  self.commit_block_writes([{ x, y, z, id, }], Some(StructureWrites::new())) is Ok(_)
 }
 
 ///|
@@ -40,6 +40,7 @@ pub(all) enum BlockEditError {
   OutsideWorld
   Unloaded
   OccupiedContainer
+  Obstructed(@block.Shape)
   Door(DoorEditError)
   UnsupportedLantern
   UnsupportedLadder
@@ -59,18 +60,23 @@ pub const LANTERN_SUPPORT_HINT : String = "A lantern needs a full supporting fac
 pub const OCCUPIED_CONTAINER_HINT : String = "Empty the container first and let hot furnaces cool down"
 
 ///|
+fn StructureWrites::new() -> StructureWrites {
+  { halves: Map([]), attachments: Map([]), supports: Map([]) }
+}
+
+///|
 pub fn ChunkRuntime::apply_block_writes(
   self : ChunkRuntime,
   writes : Array[BlockWrite],
+  player : @player.PlayerRuntime,
   replace_canvas~ : Bool = false,
 ) -> Result[Unit, BlockEditError] {
-  let reset = replace_canvas && (self.world.kind is Design)
-  let structures = StructureWrites::{
-    halves: Map([]),
-    attachments: Map([]),
-    supports: Map([]),
-  }
-  self.commit_block_writes(writes, Some(structures), reset~)
+  self.commit_block_writes(
+    writes,
+    Some(StructureWrites::new()),
+    actor=player.interaction(self.world),
+    reset=replace_canvas && (self.world.kind is Design),
+  )
 }
 
 ///|
@@ -82,8 +88,10 @@ fn ChunkRuntime::commit_block_writes(
   self : ChunkRuntime,
   writes : Array[BlockWrite],
   structures : StructureWrites?,
+  actor? : @level.BlockInteraction,
   reset~ : Bool = false,
 ) -> Result[Unit, BlockEditError] {
+  let nearby = Map([])
   let removed = if reset { self.edits.containers.copy() } else { Map([]) }
   for write in writes {
     let { x, y, z, id, } = write
@@ -98,6 +106,9 @@ fn ChunkRuntime::commit_block_writes(
         removed.remove(block_edit_key(x, y, z))
       }
     }
+    if actor is Some(body) && body.near_body(x, y, z) {
+      nearby[(x, y, z)] = id
+    }
     if structures is Some(plan) && plan.record(self, write, current, reset) is Err(error) {
       return Err(error)
     }
@@ -105,6 +116,9 @@ fn ChunkRuntime::commit_block_writes(
   guard removed.is_empty() else { return Err(OccupiedContainer) }
   if structures is Some(plan) && plan.resolve(self, writes, reset) is Err(error) {
     return Err(error)
+  }
+  if actor is Some(body) && body.obstruction(nearby, reset~) is Some(shape) {
+    return Err(Obstructed(shape))
   }
   if reset {
     self.reset_design_canvas()

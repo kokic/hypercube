@@ -118,8 +118,8 @@ pub fn raycast_blocks(
   while traveled <= max_dist {
     if get_block_at(chunk_map, size, bx, by, bz) is Some(id) &&
       id != air_id &&
-      @block.raycast_hit(
-        id,
+      @block.lookup_by_internal_id(id) is Some(block) &&
+      bounds_at(block, chunk_map, size, bx, by, bz).raycast_hit(
         Array::from_fixed_array(origin),
         direction,
         bx,

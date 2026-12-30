@@ -34,7 +34,7 @@ fn GameRuntime::emit_rabbit_dust(
     }
     let u = x - wx.to_double()
     let v = z - wz.to_double()
-    guard block
+    guard @level.bounds_at(block, chunks.chunk_map, chunks.chunk_size, wx, wy - 1, wz)
       .collision_boxes()
       .any(box => {
         box.max[1] == 1.0F &&

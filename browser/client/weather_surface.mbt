@@ -28,7 +28,7 @@ fn weather_surface(
         @block.lookup_by_internal_id(id) is Some(block) else {
         continue row - 1, radius
       }
-      let (top, bound) = block
+      let (top, bound) = @level.bounds_at(block, chunks.chunk_map, size, wx, cy * size + row, wz)
         .raycast_boxes(true)
         .fold(init=(None, radius), (acc, box) => {
           let (top, bound) = acc
