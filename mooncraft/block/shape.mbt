@@ -10,6 +10,7 @@ pub enum Shape {
   Door(@genus.Door)
   CampCot
   Lantern
+  Ladder(@genus.HorizontalFacing)
   Liquid
   Cactus
   Torch

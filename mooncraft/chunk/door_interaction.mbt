@@ -2,8 +2,6 @@
 pub(all) enum DoorEdit {
   Install(@level.BlockInteraction)
   Toggle(@level.BlockInteraction)
-  Remove
-  RemoveWithSupport
 }
 
 ///|
@@ -22,37 +20,28 @@ pub fn ChunkRuntime::edit_door(
     @level.get_block_id(self.chunk_map, self.chunk_size, x, row, z)
   }
 
-  let air = @schema.AIR_ID
-  if edit is Install(_) {
-    guard !door.is_upper && at(y) == Some(air) && at(y + 1) == Some(air) else {
-      return false
+  let actor = match edit {
+    Install(actor) => {
+      guard !door.is_upper && at(y) == Some(@schema.AIR_ID) &&
+        at(y + 1) == Some(@schema.AIR_ID) else { return false }
+      actor
     }
-  } else {
-    guard at(y) == Some(door.lower) && at(y + 1) == Some(door.upper) else {
-      return false
-    }
-  }
-  let writes : Array[BlockWrite] = []
-  match edit {
-    Install(actor) | Toggle(actor) => {
-      guard at(y - 1) is Some(support) &&
-        @block.has_full_horizontal_face(support, PosY) else {
+    Toggle(actor) => {
+      guard at(y) == Some(door.lower) && at(y + 1) == Some(door.upper) else {
         return false
       }
-      let next = if edit is Toggle(_) { door.toggled() } else { door }
-      guard actor.fits(next.lower, x, y, z) && actor.fits(next.upper, x, y + 1, z) else {
-        return false
-      }
-      writes.push({ x, y, z, id: next.lower })
-      writes.push({ x, y: y + 1, z, id: next.upper })
-    }
-    Remove | RemoveWithSupport => {
-      if edit is RemoveWithSupport {
-        writes.push({ x, y: y - 1, z, id: air })
-      }
-      writes.push({ x, y, z, id: air })
-      writes.push({ x, y: y + 1, z, id: air })
+      actor
     }
   }
-  self.commit_block_writes(writes, None) is Ok(_)
+  guard at(y - 1) is Some(support) && @block.has_full_face(support, PosY) else {
+    return false
+  }
+  let next = if edit is Toggle(_) { door.toggled() } else { door }
+  guard actor.fits(next.lower, x, y, z) && actor.fits(next.upper, x, y + 1, z) else {
+    return false
+  }
+  self.commit_block_writes([
+    { x, y, z, id: next.lower },
+    { x, y: y + 1, z, id: next.upper },
+  ], None) is Ok(_)
 }

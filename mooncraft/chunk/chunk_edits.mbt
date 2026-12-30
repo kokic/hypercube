@@ -1,30 +1,27 @@
 ///|
-fn ChunkRuntime::block_interaction(self : ChunkRuntime) -> @level.BlockInteraction {
-  @level.BlockInteraction::new(
-    self.world,
-    self.chunk_map,
-    self.chunk_size,
-    (x, y, z) => self.has_container_contents(x, y, z),
-  )
+/// Only called after preflight has resolved structures and occupied containers.
+/// A canvas reset can also discard overrides in non-resident columns.
+fn ChunkRuntime::commit_block_id(self : ChunkRuntime, write : BlockWrite) -> Bool {
+  let { x, y, z, id, } = write
+  let address = @level.BlockAddress::new(self.chunk_size, x, y, z)
+  guard self.chunk_map.get(address.chunk_key()) is Some(data) else { false }
+  let index = address.index(self.chunk_size)
+  guard data[index] != id else { false }
+  data[index] = id
+  @ffi.notify_block_changed(x, y, z, id)
+  true
 }
 
 ///|
 /// Successful no-ops do not invalidate lighting, meshes or the save.
 pub fn ChunkRuntime::set_block(
   self : ChunkRuntime,
-  wx : Int32,
-  wy : Int32,
-  wz : Int32,
+  x : Int32,
+  y : Int32,
+  z : Int32,
   id : UInt32,
 ) -> Bool {
-  let pos = @schema.BlockPos(wx, wy, wz)
-  guard self.block_interaction().set_block_id(pos, id) is Some(keys) else {
-    false
-  }
-  if !keys.is_empty() {
-    self.mark_block_changed(wx, wy, wz)
-  }
-  true
+  self.apply_block_writes([{ x, y, z, id, }]) is Ok(_)
 }
 
 ///|
@@ -42,7 +39,11 @@ pub(all) enum BlockEditError {
   OccupiedContainer
   Door(DoorEditError)
   UnsupportedLantern
+  UnsupportedLadder
 }
+
+///|
+pub const LADDER_SUPPORT_HINT : String = "A ladder needs a full wall face behind it"
 
 ///|
 pub const LANTERN_SUPPORT_HINT : String = "A lantern needs a full supporting face on the floor or ceiling"
@@ -66,8 +67,8 @@ pub fn ChunkRuntime::apply_block_writes(
 }
 
 ///|
-/// A paired door action has already resolved its two cells. Blueprints and
-/// commands must instead resolve them from the entire incoming batch.
+/// Door interactions and breaking have already resolved all dependent cells.
+/// Placements and region edits resolve them from the entire incoming batch.
 /// A canvas replacement also removes edits in evicted columns, so every
 /// occupied container must be explicitly preserved at its original position.
 fn ChunkRuntime::commit_block_writes(
@@ -98,14 +99,12 @@ fn ChunkRuntime::commit_block_writes(
   if structures is Some(plan) && plan.resolve(self, writes, reset) is Err(error) {
     return Err(error)
   }
-  let interaction = self.block_interaction()
   if reset {
-    self.reset_design_canvas(interaction)
+    self.reset_design_canvas()
   }
   for write in writes {
-    let { x, y, z, id, } = write
-    if !interaction.commit_block_id(x, y, z, id).unwrap().is_empty() {
-      self.mark_block_changed(x, y, z)
+    if self.commit_block_id(write) {
+      self.mark_block_changed(write.x, write.y, write.z)
     }
   }
   Ok(())
@@ -155,18 +154,14 @@ pub fn ChunkRuntime::block_deltas(
 ///|
 /// Above the design floor every block is an override. Keep the occupied
 /// containers and their overrides together; writing the same block is a no-op.
-fn ChunkRuntime::reset_design_canvas(
-  self : ChunkRuntime,
-  interaction : @level.BlockInteraction,
-) -> Unit {
+fn ChunkRuntime::reset_design_canvas(self : ChunkRuntime) -> Unit {
   let canvas = BlockEdits::new()
   for changes in self.edits.chunks.values() {
     for delta in changes.values() {
       let { x, y, z, .. } = delta
       if self.has_container_contents(x, y, z) {
         canvas.record(self.chunk_size, delta)
-      } else if interaction.commit_block_id(x, y, z, @schema.AIR_ID) is Some(keys) &&
-        !keys.is_empty() {
+      } else if self.commit_block_id({ x, y, z, id: @schema.AIR_ID }) {
         ignore(self.lighting.light_cache.update_block(x, y, z, @schema.AIR_ID))
       }
     }
@@ -183,7 +178,7 @@ fn ChunkRuntime::reset_design_canvas(
 ///|
 /// Record a voxel mutation already applied to `chunk_map`, invalidating every
 /// section that can expose a changed face and the affected lighting region.
-pub fn ChunkRuntime::mark_block_changed(
+fn ChunkRuntime::mark_block_changed(
   self : ChunkRuntime,
   wx : Int32,
   wy : Int32,

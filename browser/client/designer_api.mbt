@@ -106,11 +106,12 @@ fn GameRuntime::load_blueprint_into_world(
     if design && id == @schema.AIR_ID {
       return Err("Invalid blueprint air block")
     }
-    if @block.lantern_support_face(id) is Some(_) && !actor.fits(id, x, y, z) {
-      return Err("Move out of the lantern's way first")
-    }
-    if @block.door_pair(id) is Some(_) && !actor.fits(id, x, y, z) {
-      return Err("Move out of the doorway first")
+    guard @block.lookup_by_internal_id(id) is Some(block) else { continue }
+    match block.shape {
+      Lantern if !actor.fits(id, x, y, z) => return Err("Move out of the lantern's way first")
+      Ladder(_) if !actor.fits(id, x, y, z) => return Err("Move out of the ladder's way first")
+      Door(_) if !actor.fits(id, x, y, z) => return Err("Move out of the doorway first")
+      _ => ()
     }
   }
   match chunk.apply_block_writes(writes, replace_canvas=design) {
@@ -121,6 +122,7 @@ fn GameRuntime::load_blueprint_into_world(
     Err(OccupiedContainer) => Err(@chunk.OCCUPIED_CONTAINER_HINT)
     Err(Door(error)) => Err(error.to_string())
     Err(UnsupportedLantern) => Err(@chunk.LANTERN_SUPPORT_HINT)
+    Err(UnsupportedLadder) => Err(@chunk.LADDER_SUPPORT_HINT)
   }
 }
 

@@ -13,7 +13,7 @@ pub struct TextureNames {
 ///|
 /// Generated items use the texture silhouette, not the placed geometry.
 pub fn Block::item_sprite(self : Block) -> String? {
-  if self.shape.is_torch() || self.shape is Plant(_) {
+  if self.shape.is_torch() || self.shape is (Plant(_) | Ladder(_)) {
     self.faces.pos_x
   } else {
     None

@@ -108,19 +108,26 @@ pub fn ChunkRuntime::prepare_collision_columns(
   self.streaming.collision_columns.clear()
   for cx in column(x - radius)..<=column(x + radius) {
     for cz in column(z - radius)..<=column(z + radius) {
-      let key = @level.chunk_column_key_by_chunk_xz(cx, cz)
-      self.streaming.collision_columns.push(key)
-      guard !self.streaming.loaded_columns.contains(key) else { continue }
-      let chunks = match self.streaming.active_column {
-        Some(job) if job.column_key() == key => {
-          self.streaming.active_column = None
-          job.finish()
-        }
-        _ => self.world.generate_chunk_column(cx, cz)
-      }
-      ignore(self.publish_generated_column(key, chunks))
+      self.streaming.collision_columns.push(self.ensure_column(cx, cz))
     }
   }
+}
+
+///|
+/// Synchronous reads for movement and multi-cell edits must finish the same
+/// pending generation job, without changing the desired render distance.
+fn ChunkRuntime::ensure_column(self : ChunkRuntime, cx : Int32, cz : Int32) -> String {
+  let key = @level.chunk_column_key_by_chunk_xz(cx, cz)
+  guard !self.streaming.loaded_columns.contains(key) else { return key }
+  let chunks = match self.streaming.active_column {
+    Some(job) if job.column_key() == key => {
+      self.streaming.active_column = None
+      job.finish()
+    }
+    _ => self.world.generate_chunk_column(cx, cz)
+  }
+  ignore(self.publish_generated_column(key, chunks))
+  key
 }
 
 ///|

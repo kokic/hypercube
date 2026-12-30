@@ -12,66 +12,94 @@ pub fn is_grass(name : @schema.UniqueID) -> Bool {
 }
 
 ///|
-/// The normal points from the supporting block towards the lantern.
-pub fn Block::lantern_support_face(self : Block) -> @shape.FaceName? {
-  guard self.shape is Lantern else { None }
-  if self.state == 1 { Some(NegY) } else { Some(PosY) }
+pub fn is_plant_soil(id : @schema.InternalID) -> Bool {
+  lookup_by_internal_id(id) is Some(soil) &&
+  (is_grass(soil.name) || soil.name == "dirt")
 }
 
 ///|
-pub fn lantern_support_face(id : @schema.InternalID) -> @shape.FaceName? {
-  lookup_by_internal_id(id).bind(Block::lantern_support_face)
+/// A full-face attachment depends on one adjacent support. The upper half
+/// of a door is paired with the lower half, not independently supported.
+pub enum Attachment {
+  Door
+  StandingLantern
+  HangingLantern
+  Ladder(@genus.HorizontalFacing)
 }
 
 ///|
-/// One collision box must cover the whole shared plane, including on a slab.
-pub fn has_full_horizontal_face(
-  id : @schema.InternalID,
-  face : @shape.FaceName,
-) -> Bool {
-  guard face is (PosY | NegY) && lookup_by_internal_id(id) is Some(block) else {
-    false
+pub fn Block::attachment(self : Block) -> Attachment? {
+  match self.shape {
+    Door(panel) if !panel.is_upper => Some(Door)
+    Lantern => Some(if self.state == 1 { HangingLantern } else { StandingLantern })
+    Ladder(direction) => Some(Ladder(direction))
+    _ => None
   }
-  block.collision_boxes().any(box => {
-    let flush = if face is PosY { box.max[1] == 1.0F } else { box.min[1] == 0.0F }
-    flush && box.min[0] == 0.0F && box.max[0] == 1.0F &&
-    box.min[2] == 0.0F && box.max[2] == 1.0F
-  })
 }
 
 ///|
-/// The face points from the support voxel into the placement voxel.
-pub fn Block::can_place_on(
+pub fn attachment(id : @schema.InternalID) -> Attachment? {
+  lookup_by_internal_id(id).bind(Block::attachment)
+}
+
+///|
+/// The normal points from the supporting block towards the attachment.
+pub fn Attachment::face(self : Attachment) -> @shape.FaceName {
+  match self {
+    Door | StandingLantern => PosY
+    HangingLantern => NegY
+    Ladder(direction) => direction.face()
+  }
+}
+
+///|
+pub fn Attachment::support(
+  self : Attachment,
+  pos : @schema.BlockPos,
+) -> @schema.BlockPos {
+  let (dx, dy, dz) = self.face().normal()
+  @schema.BlockPos(pos.x - dx, pos.y - dy, pos.z - dz)
+}
+
+///|
+let wall_footprint : @shape.Box = { min: [0, 0, 0], max: [1, 1, 1] }
+
+///|
+/// A ladder's collision box is for climbing, not a wall for another ladder.
+pub fn has_full_face(id : @schema.InternalID, face : @shape.FaceName) -> Bool {
+  guard lookup_by_internal_id(id) is Some(block) &&
+    !(block.shape is Ladder(_)) else { false }
+  block.covers_face(face, wall_footprint)
+}
+
+///|
+fn torch_placement(
+  support_id : @schema.InternalID,
+  face : @shape.FaceName,
+) -> UInt32? {
+  guard !(face is NegY) && lookup_by_internal_id(support_id) is Some(support) &&
+    !support.shape.is_torch() else { None }
+  let state = @genus.Torch::state_from_face(face)
+  guard support.covers_face(face, @genus.Torch::shape_box_by_state(state)) else { None }
+  Some(state)
+}
+
+///|
+/// One collision box must reach the shared plane and cover the footprint.
+fn Block::covers_face(
   self : Block,
-  support_id : UInt32,
   face : @shape.FaceName,
+  footprint : @shape.Box,
 ) -> Bool {
-  if self.shape is Lantern {
-    return has_full_horizontal_face(support_id, face)
-  }
-  if self.shape is Plant(_) {
-    return face is PosY &&
-      lookup_by_internal_id(support_id) is Some(soil) &&
-      (is_grass(soil.name) || soil.name == "dirt")
-  }
-  guard self.shape.is_torch() else { true }
-  guard !(face is NegY) else { false }
-  guard lookup_by_internal_id(support_id) is Some(support) else { false }
-  guard !support.shape.is_torch() else { false }
   let (x, y, z) = face.normal()
   let normal = [x, y, z]
-  let state = @genus.Torch::state_from_face(face)
-  // One collision box must reach the shared plane and cover the torch footprint.
-  let torch = @genus.Torch::shape_box_by_state(state)
-  support
-  .collision_boxes()
-  .any(box => {
+  self.collision_boxes().any(box => {
     for axis, direction in normal {
       let covers = match direction {
         1 => box.max[axis] == 1.0F
         -1 => box.min[axis] == 0.0F
         _ =>
-          box.min[axis] <= torch.min[axis] && box.max[axis] >= torch.max[axis]
+          box.min[axis] <= footprint.min[axis] && box.max[axis] >= footprint.max[axis]
       }
       guard covers else { break false }
     } nobreak {

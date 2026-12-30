@@ -87,7 +87,6 @@ fn GameRuntime::player_interaction(self : GameRuntime) -> @level.BlockInteractio
     self.world,
     self.chunk_runtime.chunk_map(),
     self.chunk_runtime.chunk_size,
-    (x, y, z) => self.refuse_container_edit(x, y, z),
     player_pos=Array::from_fixed_array(player.position),
     entity_height=player.entity_height,
     entity_radius=player.entity_radius,
@@ -107,61 +106,23 @@ fn GameRuntime::apply_use_action(
       let map = self.chunk_runtime.chunk_map()
       let size = self.chunk_runtime.chunk_size
       guard @level.get_block_id(map, size, wx, wy, wz) is Some(id) else { false }
-      let drop = if self.player_runtime.inventory_snapshot().game_mode == "survival" {
-        guard @block.harvest(id) is Some((item, count)) else { return false }
-        Some(@player.InventoryStack::new(item.name, item.category, count~))
-      } else {
-        None
-      }
-      let above = @level.get_block_id(map, size, wx, wy + 1, wz)
-      if @block.door_pair(id) is Some(door) {
-        guard self.chunk_runtime.edit_door(pos, door, Remove) else { return false }
-      } else if above.bind(@block.door_pair) is Some(door) && !door.is_upper {
-        let lower = @shape.FaceName::PosY.neighbor(pos)
-        guard !self.refuse_container_edit(wx, wy, wz) &&
-          self.chunk_runtime.edit_door(lower, door, RemoveWithSupport) else {
-          return false
-        }
-        if drop is Some(_) && @block.harvest(door.lower) is Some((item, count)) {
+      let survival = self.player_runtime.inventory_snapshot().game_mode == "survival"
+      guard (!survival || @block.harvest(id) is Some(_)) &&
+        !self.refuse_container_edit(wx, wy, wz) else { return false }
+      let broken = self.chunk_runtime.break_block(pos, id)
+      guard !broken.is_empty() else { return false }
+      if survival {
+        for cell in broken {
+          guard @block.harvest(cell.id) is Some((item, count)) else { continue }
           let stack = @player.InventoryStack::new(item.name, item.category, count~)
-          self.spawn_drop(stack, wx, wy + 1, wz)
+          self.spawn_drop(stack, cell.pos.x, cell.pos.y, cell.pos.z)
         }
-      } else {
-        guard !self.player_interaction().apply_use_action(action).is_empty() else {
-          return false
-        }
-        self.chunk_runtime.mark_block_changed(wx, wy, wz)
       }
       if self.player_runtime.camp_spawn() == Some(pos) {
         self.player_runtime.set_camp_spawn(None)
         self.interaction_hint = Some("Cot removed. Respawn reset to world spawn")
       }
-      if drop is Some(stack) {
-        self.spawn_drop(stack, wx, wy, wz)
-      }
       self.emit_block_debris(id, wx, wy, wz)
-      fn detach(y : Int32, attached : @schema.InternalID) -> Unit {
-        let pos = @schema.BlockPos(wx, y, wz)
-        guard self.change_block(self.player_interaction(), pos, @schema.AIR_ID) else {
-          return
-        }
-        guard drop is Some(_) && @block.harvest(attached) is Some((item, count)) else {
-          return
-        }
-        let stack = @player.InventoryStack::new(item.name, item.category, count~)
-        self.spawn_drop(stack, wx, y, wz)
-      }
-
-      if above is Some(above) &&
-        @block.lookup_by_internal_id(above) is Some(block) &&
-        (block.lantern_support_face() is Some(PosY) ||
-          (block.shape is Plant(_) && block.can_place_on(id, PosY))) {
-        detach(wy + 1, above)
-      }
-      if @level.get_block_id(map, size, wx, wy - 1, wz) is Some(below) &&
-        @block.lantern_support_face(below) is Some(NegY) {
-        detach(wy - 1, below)
-      }
       true
     }
   }
@@ -170,14 +131,14 @@ fn GameRuntime::apply_use_action(
 ///|
 fn GameRuntime::change_block(
   self : GameRuntime,
-  interaction : @level.BlockInteraction,
   pos : @schema.BlockPos,
   id : @schema.InternalID,
 ) -> Bool {
-  guard interaction.set_block_id(pos, id) is Some(keys) &&
-    !keys.is_empty() else { false }
-  self.chunk_runtime.mark_block_changed(pos.x, pos.y, pos.z)
-  true
+  let { x, y, z } = pos
+  let chunk = self.chunk_runtime
+  guard @level.get_block_id(chunk.chunk_map(), chunk.chunk_size, x, y, z) is Some(current) &&
+    current != id && !self.refuse_container_edit(x, y, z) else { false }
+  chunk.set_block(x, y, z, id)
 }
 
 ///|
@@ -192,7 +153,7 @@ fn GameRuntime::apply_use_on_action(
     if @block.door_pair(id) is Some(door) {
       return self.chunk_runtime.edit_door(pos, door, Install(interaction))
     }
-    self.change_block(interaction, pos, id)
+    self.change_block(pos, id)
   })
   for i, change in changes {
     let pos = change.position
@@ -300,7 +261,7 @@ fn GameRuntime::interact(self : GameRuntime, secondary : Bool) -> Unit {
       return
     }
     if @block.pick_berries(hit.internal_id) is Some({ shoot, berries }) {
-      guard self.change_block(self.player_interaction(), pos, shoot) else { return }
+      guard self.change_block(pos, shoot) else { return }
       if inventory.game_mode == "survival" {
         let stack = @player.InventoryStack::new(berries.name, berries.category)
         self.spawn_drop(stack, pos.x, pos.y, pos.z)

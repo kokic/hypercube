@@ -249,6 +249,7 @@ pub let blocks : Array[Block] = [
     shape=CampCot,
   ),
   ..create_lantern_group(),
+  ..create_ladder_group(),
 
   // glTF model block (demo): geometry is baked from ./assets/models/zombie.gltf
   // into the chunk mesh. "zombie" packs at its native 64x32 resolution in the
@@ -262,6 +263,27 @@ pub let blocks : Array[Block] = [
   //   alpha_mode=AlphaMode::Cutout,
   // ),
 ]
+
+///|
+fn create_ladder_group() -> Array[Block] {
+  let id = alloc_block_id()
+  [@genus.HorizontalFacing::PosX, NegX, PosZ, NegZ].map(direction => {
+    let state = direction.state()
+    Block::unsafe_create_with_specified_id(
+      @genus.HorizontalFacing::unique_name("ladder", state),
+      ["ladder"],
+      id,
+      state~,
+      shape=Ladder(direction),
+      facing=Horizontal,
+      category=if state == 0 { @item.Block } else { @item.None },
+      occlusion_cull=false,
+      same_block_cull=false,
+      opacity=0,
+      alpha_mode=Cutout,
+    )
+  })
+}
 
 ///|
 fn create_lantern_group() -> Array[Block] {

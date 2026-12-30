@@ -154,6 +154,16 @@ let door_profile : BlockProfile = {
 }
 
 ///|
+let ladder_profile : BlockProfile = {
+  model: @genus.ladder_model,
+  collision_boxes: @genus.ladder_boxes,
+  raycast_boxes: @genus.ladder_boxes,
+  outline_boxes: @genus.ladder_boxes,
+  selectable: true,
+  raycast_mode: RaycastMode::Bounds,
+}
+
+///|
 let camp_cot_profile : BlockProfile = {
   model: @genus.camp_cot_model,
   collision_boxes: @genus.camp_cot_boxes,
@@ -236,6 +246,7 @@ fn profile_by_block(block : Block) -> BlockProfile {
     Shape::VerticalSlab => vertical_slab_profile
     Shape::FenceGate(_) => fence_gate_profile
     Shape::Door(_) => door_profile
+    Shape::Ladder(_) => ladder_profile
     Shape::CampCot => camp_cot_profile
     Shape::Lantern => lantern_profile
     Shape::Liquid => liquid_profile

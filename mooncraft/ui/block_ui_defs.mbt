@@ -51,7 +51,11 @@ pub fn block_to_ui_item(block : @block.Block) -> UiItemView {
     let tex = UiTexture::{ name, }
     UiItemView::{
       name: block.name,
-      shape: if block.shape is Plant(_) { "plant" } else { "torch" },
+      shape: match block.shape {
+        Plant(_) => "plant"
+        Ladder(_) => "ladder"
+        _ => "torch"
+      },
       kind: "flat",
       material: material_tag,
       category: block.category.tag(),

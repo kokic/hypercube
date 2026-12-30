@@ -17,6 +17,27 @@ pub fn HorizontalFacing::state(self : HorizontalFacing) -> UInt32 {
 }
 
 ///|
+pub fn HorizontalFacing::face(self : HorizontalFacing) -> @shape.FaceName {
+  match self {
+    PosX => PosX
+    NegX => NegX
+    PosZ => PosZ
+    NegZ => NegZ
+  }
+}
+
+///|
+pub fn HorizontalFacing::from_face(face : @shape.FaceName) -> HorizontalFacing? {
+  match face {
+    PosX => Some(PosX)
+    NegX => Some(NegX)
+    PosZ => Some(PosZ)
+    NegZ => Some(NegZ)
+    PosY | NegY => None
+  }
+}
+
+///|
 /// Horizontal facing states:
 /// 0 => +X, 1 => -X, 2 => +Z, 3 => -Z
 pub fn HorizontalFacing::unique_name(base : String, state : UInt32) -> String {

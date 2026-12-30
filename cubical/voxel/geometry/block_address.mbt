@@ -42,21 +42,3 @@ pub fn BlockAddress::index(
 ) -> Int32 {
   ((self.y + padding) * stride + self.z + padding) * stride + self.x + padding
 }
-
-///|
-/// Chunks whose exposed faces can change after editing this voxel: its owner
-/// followed by face-adjacent chunks at boundaries. Residency is caller policy.
-pub fn BlockAddress::affected_chunks(
-  self : BlockAddress,
-  size : Int32,
-) -> Array[(Int32, Int32, Int32)] {
-  let chunks = [(self.cx, self.cy, self.cz)]
-  for face in [FaceName::NegX, PosX, NegY, PosY, NegZ, PosZ] {
-    guard face.touches_chunk_boundary(self.x, self.y, self.z, size) else {
-      continue
-    }
-    let (dx, dy, dz) = face.normal()
-    chunks.push((self.cx + dx, self.cy + dy, self.cz + dz))
-  }
-  chunks
-}

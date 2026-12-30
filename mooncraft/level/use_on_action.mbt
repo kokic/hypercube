@@ -79,10 +79,7 @@ pub fn BlockInteraction::apply_use_on_action(
     }
     @item.UseOnAction::PlaceBlock(target~, face~, name~, click~) => {
       guard @block.lookup_by_name(name) is Some(base) else { [] }
-      guard self.block_at(target) is Some(support) &&
-        base.can_place_on(support, face) else {
-        []
-      }
+      guard self.block_at(target) is Some(support) else { [] }
       fn place(
         pos : @schema.BlockPos,
         id : @schema.InternalID,
@@ -101,7 +98,9 @@ pub fn BlockInteraction::apply_use_on_action(
       let pos = face.neighbor(target)
       guard self.block_at(pos) is Some(existing) else { [] }
       guard !(base.shape is Plant(_)) || existing == @schema.AIR_ID else { [] }
-      let added = base.placed_id(face, pos, self.player_pos, click)
+      guard base.placed_id(support, face, pos, self.player_pos, click) is Some(added) else {
+        []
+      }
       let id = match @block.merge_slab_halves(added, existing) {
         Some(merged) => merged
         None if is_replaceable(existing) => added

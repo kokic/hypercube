@@ -35,7 +35,7 @@ pub fn ChunkRuntime::grow_plants(
         guard self.world.contains_y(y - 1) &&
           @level.get_block_id(self.chunk_map, self.chunk_size, x, y, z) == Some(block.internal_id()) &&
           @level.get_block_id(self.chunk_map, self.chunk_size, x, y - 1, z)
-          is Some(soil) && block.can_place_on(soil, PosY) else { continue }
+          is Some(soil) && @block.is_plant_soil(soil) else { continue }
         ignore(self.set_block(x, y, z, block.internal_id(state=block.state + 1)))
       }
     }

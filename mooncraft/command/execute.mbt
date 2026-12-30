@@ -151,6 +151,7 @@ fn apply_writes(
     Err(@chunk.BlockEditError::OccupiedContainer) => raise CommandError::OccupiedContainer
     Err(Door(error)) => raise CommandError::Door(error)
     Err(UnsupportedLantern) => raise CommandError::UnsupportedLantern
+    Err(UnsupportedLadder) => raise CommandError::UnsupportedLadder
     Err(OutsideWorld | Unloaded) => raise area_error
   }
 }

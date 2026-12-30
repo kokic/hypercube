@@ -14,7 +14,7 @@ pub fn grow_oak_sapling(
   guard world.contains_y(soil_y) &&
     get_block_id(chunk_map, size, root.x, root.y, root.z) == Some(sapling.internal_id()) &&
     get_block_id(chunk_map, size, root.x, soil_y, root.z) is Some(soil) &&
-    sapling.can_place_on(soil, PosY) else { return }
+    @block.is_plant_soil(soil) else { return }
   let tree : Array[TreeBlock] = []
   @feature.place_oak_tree_genus(
     (x, y, z, id) => tree.push({ x, y, z, id, }),

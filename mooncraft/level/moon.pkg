@@ -13,7 +13,6 @@ import {
   "kokic/mooncraft/item",
   "kokic/mooncraft/generation/structure",
   "kokic/mooncraft/generation/feature",
-  "kokic/cubical/ffi",
 }
 
 pkgtype(kind: "foreign_library")

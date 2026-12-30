@@ -1,21 +1,40 @@
 ///|
+/// Full-face attachments are checked against the final wall, floor or ceiling
+/// by the same edit planner that handles blueprints and support changes.
 pub fn Block::placed_id(
   self : Block,
+  support : @schema.InternalID,
   face : @shape.FaceName,
   pos : @schema.BlockPos,
   player_pos : Array[Double],
   click : (Float, Float, Float),
-) -> @schema.InternalID {
+) -> @schema.InternalID? {
   let state = match self.shape {
     Slab if self.state != @genus.SLAB_DOUBLE_STATE =>
       @genus.Slab::state_from_placement(face, click)
     VerticalSlab if self.state != @genus.VERTICAL_SLAB_DOUBLE_STATE =>
       @genus.VerticalSlab::state_from_placement(face, click)
-    Lantern => if face is NegY { 1U } else { 0U }
-    shape if shape.is_torch() => @genus.Torch::state_from_face(face)
+    Lantern => {
+      guard face is (PosY | NegY) else { return None }
+      if face is NegY { 1U } else { 0U }
+    }
+    Ladder(_) => {
+      guard @genus.HorizontalFacing::from_face(face) is Some(direction) else {
+        return None
+      }
+      direction.state()
+    }
+    Plant(_) => {
+      guard face is PosY && is_plant_soil(support) else { return None }
+      self.state
+    }
+    shape if shape.is_torch() => {
+      guard torch_placement(support, face) is Some(state) else { return None }
+      state
+    }
     _ => self.facing_state(face, pos, player_pos)
   }
-  self.internal_id(state~)
+  Some(self.internal_id(state~))
 }
 
 ///|

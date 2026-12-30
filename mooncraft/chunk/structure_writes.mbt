@@ -17,43 +17,53 @@ pub fn DoorEditError::to_string(self : DoorEditError) -> String {
 }
 
 ///|
-priv enum Attachment {
-  Door
-  Lantern(@geometry.FaceName)
-}
-
-///|
-fn Attachment::support_y(self : Attachment, y : Int32) -> Int32 {
-  if self is Lantern(NegY) { y + 1 } else { y - 1 }
-}
-
-///|
-fn Attachment::unsupported(self : Attachment) -> BlockEditError {
-  match self {
+fn unsupported(fixture : @block.Attachment) -> BlockEditError {
+  match fixture {
     Door => Door(Unsupported)
-    Lantern(_) => UnsupportedLantern
+    StandingLantern | HangingLantern => UnsupportedLantern
+    Ladder(_) => UnsupportedLadder
   }
 }
 
 ///|
-/// Only index the affected structures, not an entire terrain edit. Two
-/// lanterns can share a support from opposite sides.
+/// All fixtures are player edits. Reading their overrides also covers a
+/// ladder across a chunk boundary when its column has been evicted.
+fn ChunkRuntime::each_attachment(
+  self : ChunkRuntime,
+  support : @schema.BlockPos,
+  visit : (@schema.BlockPos, @block.Block, @block.Attachment) -> Unit,
+) -> Unit {
+  for face in @geometry.faces {
+    let pos = face.name.neighbor(support)
+    let { x, y, z } = pos
+    let key = @level.BlockAddress::new(self.chunk_size, x, y, z).chunk_key()
+    guard self.edits.chunks.get(key) is Some(changes) &&
+      changes.get(block_edit_key(x, y, z)) is Some(delta) &&
+      @block.lookup_by_name(delta.id) is Some(block) &&
+      block.attachment() is Some(fixture) && fixture.support(pos) == support else {
+      continue
+    }
+    visit(pos, block, fixture)
+  }
+}
+
+///|
+/// Index only the affected structures. Several fixtures can share a support.
 priv struct StructureWrites {
   halves : Map[(Int32, Int32, Int32), @block.DoorPair]
-  attachments : Map[(Int32, Int32, Int32), Attachment]
+  attachments : Map[(Int32, Int32, Int32), @block.Attachment]
   supports : Map[(Int32, Int32, Int32), @schema.InternalID?]
 }
 
 ///|
 fn StructureWrites::track(
   self : StructureWrites,
-  x : Int32,
-  y : Int32,
-  z : Int32,
-  fixture : Attachment,
+  pos : @schema.BlockPos,
+  fixture : @block.Attachment,
 ) -> Unit {
-  self.attachments[(x, y, z)] = fixture
-  self.supports[(x, fixture.support_y(y), z)] = None
+  self.attachments[(pos.x, pos.y, pos.z)] = fixture
+  let { x, y, z } = fixture.support(pos)
+  self.supports[(x, y, z)] = None
 }
 
 ///|
@@ -65,28 +75,17 @@ fn StructureWrites::record(
   reset : Bool,
 ) -> Result[Unit, BlockEditError] {
   let { x, y, z, id, } = write
+  let pos = @schema.BlockPos(x, y, z)
   if @block.door_pair(id) is Some(pair) {
     guard reset || current == @schema.AIR_ID else { return Err(Door(Occupied)) }
     self.halves[(x, y, z)] = pair
-    if !pair.is_upper {
-      self.track(x, y, z, Door)
-    }
-  } else if @block.lantern_support_face(id) is Some(face) {
-    self.track(x, y, z, Lantern(face))
+  }
+  if @block.attachment(id) is Some(fixture) {
+    self.track(pos, fixture)
   }
   guard !reset && current != id && current != @schema.AIR_ID else { return Ok(()) }
   guard @block.door_pair(current) is None else { return Err(Door(Protected)) }
-  for row in [y + 1, y - 1] {
-    guard chunk.world.contains_y(row) else { continue }
-    guard @level.get_block_id(chunk.chunk_map, chunk.chunk_size, x, row, z)
-      is Some(neighbor) else { return Err(Unloaded) }
-    if row > y && @block.door_pair(neighbor) is Some({ is_upper: false, .. }) {
-      self.track(x, row, z, Door)
-    } else if @block.lantern_support_face(neighbor) is Some(face) &&
-      Attachment::Lantern(face).support_y(row) == y {
-      self.track(x, row, z, Lantern(face))
-    }
-  }
+  chunk.each_attachment(pos, (neighbor, _, fixture) => self.track(neighbor, fixture))
   Ok(())
 }
 
@@ -106,10 +105,10 @@ fn StructureWrites::resolve(
     if self.supports.contains(key) {
       self.supports[key] = Some(id)
     }
-    // A region edit may also remove or reorient the lantern itself.
-    if @block.lantern_support_face(id) is Some(face) {
-      self.attachments[key] = Lantern(face)
-    } else if self.attachments.get(key) is Some(Lantern(_)) {
+    // A region edit may also remove or reorient the fixture itself.
+    if @block.attachment(id) is Some(fixture) {
+      self.attachments[key] = fixture
+    } else {
       self.attachments.remove(key)
     }
     if self.halves.get(key) is Some(pair) {
@@ -126,8 +125,8 @@ fn StructureWrites::resolve(
     }
   }
   for key, fixture in self.attachments {
-    let (x, row, z) = key
-    let y = fixture.support_y(row)
+    let (fx, fy, fz) = key
+    let { x, y, z } = fixture.support(@schema.BlockPos(fx, fy, fz))
     let support = match self.supports[(x, y, z)] {
       Some(id) => id
       None => {
@@ -135,7 +134,7 @@ fn StructureWrites::resolve(
         // containers, which must be present in the incoming writes.
         guard chunk.world.contains_y(y) &&
           (!reset || y == @level.design_surface_height()) else {
-          return Err(fixture.unsupported())
+          return Err(unsupported(fixture))
         }
         guard @level.get_block_id(chunk.chunk_map, chunk.chunk_size, x, y, z)
           is Some(id) else {
@@ -144,12 +143,8 @@ fn StructureWrites::resolve(
         id
       }
     }
-    let face = match fixture {
-      Door => @geometry.FaceName::PosY
-      Lantern(face) => face
-    }
-    guard @block.has_full_horizontal_face(support, face) else {
-      return Err(fixture.unsupported())
+    guard @block.has_full_face(support, fixture.face()) else {
+      return Err(unsupported(fixture))
     }
   }
   Ok(())
