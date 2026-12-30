@@ -74,13 +74,9 @@ fn vertical_slab_face_box(
 /// The slab sits against the face that was hit: a +X hit occupies the -X half
 /// and so on. Top/bottom placements use the closest edge, preferring X on ties.
 pub fn VerticalSlab::state_from_placement(
-  block : Array[Int32],
-  prev : Array[Int32],
+  face : @shape.FaceName,
   click : (Float, Float, Float),
 ) -> UInt32 {
-  guard @shape.FaceName::from_adjacent_blocks(block, prev) is Some(face) else {
-    0
-  }
   match face {
     @shape.FaceName::PosX => 0
     @shape.FaceName::NegX => 1

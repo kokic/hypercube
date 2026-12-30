@@ -11,18 +11,6 @@ pub fn Log::unique_name(base : String, state : UInt32) -> String {
 }
 
 ///|
-/// Infer log placement state (axis) from the target block and previous hit.
-/// 0 => Y, 1 => X, 2 => Z
-pub fn Log::log_state_from_placement(
-  block : Array[Int32],
-  prev : Array[Int32],
-) -> UInt32 {
-  @shape.FaceName::from_adjacent_blocks(block, prev)
-  .map(face => @shape.FaceName::axis_index(face).reinterpret_as_uint())
-  .unwrap_or(0)
-}
-
-///|
 /// 0 => Y, 1 => X, 2 => Z
 pub fn Log::axis_from_state(state : UInt32) -> Int32 {
   match state.reinterpret_as_int() {

@@ -34,23 +34,10 @@ pub fn BlockInteraction::new(
 ///|
 fn BlockInteraction::block_at(
   self : BlockInteraction,
-  wx : Int32,
-  wy : Int32,
-  wz : Int32,
+  pos : @schema.BlockPos,
 ) -> UInt32? {
-  guard self.world.contains_y(wy) else { None }
-  get_block_id(self.chunk_map, self.size, wx, wy, wz)
-}
-
-///|
-fn BlockInteraction::set_block(
-  self : BlockInteraction,
-  wx : Int32,
-  wy : Int32,
-  wz : Int32,
-  id : UInt32,
-) -> Array[String] {
-  self.set_block_id(wx, wy, wz, id).unwrap_or([])
+  guard self.world.contains_y(pos.y) else { None }
+  get_block_id(self.chunk_map, self.size, pos.x, pos.y, pos.z)
 }
 
 ///|
@@ -62,16 +49,6 @@ pub fn BlockInteraction::fits(
   z : Int32,
 ) -> Bool {
   @block.can_place_block(id, self.player_pos, self.entity_height, self.entity_radius, x, y, z)
-}
-
-///|
-fn BlockInteraction::is_air_at(
-  self : BlockInteraction,
-  wx : Int32,
-  wy : Int32,
-  wz : Int32,
-) -> Bool {
-  self.block_at(wx, wy, wz).map_or(false, id => id == @schema.AIR_ID)
 }
 
 ///|

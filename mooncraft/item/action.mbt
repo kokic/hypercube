@@ -23,23 +23,18 @@ pub fn BlockSelector::matches(
 ///|
 pub enum UseOnAction {
   None
-  EmptyHand(wx~ : Int32, wy~ : Int32, wz~ : Int32, face~ : @shape.FaceName)
+  EmptyHand(@schema.BlockPos, @shape.FaceName)
   ReplaceBlock(
-    wx~ : Int32,
-    wy~ : Int32,
-    wz~ : Int32,
+    pos~ : @schema.BlockPos,
     expected~ : BlockSelector,
     block~ : @schema.UniqueID,
     held_item~ : @schema.UniqueID?,
     require_above_air~ : Bool,
   )
   PlaceBlock(
-    target_wx~ : Int32,
-    target_wy~ : Int32,
-    target_wz~ : Int32,
+    target~ : @schema.BlockPos,
     face~ : @shape.FaceName,
     name~ : @schema.UniqueID,
-    require_air~ : Bool,
     click~ : (Float, Float, Float),
   )
   Batch(Array[UseOnAction])
@@ -47,7 +42,6 @@ pub enum UseOnAction {
 
 ///|
 pub enum UseAction {
-  None
-  BreakBlock(wx~ : Int32, wy~ : Int32, wz~ : Int32)
+  BreakBlock(@schema.BlockPos)
   Batch(Array[UseAction])
 }

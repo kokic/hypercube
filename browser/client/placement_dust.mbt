@@ -3,17 +3,20 @@ fn GameRuntime::emit_placement_dust(
   self : GameRuntime,
   added : @schema.InternalID,
   pos : @schema.BlockPos,
-  normal : (Int32, Int32, Int32),
+  face : @shape.FaceName,
   merged~ : Bool,
 ) -> Unit {
   guard @block.lookup_by_internal_id(added) is Some(block) else { return }
   let boxes = block.collision_boxes()
   guard !boxes.is_empty() else { return }
   let sample = self.debris_sampler(block, pos.x, pos.z)
-  let (axis, sign) = match normal {
-    (x, 0, 0) => (0, x.to_double())
-    (0, y, 0) => (1, y.to_double())
-    (_, _, z) => (2, z.to_double())
+  let (axis, sign) = match face {
+    PosX => (0, 1.0)
+    NegX => (0, -1.0)
+    PosY => (1, 1.0)
+    NegY => (1, -1.0)
+    PosZ => (2, 1.0)
+    NegZ => (2, -1.0)
   }
   // One pair skims along the sides to clear the silhouette when viewed head-on.
   let skim_pair = debris_random.int(limit=2)

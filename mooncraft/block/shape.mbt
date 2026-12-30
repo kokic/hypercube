@@ -34,17 +34,6 @@ pub(all) enum RaycastMode {
 }
 
 ///|
-pub type PlacementState = (
-  UInt32,
-  Array[Int32],
-  Array[Int32],
-  Array[Double],
-  (Float, Float, Float),
-) -> UInt32
-
-///|
-/// All behavior a block family contributes outside of its registry metadata.
-/// Keep a new family's render, collision, targeting, and placement rules here.
 pub(all) struct BlockProfile {
   model : @shape.Model
   collision_boxes : (UInt32) -> Array[@shape.Box]
@@ -52,7 +41,6 @@ pub(all) struct BlockProfile {
   outline_boxes : (UInt32) -> Array[@shape.Box]
   selectable : Bool
   raycast_mode : RaycastMode
-  placement_state : PlacementState
 }
 
 ///|

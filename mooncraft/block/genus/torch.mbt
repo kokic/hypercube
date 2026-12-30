@@ -24,17 +24,6 @@ pub fn Torch::state_from_face(face : @shape.FaceName) -> UInt32 {
 }
 
 ///|
-/// Infer torch placement state from the target block and the previous hit.
-pub fn Torch::torch_state_from_placement(
-  block : Array[Int32],
-  prev : Array[Int32],
-) -> UInt32 {
-  @shape.FaceName::from_adjacent_blocks(block, prev)
-  .map(Torch::state_from_face)
-  .unwrap_or(0)
-}
-
-///|
 /// Due to the size (X / Z) of the torch model, this value is at least 2
 const TORCH_BOUNDS_SIZE : Float = 3.0F
 

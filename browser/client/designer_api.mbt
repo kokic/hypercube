@@ -160,16 +160,15 @@ fn GameRuntime::open_blueprint(
       self.player_camera(),
       distance=BLUEPRINT_PLACEMENT_DISTANCE,
     )
-    is Some(hit) &&
-    !hit.prev.is_null() else {
+    is Some(hit) else {
     Err("No block in sight for placement")
   }
-  let target : Array[Int32] = hit.prev.cast_to()
+  let target = hit.face.neighbor(hit.block)
   self.load_blueprint_into_world(
     text,
-    target[0],
-    target[1],
-    target[2],
+    target.x,
+    target.y,
+    target.z,
     rotation~,
     mirror~,
   ).map(_ => "Opened blueprint")

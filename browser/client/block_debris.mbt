@@ -64,16 +64,15 @@ fn GameRuntime::emit_mining_chips(
   hit : @level.RaycastResult,
 ) -> Unit {
   let pos = hit.block
-  guard @block.lookup_by_internal_id(hit.internal_id) is Some(block) &&
-    @shape.FaceName::from_adjacent_blocks(pos, hit.prev.cast_to()) is Some(face) else {
+  guard @block.lookup_by_internal_id(hit.internal_id) is Some(block) else {
     return
   }
-  let sample = self.debris_sampler(block, pos[0], pos[2])
-  let (nx, ny, nz) = face.normal()
+  let sample = self.debris_sampler(block, pos.x, pos.z)
+  let (nx, ny, nz) = hit.face.normal()
   let (u, v, w) = hit.click
-  let x = pos[0].to_double() + u.to_double() + nx.to_double() * 0.035
-  let y = pos[1].to_double() + v.to_double() + ny.to_double() * 0.035
-  let z = pos[2].to_double() + w.to_double() + nz.to_double() * 0.035
+  let x = pos.x.to_double() + u.to_double() + nx.to_double() * 0.035
+  let y = pos.y.to_double() + v.to_double() + ny.to_double() * 0.035
+  let z = pos.z.to_double() + w.to_double() + nz.to_double() * 0.035
   let gravity = 14.0
   for _ in 0..<4 {
     let kick = 1.35 + debris_random.double() * 0.6

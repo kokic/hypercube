@@ -14,12 +14,9 @@ fn filled_bucket(liquid : @schema.UniqueID) -> Item {
   let name = filled_bucket_name(liquid)
   let profile : ItemProfile = {
     ..generic_profile,
-    use_on_action: (_stack, x, y, z, face, _click) => {
-      let (dx, dy, dz) = face.normal()
+    use_on_action: (pos, face) => {
       ReplaceBlock(
-        wx=x + dx,
-        wy=y + dy,
-        wz=z + dz,
+        pos=face.neighbor(pos),
         expected=Exact(@schema.AIR_NAME),
         block=liquid,
         held_item=Some(EMPTY_BUCKET),
@@ -35,13 +32,11 @@ fn bucket_items() -> Array[Item] {
   let empty = Item::create(EMPTY_BUCKET, "item/" + EMPTY_BUCKET, profile={
     ..generic_profile,
     include_liquid: true,
-    use_on_action: (_stack, x, y, z, _face, _click) => {
+    use_on_action: (pos, _face) => {
       Batch(
         bucket_liquids.map(liquid => {
           ReplaceBlock(
-            wx=x,
-            wy=y,
-            wz=z,
+            pos~,
             expected=Exact(liquid),
             block=@schema.AIR_NAME,
             held_item=Some(filled_bucket_name(liquid)),

@@ -16,7 +16,6 @@ pub fn BlockInteraction::apply_use_action(
   action : @item.UseAction,
 ) -> Array[String] {
   match action {
-    @item.UseAction::None => []
     @item.UseAction::Batch(actions) => {
       let out : Array[String] = []
       for sub in actions {
@@ -26,10 +25,10 @@ pub fn BlockInteraction::apply_use_action(
       }
       out
     }
-    @item.UseAction::BreakBlock(wx~, wy~, wz~) => {
-      guard self.block_at(wx, wy, wz) is Some(id) else { [] }
+    @item.UseAction::BreakBlock(pos) => {
+      guard self.block_at(pos) is Some(id) else { [] }
       guard can_break_block(id) else { [] }
-      self.set_block(wx, wy, wz, @schema.AIR_ID)
+      self.set_block_id(pos, @schema.AIR_ID).unwrap_or([])
     }
   }
 }

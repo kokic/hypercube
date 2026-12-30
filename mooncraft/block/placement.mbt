@@ -1,16 +1,20 @@
 ///|
-pub fn compute_placement_state(
-  internal_id : UInt32,
-  block : Array[Int32],
-  prev : Array[Int32],
-  player_pos~ : Array[Double] = [],
-  click~ : (Float, Float, Float) = (0.0F, 0.0F, 0.0F),
-) -> UInt32 {
-  lookup_by_internal_id(internal_id)
-  .map(def => {
-    (def.profile().placement_state)(def.state, block, prev, player_pos, click)
-  })
-  .unwrap_or(0)
+pub fn Block::placed_id(
+  self : Block,
+  face : @shape.FaceName,
+  pos : @schema.BlockPos,
+  player_pos : Array[Double],
+  click : (Float, Float, Float),
+) -> @schema.InternalID {
+  let state = match self.shape {
+    Slab if self.state != @genus.SLAB_DOUBLE_STATE =>
+      @genus.Slab::state_from_placement(face, click)
+    VerticalSlab if self.state != @genus.VERTICAL_SLAB_DOUBLE_STATE =>
+      @genus.VerticalSlab::state_from_placement(face, click)
+    shape if shape.is_torch() => @genus.Torch::state_from_face(face)
+    _ => self.facing_state(face, pos, player_pos)
+  }
+  self.internal_id(state~)
 }
 
 ///|
@@ -40,12 +44,11 @@ pub fn merge_slab_halves(first_id : UInt32, second_id : UInt32) -> UInt32? {
 
 ///|
 /// Return both the merged voxel and the half added through the clicked face.
-pub fn merge_slab_on_face(
-  held_id : UInt32,
+pub fn Block::merge_slab_on_face(
+  held : Block,
   existing_id : UInt32,
   face : @shape.FaceName,
 ) -> (UInt32, UInt32)? {
-  guard lookup_by_internal_id(held_id) is Some(held) else { None }
   guard lookup_by_internal_id(existing_id) is Some(existing) else { None }
   guard held.id == existing.id && held.slab_double_state() is Some(_) else {
     None

@@ -17,7 +17,8 @@ pub fn ChunkRuntime::set_block(
   wz : Int32,
   id : UInt32,
 ) -> Bool {
-  guard self.block_interaction().set_block_id(wx, wy, wz, id) is Some(keys) else {
+  let pos = @schema.BlockPos(wx, wy, wz)
+  guard self.block_interaction().set_block_id(pos, id) is Some(keys) else {
     false
   }
   if !keys.is_empty() {

@@ -9,65 +9,6 @@ fn no_boxes(_state : UInt32) -> Array[@shape.Box] {
 }
 
 ///|
-fn default_placement_state(
-  state : UInt32,
-  _block : Array[Int32],
-  _prev : Array[Int32],
-  _player_pos : Array[Double],
-  _click : (Float, Float, Float),
-) -> UInt32 {
-  state
-}
-
-///|
-fn torch_placement_state(
-  _state : UInt32,
-  block : Array[Int32],
-  prev : Array[Int32],
-  _player_pos : Array[Double],
-  _click : (Float, Float, Float),
-) -> UInt32 {
-  @genus.Torch::torch_state_from_placement(block, prev)
-}
-
-///|
-fn axis_placement_state(
-  _state : UInt32,
-  block : Array[Int32],
-  prev : Array[Int32],
-  _player_pos : Array[Double],
-  _click : (Float, Float, Float),
-) -> UInt32 {
-  @genus.Log::log_state_from_placement(block, prev)
-}
-
-///|
-fn horizontal_placement_state(
-  state : UInt32,
-  _block : Array[Int32],
-  prev : Array[Int32],
-  player_pos : Array[Double],
-  _click : (Float, Float, Float),
-) -> UInt32 {
-  if prev.length() >= 3 {
-    @genus.HorizontalFacing::state_from_player(player_pos, prev[0], prev[2])
-  } else {
-    state
-  }
-}
-
-///|
-fn six_placement_state(
-  _state : UInt32,
-  block : Array[Int32],
-  prev : Array[Int32],
-  _player_pos : Array[Double],
-  _click : (Float, Float, Float),
-) -> UInt32 {
-  @genus.SixFacing::state_from_hit(block, prev)
-}
-
-///|
 fn torch_boxes(state : UInt32) -> Array[@shape.Box] {
   [@genus.Torch::shape_box_by_state(state)]
 }
@@ -108,32 +49,8 @@ fn slab_boxes(state : UInt32) -> Array[@shape.Box] {
 }
 
 ///|
-fn slab_placement_state(
-  state : UInt32,
-  block : Array[Int32],
-  prev : Array[Int32],
-  _player_pos : Array[Double],
-  click : (Float, Float, Float),
-) -> UInt32 {
-  guard state != @genus.SLAB_DOUBLE_STATE else { state }
-  @genus.Slab::state_from_placement(block, prev, click)
-}
-
-///|
 fn vertical_slab_boxes(state : UInt32) -> Array[@shape.Box] {
   [@genus.VerticalSlab::box(state)]
-}
-
-///|
-fn vertical_slab_placement_state(
-  state : UInt32,
-  block : Array[Int32],
-  prev : Array[Int32],
-  _player_pos : Array[Double],
-  click : (Float, Float, Float),
-) -> UInt32 {
-  guard state != @genus.VERTICAL_SLAB_DOUBLE_STATE else { state }
-  @genus.VerticalSlab::state_from_placement(block, prev, click)
 }
 
 ///|
@@ -144,7 +61,6 @@ let air_profile : BlockProfile = {
   outline_boxes: no_boxes,
   selectable: false,
   raycast_mode: RaycastMode::Skip,
-  placement_state: default_placement_state,
 }
 
 ///|
@@ -155,7 +71,6 @@ let cube_profile : BlockProfile = {
   outline_boxes: full_cube_boxes,
   selectable: true,
   raycast_mode: RaycastMode::Bounds,
-  placement_state: default_placement_state,
 }
 
 ///|
@@ -166,7 +81,6 @@ let grass_path_profile : BlockProfile = {
   outline_boxes: grass_path_boxes,
   selectable: true,
   raycast_mode: RaycastMode::Bounds,
-  placement_state: default_placement_state,
 }
 
 ///|
@@ -177,7 +91,6 @@ let liquid_profile : BlockProfile = {
   outline_boxes: liquid_boxes,
   selectable: false,
   raycast_mode: RaycastMode::LiquidBounds,
-  placement_state: default_placement_state,
 }
 
 ///|
@@ -188,7 +101,6 @@ let cactus_profile : BlockProfile = {
   outline_boxes: cactus_boxes,
   selectable: true,
   raycast_mode: RaycastMode::Bounds,
-  placement_state: default_placement_state,
 }
 
 ///|
@@ -199,7 +111,6 @@ let plant_profile : BlockProfile = {
   outline_boxes: @genus.plant_boxes,
   selectable: true,
   raycast_mode: RaycastMode::Bounds,
-  placement_state: default_placement_state,
 }
 
 ///|
@@ -210,7 +121,6 @@ let slab_profile : BlockProfile = {
   outline_boxes: slab_boxes,
   selectable: true,
   raycast_mode: RaycastMode::Bounds,
-  placement_state: slab_placement_state,
 }
 
 ///|
@@ -221,7 +131,6 @@ let vertical_slab_profile : BlockProfile = {
   outline_boxes: vertical_slab_boxes,
   selectable: true,
   raycast_mode: RaycastMode::Bounds,
-  placement_state: vertical_slab_placement_state,
 }
 
 ///|
@@ -232,7 +141,6 @@ let fence_gate_profile : BlockProfile = {
   outline_boxes: @genus.fence_gate_boxes,
   selectable: true,
   raycast_mode: RaycastMode::Bounds,
-  placement_state: horizontal_placement_state,
 }
 
 ///|
@@ -243,7 +151,6 @@ let door_profile : BlockProfile = {
   outline_boxes: @genus.door_boxes,
   selectable: true,
   raycast_mode: RaycastMode::Bounds,
-  placement_state: horizontal_placement_state,
 }
 
 ///|
@@ -255,7 +162,6 @@ fn torch_profile(model : @shape.Model) -> BlockProfile {
     outline_boxes: torch_boxes,
     selectable: true,
     raycast_mode: RaycastMode::Bounds,
-    placement_state: torch_placement_state,
   }
 }
 
@@ -287,31 +193,16 @@ fn gltf_profile(name : String) -> BlockProfile {
     outline_boxes: boxes,
     selectable: true,
     raycast_mode: RaycastMode::Bounds,
-    placement_state: default_placement_state,
   }
 }
 
 ///|
 fn facing_profile(block : Block) -> BlockProfile {
   match block.facing {
-    Facing::Axis =>
-      {
-        ..cube_profile,
-        model: @genus.log_model,
-        placement_state: axis_placement_state,
-      }
+    Facing::Axis => { ..cube_profile, model: @genus.log_model, }
     Facing::Horizontal =>
-      {
-        ..cube_profile,
-        model: @genus.horizontal_facing_model,
-        placement_state: horizontal_placement_state,
-      }
-    Facing::Six =>
-      {
-        ..cube_profile,
-        model: @genus.six_facing_model,
-        placement_state: six_placement_state,
-      }
+      { ..cube_profile, model: @genus.horizontal_facing_model, }
+    Facing::Six => { ..cube_profile, model: @genus.six_facing_model, }
     Facing::None => cube_profile
   }
 }

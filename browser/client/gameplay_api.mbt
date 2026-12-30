@@ -25,12 +25,8 @@ fn block_outline_view(internal_id : @schema.InternalID) -> BlockOutlineView? {
 }
 
 ///|
-/// Publish stateless block, item, placement, localization, and biome APIs.
+/// Publish stateless block, item, localization, and biome APIs.
 pub fn register_gameplay_api(world : @level.World) -> Unit {
-  @ffi.cast_global_set(
-    "mcTorchStateFromPlacement",
-    @genus.Torch::torch_state_from_placement,
-  )
   @ffi.cast_global_set(
     "mcTorchShapeBoxByState",
     @genus.Torch::shape_box_by_state,
@@ -43,11 +39,6 @@ pub fn register_gameplay_api(world : @level.World) -> Unit {
   @ffi.cast_global_set("mcCanPlaceBlock", @player.can_place_block)
   @ffi.cast_global_set("mcGetBlockShapeDesc", @block.get_shape_desc)
   @ffi.cast_global_set("mcGetBlockOutlineDesc", block_outline_view)
-  @ffi.cast_global_set("mcComputePlacementState", (
-    internal_id : UInt32,
-    block : Array[Int32],
-    previous : Array[Int32],
-  ) => @block.compute_placement_state(internal_id, block, previous))
   @ffi.cast_global_set("mcGetItemDisplayName", @i18n.item_display_name)
   @ffi.cast_global_set("mcGetBiomeName", (wx : Int32, wz : Int32) => {
     @biome.name(world.biome_at(wx, wz))

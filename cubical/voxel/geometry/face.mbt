@@ -68,39 +68,12 @@ pub fn FaceName::axis_index(face : FaceName) -> Int32 {
 }
 
 ///|
-pub fn FaceName::from_hit_delta(
-  dx : Int32,
-  dy : Int32,
-  dz : Int32,
-) -> FaceName? {
-  if dx == -1 {
-    Some(FaceName::PosX)
-  } else if dx == 1 {
-    Some(FaceName::NegX)
-  } else if dy == -1 {
-    Some(FaceName::PosY)
-  } else if dy == 1 {
-    Some(FaceName::NegY)
-  } else if dz == -1 {
-    Some(FaceName::PosZ)
-  } else if dz == 1 {
-    Some(FaceName::NegZ)
-  } else {
-    None
-  }
-}
-
-///|
-pub fn FaceName::from_adjacent_blocks(
-  block : Array[Int32],
-  prev : Array[Int32],
-) -> FaceName? {
-  guard block.length() >= 3 && prev.length() >= 3 else { None }
-  FaceName::from_hit_delta(
-    block[0] - prev[0],
-    block[1] - prev[1],
-    block[2] - prev[2],
-  )
+pub fn FaceName::neighbor(
+  self : FaceName,
+  pos : @schema.BlockPos,
+) -> @schema.BlockPos {
+  let (dx, dy, dz) = self.normal()
+  @schema.BlockPos(pos.x + dx, pos.y + dy, pos.z + dz)
 }
 
 ///|

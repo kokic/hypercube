@@ -65,25 +65,24 @@ pub fn is_cactus_at(
 /// Single-cell edits must not split a door or remove its support.
 pub fn BlockInteraction::set_block_id(
   self : BlockInteraction,
-  wx : Int32,
-  wy : Int32,
-  wz : Int32,
-  id : UInt32,
+  pos : @schema.BlockPos,
+  id : @schema.InternalID,
 ) -> Array[String]? {
-  guard self.block_at(wx, wy, wz) is Some(current) else { None }
+  guard self.block_at(pos) is Some(current) else { None }
   if current != id {
     guard @block.door_pair(current) is None && @block.door_pair(id) is None else {
       return None
     }
+    let above = @geometry.FaceName::PosY.neighbor(pos)
     if current != @schema.AIR_ID && !@block.supports_door(id) &&
-      self.world.contains_y(wy + 1) {
-      guard self.block_at(wx, wy + 1, wz) is Some(above) &&
-        !(@block.door_pair(above) is Some({ is_upper: false, .. })) else {
+      self.world.contains_y(above.y) {
+      guard self.block_at(above) is Some(block) &&
+        !(@block.door_pair(block) is Some({ is_upper: false, .. })) else {
         return None
       }
     }
   }
-  self.commit_block_id(wx, wy, wz, id)
+  self.commit_block_id(pos.x, pos.y, pos.z, id)
 }
 
 ///|

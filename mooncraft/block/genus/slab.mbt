@@ -59,13 +59,9 @@ fn slab_face_box(
 /// gets the bottom half, its underside gets the top half, and side faces pick
 /// the half from the click height.
 pub fn Slab::state_from_placement(
-  block : Array[Int32],
-  prev : Array[Int32],
+  face : @shape.FaceName,
   click : (Float, Float, Float),
 ) -> UInt32 {
-  guard @shape.FaceName::from_adjacent_blocks(block, prev) is Some(face) else {
-    0
-  }
   match face {
     @shape.FaceName::PosY => 0
     @shape.FaceName::NegY => 1

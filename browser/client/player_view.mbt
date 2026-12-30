@@ -243,7 +243,7 @@ fn GameRuntime::player_view(
       camera.position[2].floor().to_int(),
     ),
     outline: target.map(hit => OutlineTarget::{
-      pos: FixedArray::from_array(hit.block),
+      pos: [hit.block.x, hit.block.y, hit.block.z],
       internalId: hit.internal_id,
     }),
   }

@@ -1,6 +1,6 @@
 ///|
 priv struct MiningProgress {
-  block : Array[Int32]
+  block : @schema.BlockPos
   id : @schema.InternalID
   progress : Double
 }
@@ -35,7 +35,7 @@ fn GameRuntime::mine_target(
     is Some(seconds) else {
     Held(None)
   }
-  if self.refuse_barrel_edit(hit.block[0], hit.block[1], hit.block[2]) {
+  if self.refuse_barrel_edit(hit.block.x, hit.block.y, hit.block.z) {
     return Released
   }
   // Looking at another face of the same block preserves the work, but

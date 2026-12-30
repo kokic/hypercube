@@ -31,23 +31,10 @@ pub fn ItemStack::from_item(item : Item, count~ : Int32 = 1) -> ItemStack {
 }
 
 ///|
-pub fn Item::use_on(
-  item : Item,
-  stack : ItemStack,
-  x : Int32,
-  y : Int32,
-  z : Int32,
-  face : @shape.FaceName,
-  click : (Float, Float, Float),
-) -> UseOnAction {
-  (item.profile.use_on_action)(stack, x, y, z, face, click)
-}
-
-///|
 pub fn Item::use_action(
   item : Item,
   stack : ItemStack,
-  block : Array[Int32],
+  block : @schema.BlockPos,
 ) -> UseAction {
   (item.profile.use_action)(stack, block)
 }

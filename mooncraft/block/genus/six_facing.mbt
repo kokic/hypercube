@@ -77,17 +77,6 @@ pub fn SixFacing::face_from_state(state : UInt32) -> @shape.FaceName {
 }
 
 ///|
-/// Infer facing from hit data (`block` is target, `prev` is placement position).
-pub fn SixFacing::state_from_hit(
-  block : Array[Int32],
-  prev : Array[Int32],
-) -> UInt32 {
-  @shape.FaceName::from_adjacent_blocks(block, prev)
-  .map(SixFacing::state_from_face)
-  .unwrap_or(0)
-}
-
-///|
 /// Map a rendered world face to source face under six-way orientation.
 /// Source default orientation uses +X as "front".
 fn calc_source_face_for_world_face(

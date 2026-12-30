@@ -96,10 +96,10 @@ fn GameRuntime::apply_use_action(
   action : @item.UseAction,
 ) -> Bool {
   match action {
-    None => false
     Batch(actions) =>
       actions.fold(init=false, (changed, sub) => self.apply_use_action(sub) || changed)
-    BreakBlock(wx~, wy~, wz~) => {
+    BreakBlock(pos) => {
+      let { x: wx, y: wy, z: wz, } = pos
       let map = self.chunk_runtime.chunk_map()
       let size = self.chunk_runtime.chunk_size
       guard @level.get_block_id(map, size, wx, wy, wz) is Some(id) else { false }
@@ -111,12 +111,11 @@ fn GameRuntime::apply_use_action(
       }
       let above = @level.get_block_id(map, size, wx, wy + 1, wz)
       if @block.door_pair(id) is Some(door) {
-        let pos = @schema.BlockPos(wx, wy, wz)
         guard self.chunk_runtime.edit_door(pos, door, Remove) else { return false }
       } else if above.bind(@block.door_pair) is Some(door) && !door.is_upper {
-        let pos = @schema.BlockPos(wx, wy + 1, wz)
+        let lower = @shape.FaceName::PosY.neighbor(pos)
         guard !self.refuse_barrel_edit(wx, wy, wz) &&
-          self.chunk_runtime.edit_door(pos, door, RemoveWithSupport) else {
+          self.chunk_runtime.edit_door(lower, door, RemoveWithSupport) else {
           return false
         }
         if drop is Some(_) && @block.harvest(door.lower) is Some((item, count)) {
@@ -161,7 +160,7 @@ fn GameRuntime::apply_use_on_action(
     if @block.door_pair(id) is Some(door) {
       return self.chunk_runtime.edit_door(pos, door, Install(interaction))
     }
-    guard interaction.set_block_id(pos.x, pos.y, pos.z, id) is Some(keys) &&
+    guard interaction.set_block_id(pos, id) is Some(keys) &&
       !keys.is_empty() else { false }
     self.chunk_runtime.mark_block_changed(pos.x, pos.y, pos.z)
     true
@@ -171,12 +170,7 @@ fn GameRuntime::apply_use_on_action(
     let kind : HandActionKind = match change.result {
       Placed(added~, face~) => {
         ignore(self.player_runtime.take_selected())
-        self.emit_placement_dust(
-          added,
-          pos,
-          face.normal(),
-          merged=added != change.id,
-        )
+        self.emit_placement_dust(added, pos, face, merged=added != change.id)
         Place
       }
       Replaced(held_item=Some(item)) => {
@@ -233,7 +227,7 @@ fn GameRuntime::interact(self : GameRuntime, secondary : Bool) -> Unit {
   let selected = inventory.held_item()
   let target = self.raycast(self.player_camera(), held=selected)
   if target is Some(hit) {
-    let pos = @schema.BlockPos(hit.block[0], hit.block[1], hit.block[2])
+    let pos = hit.block
     match self.barrel_access(inventory, pos) {
       Accessible(barrel) => {
         self.open_barrel = Some(barrel.pos)
@@ -266,10 +260,7 @@ fn GameRuntime::interact(self : GameRuntime, secondary : Bool) -> Unit {
     self.start_hand_action(Eat, inventory)
     return
   }
-  guard target is Some(hit) && !hit.prev.is_null() else {
-    return
-  }
-  let previous : Array[Int32] = hit.prev.cast_to()
-  let action = @item.use_item_on(selected, hit.block, previous, hit.click)
+  guard target is Some(hit) else { return }
+  let action = @item.use_item_on(selected, hit.block, hit.face, hit.click)
   self.apply_use_on_action(action, hit, inventory)
 }

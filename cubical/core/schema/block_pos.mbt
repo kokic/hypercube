@@ -1,5 +1,5 @@
 ///|
-#derive(Debug)
+#derive(Debug, Eq)
 pub struct BlockPos {
   x : Int32
   y : Int32

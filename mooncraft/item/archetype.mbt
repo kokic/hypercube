@@ -13,19 +13,10 @@ pub fn UseTarget::food(self : UseTarget) -> Food? {
 }
 
 ///|
-pub fn shovel_use_on(
-  _stack : ItemStack,
-  x : Int32,
-  y : Int32,
-  z : Int32,
-  face : @shape.FaceName,
-  _click : (Float, Float, Float),
-) -> UseOnAction {
+fn shovel_use_on(pos : @schema.BlockPos, face : @shape.FaceName) -> UseOnAction {
   if face is @shape.FaceName::PosY {
     UseOnAction::ReplaceBlock(
-      wx=x,
-      wy=y,
-      wz=z,
+      pos~,
       expected=AnyOf([
         "grass", "pre-classic.grass", "grass_snow", "classic.grass_snow",
       ]),
