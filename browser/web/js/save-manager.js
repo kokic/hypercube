@@ -270,6 +270,10 @@ function installStyles() {
       line-height: 1.45;
     }
 
+    .mc-save-resource-hint {
+      margin: 0 0 14px;
+    }
+
     .mc-save-actions {
       display: flex;
       gap: 8px;
@@ -300,6 +304,16 @@ function installStyles() {
     }
   `;
   document.head.appendChild(style);
+}
+
+function survivalResourceHint(worldType) {
+  if (worldType === "Flat") {
+    return "Flat has no trees, water or ores. Try Infinite or Finite for Survival.";
+  }
+  if (worldType === "PreClassic") {
+    return "PreClassic has no ores or regular stone. Try Infinite or Finite for more resources.";
+  }
+  return "Explore for trees, water, ores and wildlife.";
 }
 
 function createWorldControls(onCreate) {
@@ -341,11 +355,20 @@ function createWorldControls(onCreate) {
     gameModeSelect.append(option);
   }
 
+  const resourceHint = document.createElement("p");
+  resourceHint.className = "mc-save-meta mc-save-resource-hint";
+  resourceHint.setAttribute("role", "status");
+
   const syncWorldControls = () => {
-    worldHeightInput.hidden = worldTypeSelect.value !== "Infinite";
-    gameModeSelect.hidden = worldTypeSelect.value === "Design";
+    const worldType = worldTypeSelect.value;
+    const isDesign = worldType === "Design";
+    worldHeightInput.hidden = worldType !== "Infinite";
+    gameModeSelect.hidden = isDesign;
+    resourceHint.hidden = isDesign || gameModeSelect.value !== "survival";
+    if (!resourceHint.hidden) resourceHint.textContent = survivalResourceHint(worldType);
   };
   worldTypeSelect.addEventListener("change", syncWorldControls);
+  gameModeSelect.addEventListener("change", syncWorldControls);
   syncWorldControls();
 
   const create = createButton("New Save", "mc-save-new", () => {
@@ -362,7 +385,7 @@ function createWorldControls(onCreate) {
     onCreate({ kind: "new", worldType, height, gameMode: gameModeSelect.value }, create);
   });
   toolbarRight.append(worldTypeSelect, worldHeightInput, gameModeSelect, create);
-  return toolbarRight;
+  return { toolbarRight, resourceHint };
 }
 
 function focusSave({ open, row }) {
@@ -490,7 +513,7 @@ async function createSaveMenu({ onOpen }) {
       if (rows.length) restoreRow(rows[Math.min(index, rows.length - 1)]);
     };
 
-    const toolbarRight = createWorldControls((world, create) => {
+    const { toolbarRight, resourceHint } = createWorldControls((world, create) => {
       void runAction(async () => {
         if (world.kind === "design") {
           await launch(world, () => restoreFocus(() => create.focus()));
@@ -507,7 +530,7 @@ async function createSaveMenu({ onOpen }) {
     toolbar.append(count, toolbarRight);
 
     renderList(focusIndex);
-    content.append(toolbar, list);
+    content.append(toolbar, resourceHint, list);
   };
 
   await render();
