@@ -154,6 +154,16 @@ let fence_profile : BlockProfile = {
 }
 
 ///|
+let pane_profile : BlockProfile = {
+  model: @genus.pane_model,
+  collision_boxes: @genus.pane_boxes,
+  raycast_boxes: @genus.pane_boxes,
+  outline_boxes: @genus.pane_boxes,
+  selectable: true,
+  raycast_mode: RaycastMode::Bounds,
+}
+
+///|
 let fence_gate_profile : BlockProfile = {
   model: @genus.fence_gate_model,
   collision_boxes: @genus.fence_gate_boxes,
@@ -266,6 +276,7 @@ fn profile_by_block(block : Block) -> BlockProfile {
     Shape::VerticalSlab => vertical_slab_profile
     Shape::Stairs => stairs_profile
     Shape::Fence => fence_profile
+    Shape::Pane => pane_profile
     Shape::FenceGate(_) => fence_gate_profile
     Shape::Door(_) => door_profile
     Shape::Ladder(_) => ladder_profile

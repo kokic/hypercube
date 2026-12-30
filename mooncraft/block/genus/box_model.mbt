@@ -30,23 +30,32 @@ fn BoxPart::face_uv(self : BoxPart, face : @shape.FaceName) -> @shape.UvRect {
 }
 
 ///|
+type BoxFaceVisitor = (BoxPart, @shape.FaceGeom, Bool) -> Unit
+
+///|
 fn box_model(variants : Array[Array[BoxPart]]) -> @shape.Model {
-  fn each_face(
-    state : UInt32,
-    visit : (BoxPart, @shape.FaceGeom, Float) -> Unit,
-  ) -> Unit {
-    for part in variants[state.reinterpret_as_int()] {
+  box_surface_model((info, visit) => {
+    for part in variants[info.state.reinterpret_as_int()] {
       for face in @shape.faces {
-        let (nx, ny, nz) = face.normal
-        visit(part, face, part.shade * @util.face_shade_scale(nx, ny, nz))
+        visit(part, face, false)
       }
     }
+  })
+}
+
+///|
+fn box_surface_model(
+  each_face : (@shape.FaceSource, BoxFaceVisitor) -> Unit,
+) -> @shape.Model {
+  fn shade(part : BoxPart, face : @shape.FaceGeom) -> Float {
+    let (nx, ny, nz) = face.normal
+    part.shade * @util.face_shade_scale(nx, ny, nz)
   }
 
   {
     ..default_model,
     emit_mesh: fn(info, bx, by, bz, push_face, _push_face_rev) {
-      each_face(info.state, (part, face, shade) => {
+      each_face(info, (part, face, rotate) => {
         let layer = Float::from_int(face_layer_default(info, part.texture))
         let box = part.box
         let lo = box.min
@@ -57,22 +66,18 @@ fn box_model(variants : Array[Array[BoxPart]]) -> @shape.Model {
           bz.to_int(),
           custom_box=Some(((lo[0], lo[1], lo[2]), (hi[0], hi[1], hi[2]))),
         )
-        push_face(
-          a,
-          b,
-          c,
-          d,
-          face.normal,
-          layer,
-          part.face_uv(face.name),
-          false,
-          shade,
-        )
+        let uv = part.face_uv(face.name)
+        let color = shade(part, face)
+        if rotate {
+          push_face(b, c, d, a, face.normal, layer, uv, false, color)
+        } else {
+          push_face(a, b, c, d, face.normal, layer, uv, false, color)
+        }
       })
       true
     },
     emit_colors: fn(info, push_color) {
-      each_face(info.state, (_, _, shade) => push_color(6, shade))
+      each_face(info, (part, face, _) => push_color(6, shade(part, face)))
       true
     },
   }

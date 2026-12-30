@@ -271,6 +271,14 @@ pub let blocks : Array[Block] = [
     same_block_cull=false,
     opacity=0,
   ),
+  Block::create(
+    "glass_pane",
+    ["glass_pane_top", "glass"],
+    shape=Pane,
+    occlusion_cull=false,
+    opacity=0,
+    alpha_mode=Cutout,
+  ),
 
   // glTF model block (demo): geometry is baked from ./assets/models/zombie.gltf
   // into the chunk mesh. "zombie" packs at its native 64x32 resolution in the

@@ -1,9 +1,4 @@
 ///|
-pub fn HorizontalFacing::rail_bit(self : HorizontalFacing) -> UInt32 {
-  1U << self.state().reinterpret_as_int()
-}
-
-///|
 fn fence_parts(rails : UInt32) -> Array[BoxPart] {
   let parts : Array[BoxPart] = []
   fn part(
@@ -22,8 +17,8 @@ fn fence_parts(rails : UInt32) -> Array[BoxPart] {
   }
 
   part(6, 10, 0, 16, 6, 10)
-  for direction in [HorizontalFacing::PosX, NegX, PosZ, NegZ] {
-    guard (rails & direction.rail_bit()) != 0 else { continue }
+  for direction in horizontal_directions {
+    guard (rails & direction.connection_bit()) != 0 else { continue }
     for bottom in [3.0F, 11.0F] {
       let top = bottom + 3.0F
       match direction {

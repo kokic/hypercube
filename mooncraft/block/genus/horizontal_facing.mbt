@@ -7,6 +7,14 @@ pub(all) enum HorizontalFacing {
 }
 
 ///|
+pub let horizontal_directions : ReadOnlyArray[HorizontalFacing] = [PosX, NegX, PosZ, NegZ]
+
+///|
+pub fn HorizontalFacing::connection_bit(self : HorizontalFacing) -> UInt32 {
+  1U << self.state().reinterpret_as_int()
+}
+
+///|
 pub fn HorizontalFacing::state(self : HorizontalFacing) -> UInt32 {
   match self {
     PosX => 0

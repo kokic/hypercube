@@ -73,14 +73,15 @@ fn build_item_block(
     Six => @genus.SixFacing::state_from_face(PosY)
     _ => definition.state
   }
-  if definition.shape is (Fence | FenceGate(_) | Door(_) | CampCot | Lantern | Stairs) {
+  if definition.is_connected() ||
+    definition.shape is (FenceGate(_) | Door(_) | CampCot | Lantern | Stairs) {
     // Use the centred multi-part model shared by the hotbar and inventory.
     return @ui.build_ui_item_mesh(
       @block.render_registry,
       definition.internal_id(state~),
     )
   }
-  let source = @shape.FaceSource::{ faces: block.faces, state, }
+  let source = @shape.FaceSource::{ faces: block.faces, state, above: None, below: None }
   let model = block.block.model
   let mesh = ItemMeshBuilder::new()
   for face in @shape.faces {

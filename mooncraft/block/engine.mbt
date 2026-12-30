@@ -4,6 +4,7 @@ fn Block::geometry(self : Block) -> @engine.Geometry {
     Air => Empty
     Gltf => Gltf
     Fence => Connected(fence_state)
+    Pane => Connected(pane_state)
     _ => Procedural
   }
 }

@@ -22,6 +22,14 @@ pub fn build_ui_item_mesh(
 ) -> @mesh.MeshData {
   let definition = @block.lookup_by_internal_id(internal_id)
   guard definition is Some(block) && block.door_pair() is Some(door) else {
+    if definition is Some({ shape: Pane, .. }) {
+      // Two end sections form a closed sheet with both thin edges exposed.
+      let data = Array::make(8, @schema.AIR_ID)
+      data[0] = internal_id
+      data[1] = internal_id
+      let mesh = @mesh.build_chunk_mesh(registry, data, b"", 2)
+      return center_item_mesh(mesh, 1, 0.5F, 0.5F, 1)
+    }
     let data = if definition is Some({ shape: Fence, .. }) {
       // A one-cell chunk with padded neighbours along X connects both rails
       // while meshing only the centre post.

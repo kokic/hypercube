@@ -148,14 +148,22 @@ fn PaddedChunk::face_source(
   y : Int32,
   z : Int32,
 ) -> @shape.FaceSource {
-  let state = match render.block.geometry {
-    Connected(resolve) => resolve(face => {
-      let (dx, dy, dz) = face.normal()
-      self.block(x + dx, y + dy, z + dz).internal_id
-    })
-    _ => render.block.state
+  let faces = render.faces
+  guard render.block.geometry is Connected(resolve) else {
+    return { faces, state: render.block.state, above: None, below: None }
   }
-  { faces: render.faces, state, }
+  fn row(height : Int32) -> UInt32 {
+    resolve(face => {
+      let (dx, dy, dz) = face.normal()
+      self.block(x + dx, height + dy, z + dz).internal_id
+    })
+  }
+  fn adjoining(height : Int32) -> UInt32? {
+    guard render.block.inter_cull &&
+      self.block(x, height, z).internal_id == render.internal_id else { None }
+    Some(row(height))
+  }
+  { faces, state: row(y), above: adjoining(y + 1), below: adjoining(y - 1) }
 }
 
 ///|

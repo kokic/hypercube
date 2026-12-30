@@ -111,6 +111,7 @@ fn GameRuntime::load_blueprint_into_world(
       Stairs => "Move clear of the stairs first"
       Door(_) => "Move out of the doorway first"
       Fence | FenceGate(_) => "Move clear of the fence first"
+      Pane => "Move clear of the glass pane first"
       _ => "Move clear of the blueprint first"
     })
     Err(OutsideWorld) if design => Err("Blueprint extends outside the design canvas")

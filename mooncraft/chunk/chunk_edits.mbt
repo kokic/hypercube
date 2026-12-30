@@ -198,18 +198,23 @@ fn ChunkRuntime::mark_block_changed(
 ) -> Unit {
   let { x, y, z, id, } = write
   self.edit_revision += 1
-  for
-    offset in [
-      (0, 0, 0),
-      (-1, 0, 0),
-      (1, 0, 0),
-      (0, -1, 0),
-      (0, 1, 0),
-      (0, 0, -1),
-      (0, 0, 1),
-    ] {
-    let (dx, dy, dz) = offset
-    self.mark_section_by_world(x + dx, y + dy, z + dz)
+  // A stacked connection's cap also depends on the horizontal neighbors of
+  // the next row. Visit each affected section only once.
+  fn crosses(coord : Int32, step : Int32) -> Bool {
+    let next = coord % self.section_size + step
+    next < 0 || next >= self.section_size
+  }
+  for dy in [-1, 0, 1] {
+    guard dy == 0 || crosses(address.y, dy) else { continue }
+    self.mark_section_by_world(x, y + dy, z)
+    for step in [-1, 1] {
+      if crosses(address.x, step) {
+        self.mark_section_by_world(x + step, y + dy, z)
+      }
+      if crosses(address.z, step) {
+        self.mark_section_by_world(x, y + dy, z + step)
+      }
+    }
   }
   if self.streaming.loaded_columns.contains(address.column_key()) {
     self.lighting.dirty_lights[address.chunk_key()] = true

@@ -51,8 +51,8 @@ pub fn BlockInteraction::fits(
 }
 
 ///|
-/// Only cells overlapping the body or one horizontal neighbor can change a
-/// rail inside it. Keep the same bounded footprint even for a large blueprint.
+/// Only cells overlapping the body or one horizontal neighbor can change
+/// collision inside it. Keep this footprint even for a large blueprint.
 pub fn BlockInteraction::near_body(
   self : BlockInteraction,
   x : Int32,
@@ -68,7 +68,7 @@ pub fn BlockInteraction::near_body(
 }
 
 ///|
-/// A new post, gate or wall can extend an existing rail into the player.
+/// A new neighbor can extend an existing fence or pane into the player.
 /// Resolve against the final neighborhood, not the order of the writes.
 pub fn BlockInteraction::obstruction(
   self : BlockInteraction,
@@ -90,7 +90,7 @@ pub fn BlockInteraction::obstruction(
       for z in (p[2] - r).floor().to_int()..<(p[2] + r).ceil().to_int() {
         let pos = @schema.BlockPos(x, y, z)
         guard @block.lookup_by_internal_id(after(pos)) is Some(block) &&
-          (block.shape is Fence || writes.contains((x, y, z))) else { continue }
+          (block.is_connected() || writes.contains((x, y, z))) else { continue }
         let bounds = block.bounds(face => after(face.neighbor(pos)))
         guard bounds.fits(p, self.entity_height, r, x, y, z) else {
           return Some(block.shape)

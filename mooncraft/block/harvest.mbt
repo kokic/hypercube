@@ -95,7 +95,7 @@ fn mining_time(
     "grass_path" | "farmland" | "sand" | "classic.gravel" | "classic.snow" |
     "clay" => Loose
     _ if material is TintedLeaf => Fixed(0.24, Soft)
-    "glass" => Fixed(0.24, Hard)
+    "glass" | "glass_pane" => Fixed(0.24, Hard)
     _ if name.has_suffix("_wool") => Fixed(1.2, Soft)
     "oak_planks" => Wood
     _ if is_log(name) || name == ContainerKind::Barrel.name() => Wood

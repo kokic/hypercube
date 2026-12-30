@@ -2,6 +2,9 @@
 pub(all) struct FaceSource {
   faces : FaceLayerIndices
   state : UInt32
+  /// Resolved states of vertically adjoining copies, for shared cap removal.
+  above : UInt32?
+  below : UInt32?
 }
 
 ///|
