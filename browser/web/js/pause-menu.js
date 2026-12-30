@@ -14,6 +14,7 @@ function ensurePauseMenuStyles() {
       font-family: system-ui, sans-serif;
     }
     .mc-pause-menu[hidden] { display: none; }
+    .mc-pause-menu[inert] { z-index: 9; }
     .mc-pause-panel {
       width: min(360px, 100%);
       box-sizing: border-box;
@@ -75,8 +76,10 @@ function ensurePauseMenuStyles() {
 
 function createPauseMenu({
   parent = document.body,
-  onOpen,
-  onResume,
+  isDead,
+  isChatOpen,
+  onRespawn,
+  onToggle,
   onSaveAndQuit,
   designer = false,
 } = {}) {
@@ -87,13 +90,13 @@ function createPauseMenu({
   host.hidden = true;
   host.setAttribute("role", "dialog");
   host.setAttribute("aria-modal", "true");
-  host.setAttribute("aria-label", "Game menu");
+  host.setAttribute("aria-labelledby", "mc-menu-title");
 
   const panel = document.createElement("section");
   panel.className = "mc-pause-panel";
   const title = document.createElement("h1");
   title.className = "mc-pause-title";
-  title.textContent = "Game Menu";
+  title.id = "mc-menu-title";
   panel.appendChild(title);
 
   const actions = document.createElement("div");
@@ -101,11 +104,9 @@ function createPauseMenu({
   const resumeButton = document.createElement("button");
   resumeButton.className = "mc-pause-action mc-pause-resume";
   resumeButton.type = "button";
-  resumeButton.textContent = "Resume Game";
   const saveQuitButton = document.createElement("button");
   saveQuitButton.className = "mc-pause-action mc-pause-save-quit";
   saveQuitButton.type = "button";
-  saveQuitButton.textContent = designer ? "Exit Designer" : "Save and Quit";
   actions.append(resumeButton, saveQuitButton);
   panel.appendChild(actions);
 
@@ -120,7 +121,14 @@ function createPauseMenu({
   let saving = false;
 
   const render = () => {
-    host.hidden = !open;
+    host.hidden = !open && !isDead();
+    if (host.hidden) return;
+    // Death can occur while typing. Leave chat in front and preserve the draft.
+    host.inert = isChatOpen();
+    title.textContent = open ? "Game Menu" : "You Died";
+    resumeButton.textContent = open ? "Resume Game" : "Respawn";
+    saveQuitButton.hidden = !open;
+    status.hidden = !open;
     resumeButton.disabled = saving;
     saveQuitButton.disabled = saving;
     saveQuitButton.textContent = saving
@@ -128,18 +136,14 @@ function createPauseMenu({
       : designer
         ? "Exit Designer"
         : "Save and Quit";
+    if (!saving && !host.inert && document.hasFocus()) resumeButton.focus();
   };
 
   const setOpen = (next) => {
     if (saving || open === next) return;
     open = next;
     render();
-    if (open) {
-      if (typeof onOpen === "function") onOpen();
-      resumeButton.focus();
-    } else if (typeof onResume === "function") {
-      onResume();
-    }
+    onToggle();
   };
 
   const saveAndQuit = async () => {
@@ -164,12 +168,19 @@ function createPauseMenu({
     setOpen(!open);
   };
 
-  resumeButton.addEventListener("click", () => setOpen(false));
+  resumeButton.addEventListener("keydown", (event) => {
+    if (event.repeat && (event.key === "Enter" || event.code === "Space")) event.preventDefault();
+  });
+  resumeButton.addEventListener("click", () => {
+    if (open) setOpen(false);
+    else if (isDead()) onRespawn();
+  });
   saveQuitButton.addEventListener("click", () => { void saveAndQuit(); });
   window.addEventListener("keydown", onKeyDown, { capture: true });
 
   return {
     isOpen: () => open,
+    sync: render,
     dispose: () => {
       window.removeEventListener("keydown", onKeyDown, { capture: true });
       host.remove();

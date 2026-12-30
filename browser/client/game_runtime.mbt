@@ -14,6 +14,9 @@ fn GameRuntime::tick(
   }
   let fall_speed = -self.player_runtime.velocity_y()
   let player = self.player_runtime.tick(delta)
+  if player.dead && self.player_runtime.inventory_snapshot().inventory_open {
+    ignore(self.player_runtime.set_inventory_open(false))
+  }
   if delta > 0.0 && !self.dropped_items.is_empty() {
     self.dropped_items = self.dropped_items.filter_map(drop => {
       drop.tick(self.player_runtime, delta)

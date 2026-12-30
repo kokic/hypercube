@@ -5,12 +5,10 @@ function createPlayerController({
   canControl,
   sensitivity = 0.0014,
 }) {
-  const readSnapshot = window.mcPlayerSnapshot;
   const setMoveIntent = window.mcSetPlayerMoveIntent;
   const addLookIntent = window.mcAddPlayerLookIntent;
   const stopMining = window.mcStopMining;
-  if (typeof readSnapshot !== "function" ||
-    typeof setMoveIntent !== "function" ||
+  if (typeof setMoveIntent !== "function" ||
     typeof addLookIntent !== "function" ||
     typeof stopMining !== "function") {
     throw new Error("MoonBit player runtime is unavailable");
@@ -44,8 +42,6 @@ function createPlayerController({
     return state;
   };
 
-  syncSnapshot(readSnapshot());
-
   const onKey = (event, isDown) => {
     const key = event.code;
     if (!isDown) {
@@ -57,7 +53,7 @@ function createPlayerController({
       if (key === "Space") lastSpaceUpTime = performance.now();
       return;
     }
-    if (document.pointerLockElement !== canvas || event.repeat || keys.has(key)) return;
+    if (document.pointerLockElement !== canvas || !canControl() || event.repeat || keys.has(key)) return;
     keys.add(key);
     if (key === "KeyW") isRun = performance.now() - lastWUpTime < 300;
     if (key === "Space" && performance.now() - lastSpaceUpTime < 300 &&
@@ -67,7 +63,7 @@ function createPlayerController({
   };
 
   const onMouseMove = (event) => {
-    if (document.pointerLockElement !== canvas) return;
+    if (document.pointerLockElement !== canvas || !canControl()) return;
     addLookIntent(
       event.movementX * sensitivity,
       -event.movementY * sensitivity,
@@ -79,7 +75,7 @@ function createPlayerController({
   };
 
   const onClick = () => {
-    canvas.requestPointerLock();
+    if (canControl()) canvas.requestPointerLock();
   };
 
   const applyIntent = (active = true) => {
@@ -116,6 +112,8 @@ function createPlayerController({
   const releaseInput = () => applyIntent(false);
   const onPointerLockChange = () => {
     if (document.pointerLockElement !== canvas) releaseInput();
+    // A lock requested before the menu appeared may complete afterwards.
+    else if (!canControl()) document.exitPointerLock();
   };
   const onVisibilityChange = () => {
     if (document.hidden) releaseInput();

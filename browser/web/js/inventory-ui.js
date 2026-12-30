@@ -381,7 +381,7 @@ function createInventoryUI({
     });
   };
 
-  const sync = (previous, deathChanged) => {
+  const sync = (previous) => {
     const snapshot = getInventorySnapshot();
     if (!snapshot.inventory_open) {
       if (previous?.inventory_open) host.hidden = true;
@@ -404,7 +404,7 @@ function createInventoryUI({
       stacksChanged = true;
       drawItemSlot(slots[i].canvas, textures, items[i], { alpha: false });
     }
-    if (crafting && (stacksChanged || deathChanged)) syncRecipes();
+    if (crafting && stacksChanged) syncRecipes();
     const selected = snapshot.selected_hotbar_index;
     if (creative) {
       moveCursor(cursor < items.length ? cursor : 0);

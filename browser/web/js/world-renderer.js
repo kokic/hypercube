@@ -165,12 +165,11 @@ async function renderTestChunk({
   const biomeTints = createBiomeTints(gpu, textures);
   const biomeTintState = biomeTints.state;
 
-  const canControl = () => !pauseMenu.isOpen() && !isInventoryOpen() && !chat.isOpen();
+  let currentGameFrame = null;
+  const canUseItems = () => currentGameFrame !== null && !currentGameFrame.player.dead &&
+    !pauseMenu.isOpen() && !chat.isOpen();
+  const canControl = () => canUseItems() && !isInventoryOpen();
   const player = createPlayerController({ canvas, canControl });
-  let currentGameFrame = {
-    player: player.state,
-    inventory: window.mcPlayerInventorySnapshot(),
-  };
   let lastFrameTime = performance.now();
   const getInventorySnapshot = () => currentGameFrame.inventory;
   const getRenderDistance = () => {
@@ -214,12 +213,12 @@ async function renderTestChunk({
     if (!frame?.chunk || !frame?.player || !frame?.inventory) {
       throw new Error("MoonBit game runtime emitted an invalid frame");
     }
-    const previous = getInventorySnapshot();
-    const deathChanged = currentGameFrame.player.dead !== frame.player.dead;
+    const previous = currentGameFrame?.inventory;
+    const deathChanged = currentGameFrame?.player.dead !== frame.player.dead;
     currentGameFrame = frame;
-    player.sync(frame.player);
-    hotbar.syncVitals(frame.player);
+    renderPlayer();
     renderInventory(previous, deathChanged);
+    if (deathChanged) pauseMenu.sync();
     const cx = Math.floor(player.state.position[0] / size);
     const cz = Math.floor(player.state.position[2] / size);
     const renderDistance = getRenderDistance();
@@ -260,21 +259,35 @@ async function renderTestChunk({
     }
   };
 
+  function renderPlayer() {
+    player.sync(currentGameFrame.player);
+    hotbar.syncVitals(currentGameFrame.player);
+  }
+
+  function syncControls() {
+    const active = canControl();
+    crosshair.style.display = active ? "block" : "none";
+    if (!active) {
+      player.applyIntent(false);
+      if (document.pointerLockElement === canvas) document.exitPointerLock();
+    } else if (document.hasFocus()) {
+      canvas.focus();
+      canvas.requestPointerLock();
+    }
+  }
+
+  function syncMenu() {
+    pauseMenu.sync();
+    syncControls();
+  }
+
   const isInventoryOpen = () => getInventorySnapshot().inventory_open;
   const chat = createChatUI({
     parent: document.body,
     bottom: HOTBAR_CLEARANCE,
     canOpen: () => !pauseMenu.isOpen() && !isInventoryOpen(),
-    onOpen: () => {
-      if (document.pointerLockElement) document.exitPointerLock();
-      crosshair.style.display = "none";
-    },
-    onClose: () => {
-      if (isInventoryOpen()) return;
-      crosshair.style.display = "block";
-      canvas.focus();
-      canvas.requestPointerLock();
-    },
+    onOpen: syncMenu,
+    onClose: syncMenu,
     onComplete: window.mcCompleteCommand,
     onSubmit: (text) => {
       if (!text.trimStart().startsWith("/")) return null;
@@ -282,6 +295,9 @@ async function renderTestChunk({
       if (handled) return handled;
       const executeCommand = window.mcExecuteCommand;
       const result = executeCommand(text);
+      // Chat closes before the next tick, including after /kill and /respawn.
+      currentGameFrame.player = window.mcPlayerSnapshot();
+      renderPlayer();
       syncInventorySnapshot(window.mcPlayerInventorySnapshot());
       return {
         success: result?.success === true,
@@ -305,7 +321,7 @@ async function renderTestChunk({
     slotCount: hotbarSize,
     getInventorySnapshot,
     onSelect: selectHotbarIndex,
-    canSelect: () => !pauseMenu.isOpen() && !chat.isOpen(),
+    canSelect: canUseItems,
   });
   hotbar.loadImages().catch((err) => {
     console.error("hotbar load failed", err);
@@ -328,7 +344,7 @@ async function renderTestChunk({
       getInventorySnapshot().selected_hotbar_index, item.name, item.category,
     )),
     onToggle: () => syncInventorySnapshot(window.mcSetPlayerInventoryOpen(!isInventoryOpen())),
-    canToggle: () => !pauseMenu.isOpen() && !chat.isOpen() &&
+    canToggle: () => canUseItems() &&
       (isInventoryOpen() || getInventorySnapshot().game_mode !== "spectator"),
   });
 
@@ -341,31 +357,20 @@ async function renderTestChunk({
   function renderInventory(previous, deathChanged = false) {
     const snapshot = getInventorySnapshot();
     hotbar.sync(previous);
-    inventory.sync(previous, deathChanged);
-    if (previous?.inventory_open !== snapshot.inventory_open) {
-      crosshair.style.display = snapshot.inventory_open || chat.isOpen() ? "none" : "block";
-      if (snapshot.inventory_open) {
-        if (document.pointerLockElement) document.exitPointerLock();
-      } else if (!chat.isOpen()) {
-        canvas.focus();
-        canvas.requestPointerLock();
-      }
-    }
+    inventory.sync(previous);
+    if (deathChanged || previous?.inventory_open !== snapshot.inventory_open) syncControls();
   }
-  renderInventory();
+
   const pauseMenu = createPauseMenu({
     parent: document.body,
     designer,
-    onOpen: () => {
-      player.applyIntent(false);
-      if (document.pointerLockElement === canvas) document.exitPointerLock();
-      crosshair.style.display = "none";
-    },
-    onResume: () => {
-      if (isInventoryOpen() || chat.isOpen()) return;
-      crosshair.style.display = "block";
-      canvas.focus();
-      canvas.requestPointerLock();
+    isDead: () => currentGameFrame.player.dead,
+    isChatOpen: chat.isOpen,
+    onToggle: syncControls,
+    onRespawn: () => {
+      currentGameFrame.player = window.mcRespawnPlayer();
+      renderPlayer();
+      syncMenu();
     },
     onSaveAndQuit: () => {
       if (designer) {
@@ -446,8 +451,7 @@ async function renderTestChunk({
         : "Unknown";
     }
     biomeHudFrame += 1;
-    const status = currentGameFrame.player.dead ? "Dead | /respawn\n" : "";
-    debugHud.textContent = status +
+    debugHud.textContent =
       `X: ${player.state.position[0].toFixed(0)} ` +
       `Y: ${player.state.position[1].toFixed(0)} ` +
       `Z: ${player.state.position[2].toFixed(0)} ` +
@@ -467,7 +471,7 @@ async function renderTestChunk({
     lastFrameTime = now;
     const paused = pauseMenu.isOpen();
     if (!paused) {
-      tickGame(delta, !isInventoryOpen() && !chat.isOpen());
+      tickGame(delta, canControl());
       window.mcUpdateGltfRenderer(gltfEntityRenderer, delta);
       if (typeof window.mcTickEntityRuntime === "function") {
         window.mcTickEntityRuntime(gltfEntityRenderer, delta);
