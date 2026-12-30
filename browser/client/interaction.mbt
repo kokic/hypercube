@@ -94,6 +94,21 @@ fn GameRuntime::player_interaction(self : GameRuntime) -> @level.BlockInteractio
 }
 
 ///|
+fn GameRuntime::spawn_harvest(
+  self : GameRuntime,
+  pos : @schema.BlockPos,
+  drops : ReadOnlyArray[@block.HarvestItem],
+) -> Unit {
+  for i, item in drops {
+    let stack = @player.InventoryStack::new(item.name, item.category, count=item.count)
+    let drop = @player.DroppedItem::spawn(stack, pos.x, pos.y, pos.z)
+    // Distinct stacks at the same centre would rotate on top of each other.
+    let offset = (i.to_double() + 0.5) / drops.length().to_double() - 0.5
+    self.dropped_items.push({ ..drop, x: drop.x + offset })
+  }
+}
+
+///|
 fn GameRuntime::apply_use_action(
   self : GameRuntime,
   action : @item.UseAction,
@@ -107,15 +122,18 @@ fn GameRuntime::apply_use_action(
       let size = self.chunk_runtime.chunk_size
       guard @level.get_block_id(map, size, wx, wy, wz) is Some(id) else { false }
       let survival = self.player_runtime.inventory_snapshot().game_mode == "survival"
-      guard (!survival || @block.harvest(id) is Some(_)) &&
+      let primary = if survival { @block.harvest(id) } else { None }
+      guard (!survival || primary is Some(_)) &&
         !self.refuse_container_edit(wx, wy, wz) else { return false }
       let broken = self.chunk_runtime.break_block(pos, id)
       guard !broken.is_empty() else { return false }
-      if survival {
+      if primary is Some(drops) {
+        self.spawn_harvest(pos, drops)
         for cell in broken {
-          guard @block.harvest(cell.id) is Some((item, count)) else { continue }
-          let stack = @player.InventoryStack::new(item.name, item.category, count~)
-          self.spawn_drop(stack, cell.pos.x, cell.pos.y, cell.pos.z)
+          guard cell.pos != pos && @block.harvest(cell.id) is Some(extra) else {
+            continue
+          }
+          self.spawn_harvest(cell.pos, extra)
         }
       }
       if self.player_runtime.camp_spawn() == Some(pos) {
@@ -155,6 +173,9 @@ fn GameRuntime::apply_use_on_action(
     }
     self.change_block(pos, id)
   })
+  if action is Sow(_) && changes.is_empty() {
+    self.interaction_hint = Some("Sow on open farmland beside water at the same level")
+  }
   for i, change in changes {
     let pos = change.position
     let kind : HandActionKind = match change.result {

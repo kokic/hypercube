@@ -2,6 +2,7 @@
 pub struct HarvestItem {
   name : @schema.UniqueID
   category : @item.Category
+  count : Int32
 }
 
 ///|
@@ -22,8 +23,8 @@ pub fn pick_berries(id : @schema.InternalID) -> BerryPick? {
 
 ///|
 priv struct Harvestable {
-  placed : Block
-  base : Block
+  mining : MiningTime
+  drops : ReadOnlyArray[HarvestItem]
 }
 
 ///|
@@ -31,9 +32,31 @@ fn harvestable(id : @schema.InternalID) -> Harvestable? {
   guard lookup_by_internal_id(id) is Some(placed) && placed.is_selectable() &&
     placed.name != "bedrock" else { None }
   // State zero defines mining time and the default drop for all orientations.
-  guard lookup_by_internal_id(placed.internal_id(state=0)) is Some(base) &&
-    base.category == @item.Block else { None }
-  Some({ placed, base, })
+  guard lookup_by_internal_id(placed.internal_id(state=0)) is Some(base) else {
+    return None
+  }
+  let drops : ReadOnlyArray[HarvestItem] = match placed.shape {
+    Plant(WheatShoot | WheatSprout | WheatHead) =>
+      [{ name: @item.WHEAT_SEEDS, category: @item.Item, count: 1 }]
+    Plant(RipeWheat) => [
+      { name: @item.WHEAT_SEEDS, category: @item.Item, count: 2 },
+      { name: @item.WHEAT, category: @item.Item, count: 1 },
+    ]
+    _ if placed.name == "farmland" =>
+      [{ name: "dirt", category: @item.Block, count: 1 }]
+    _ if placed.name == "fruiting_oak_leaves" =>
+      [{ name: "apple", category: @item.Item, count: 1 }]
+    _ => {
+      guard base.category == @item.Block else { return None }
+      let count = match placed.shape {
+        Slab if placed.state == @genus.SLAB_DOUBLE_STATE => 2
+        VerticalSlab if placed.state == @genus.VERTICAL_SLAB_DOUBLE_STATE => 2
+        _ => 1
+      }
+      [{ name: base.name, category: base.category, count, }]
+    }
+  }
+  Some({ mining: base.mining, drops, })
 }
 
 ///|
@@ -48,7 +71,8 @@ priv enum MiningTime {
 fn mining_time(name : @schema.UniqueID, shape : Shape) -> MiningTime {
   match name {
     "dirt" | "grass" | "pre-classic.grass" | "grass_snow" | "classic.grass_snow" |
-    "grass_path" | "sand" | "classic.gravel" | "classic.snow" | "clay" => Loose
+    "grass_path" | "farmland" | "sand" | "classic.gravel" | "classic.snow" |
+    "clay" => Loose
     "oak_leaves" | "classic.oak_leaves" | "glass" => Fixed(0.24)
     "oak_planks" => Wood
     _ if is_log(name) || name == ContainerKind::Barrel.name() => Wood
@@ -74,12 +98,12 @@ pub fn mining_seconds(
   id : @schema.InternalID,
   held : @item.UseTarget?,
 ) -> Double? {
-  guard harvestable(id) is Some({ base, .. }) else { None }
+  guard harvestable(id) is Some({ mining, .. }) else { None }
   let tool = match held {
     Some(KnownItem(item)) => item.profile.mining_tool
     Some(KnownBlock(_)) | None => None
   }
-  match base.mining {
+  match mining {
     Fixed(seconds) => Some(seconds)
     Loose => Some(if tool is Some(Shovel) { 0.16 } else { 0.56 })
     Wood => Some(if tool is Some(Axe) { 0.4 } else { 1.2 })
@@ -88,16 +112,6 @@ pub fn mining_seconds(
 }
 
 ///|
-pub fn harvest(id : @schema.InternalID) -> (HarvestItem, Int32)? {
-  guard harvestable(id) is Some({ placed: block, base: item }) else { None }
-  if block.name == "fruiting_oak_leaves" {
-    let apple = @item.lookup_by_name("apple").unwrap()
-    return Some(({ name: apple.name, category: apple.category }, 1))
-  }
-  let count = match block.shape {
-    Slab if block.state == @genus.SLAB_DOUBLE_STATE => 2
-    VerticalSlab if block.state == @genus.VERTICAL_SLAB_DOUBLE_STATE => 2
-    _ => 1
-  }
-  Some(({ name: item.name, category: item.category }, count))
+pub fn harvest(id : @schema.InternalID) -> ReadOnlyArray[HarvestItem]? {
+  harvestable(id).map(block => block.drops)
 }
