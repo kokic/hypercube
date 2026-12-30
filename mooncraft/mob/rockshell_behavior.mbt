@@ -25,11 +25,11 @@ pub fn MobRuntime::strike(
   self : MobRuntime,
   target : MeleeTarget,
   damage~ : Int32,
-) -> Unit {
+) -> @player.DroppedItem? {
   let id = target.id
-  guard self.rockshells.residents.get(id) is Some(brain) else { return }
+  guard self.rockshells.residents.get(id) is Some(brain) else { return None }
   let step = match brain.action {
-    Staggered(_, _) => return
+    Staggered(_, _) => return None
     Pursuing(goal) if self.is_moving(id) => Some(goal)
     Pursuing(goal) => {
       brain.perch = goal
@@ -41,13 +41,15 @@ pub fn MobRuntime::strike(
     self.rockshells.residents.remove(id)
     self.retire_wild(id)
     self.rockshells.survey_delay = 20.0
-    return
+    let pos = target.position
+    return Some(@player.DroppedItem::spawn_at(rockshell_loot, pos.x, pos.y, pos.z))
   }
   brain.health -= damage
   brain.action = Staggered(0.32, step)
   self.animation_requests[id] = Once(
     ROCKSHELL_HURT, rockshell_spec().idle_animation,
   )
+  None
 }
 
 ///|

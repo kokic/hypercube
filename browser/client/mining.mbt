@@ -42,7 +42,9 @@ fn GameRuntime::survival_primary(
     if input is Press {
       let damage = @item.melee_damage(inventory.held_item())
       self.start_hand_action(Strike, inventory)
-      self.mob_runtime.strike(target, damage~)
+      if self.mob_runtime.strike(target, damage~) is Some(drop) {
+        self.dropped_items.push(drop)
+      }
     }
     return Released
   }

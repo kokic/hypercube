@@ -49,11 +49,26 @@ pub fn DroppedItem::spawn(
   wy : Int32,
   wz : Int32,
 ) -> DroppedItem {
+  DroppedItem::spawn_at(
+    stack,
+    wx.to_double() + 0.5,
+    wy.to_double() + (1.0 - DROP_SIZE) * 0.5,
+    wz.to_double() + 0.5,
+  )
+}
+
+///|
+pub fn DroppedItem::spawn_at(
+  stack : InventoryStack,
+  x : Double,
+  y : Double,
+  z : Double,
+) -> DroppedItem {
   {
     stack,
-    x: wx.to_double() + 0.5,
-    y: wy.to_double() + (1.0 - DROP_SIZE) * 0.5,
-    z: wz.to_double() + 0.5,
+    x,
+    y,
+    z,
     velocity_y: DROP_INITIAL_VELOCITY_Y,
     throw_yaw: None,
     pickup_delay: DROP_PICKUP_DELAY,

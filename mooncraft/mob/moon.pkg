@@ -6,6 +6,7 @@ import {
   "kokic/mooncraft/level",
   "kokic/mooncraft/chunk",
   "kokic/mooncraft/player",
+  "kokic/mooncraft/item",
   "kokic/cubical/ffi",
   "kokic/mooncraft/block",
   "kokic/mooncraft/entity",

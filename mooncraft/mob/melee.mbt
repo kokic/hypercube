@@ -7,6 +7,7 @@ let rockshell_body : WildlifeBody = { half_width: 0.4, height: 0.7, }
 ///|
 pub struct MeleeTarget {
   priv id : String
+  priv position : @entity.EntityPosition
   distance : Double
 }
 
@@ -59,7 +60,7 @@ pub fn MobRuntime::melee_target(
       closest.map_or(true, hit => distance < hit.distance) else {
       continue
     }
-    closest = Some({ id, distance, })
+    closest = Some({ id, position: pos, distance, })
   }
   closest
 }

@@ -8,6 +8,11 @@ const ROCKSHELL_STRIKE : String = "animation.rockshell.strike"
 const ROCKSHELL_HURT : String = "animation.rockshell.hurt"
 
 ///|
+let rockshell_loot : @player.InventoryStack = @player.InventoryStack::new(
+  @item.ROCKSHELL_PLATE, @item.Item,
+)
+
+///|
 fn rockshell_spec() -> MobSpec {
   {
     model_url: "./assets/models/rockshell.gltf",

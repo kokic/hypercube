@@ -46,6 +46,7 @@ pub let items : Array[Item] = [
     ..generic_profile,
     melee_damage: 2,
   }),
+  Item::create(ROCKSHELL_PLATE, "item/" + ROCKSHELL_PLATE, stackable=true),
 ]
 
 ///|
