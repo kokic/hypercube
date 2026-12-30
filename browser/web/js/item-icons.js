@@ -22,15 +22,12 @@ function setImageSmoothingEnabled(ctx, value) {
   ctx.oImageSmoothingEnabled = value;
 }
 
-function resolveTextureLayer(textures, name) {
-  if (!textures || !textures.textureIndex || !textures.images) {
-    throw new Error("resolveTextureLayer: textures not ready");
+function resolveTextureRect(textures, name) {
+  const rect = textures.rectByIndex[textures.textureIndex.get(name)];
+  if (!rect) {
+    throw new Error(`resolveTextureRect: texture not found: ${name} (have ${textures.rectByIndex.length} textures)`);
   }
-  const index = textures.textureIndex.get(name);
-  if (!Number.isInteger(index) || index < 0 || index >= textures.images.length) {
-    throw new Error(`resolveTextureLayer: texture not found: ${name} (have ${textures.images.length} textures)`);
-  }
-  return index;
+  return rect;
 }
 
 class ItemIconRenderer {
@@ -99,11 +96,10 @@ function drawItemIcon(ctx, textures, item, options = {}) {
   const x = (ctx.canvas.width - size) / 2;
   const y = (ctx.canvas.height - size) / 2 + offsetY * size;
   if (item.kind === "flat") {
-    const layer = resolveTextureLayer(textures, item.texture?.name);
-    const img = textures.images[layer];
+    const rect = resolveTextureRect(textures, item.texture?.name);
     setImageSmoothingEnabled(ctx, false);
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-    ctx.drawImage(img, x, y, size, size);
+    ctx.drawImage(textures.atlas, rect.x, rect.y, rect.w, rect.h, x, y, size, size);
     return;
   }
   const renderer = getRenderer();

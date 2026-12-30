@@ -5,12 +5,17 @@ async function loadImage(url) {
   }
   const blob = await response.blob();
   const img = new Image();
-  await new Promise((resolve, reject) => {
-    img.onload = resolve;
-    img.onerror = reject;
-    img.src = URL.createObjectURL(blob);
-  });
-  return img;
+  const src = URL.createObjectURL(blob);
+  try {
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = reject;
+      img.src = src;
+    });
+    return img;
+  } finally {
+    URL.revokeObjectURL(src);
+  }
 }
 
 export {

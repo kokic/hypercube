@@ -3,6 +3,7 @@ import * as Block from "../mooncraft/block/block.js";
 
 const BLOCK_IMAGE_ROOT = "./assets/images/block";
 const ITEM_IMAGE_ROOT = "./assets/images/item";
+const TEXTURE_BATCH_SIZE = 6;
 
 // Width of the self-edge border padded around each packed tile. The border is
 // filled with the tile's own edge texels so that a seam sampling at the tile
@@ -17,52 +18,57 @@ function resolveTextureUrl(name) {
   return `${BLOCK_IMAGE_ROOT}/${name}.png`;
 }
 
-async function loadBlockTextures() {
-  const texture_names = Block.collectTextureNames();
-  const images = [];
-  const textureIndex = new Map();
-
-  for (const name of texture_names) {
-    const img = await loadImage(resolveTextureUrl(name));
-    textureIndex.set(name, images.length);
-    images.push(img);
+async function loadTiles(names) {
+  const tiles = [];
+  for (let i = 0; i < names.length; i += TEXTURE_BATCH_SIZE) {
+    const batch = names.slice(i, i + TEXTURE_BATCH_SIZE);
+    // Finish this batch before a retry and report failures in MoonBit's layer order.
+    const results = await Promise.allSettled(batch.map(loadPaddedTile));
+    for (const result of results) {
+      if (result.status === "rejected") throw result.reason;
+      tiles.push(result.value);
+    }
   }
+  return tiles;
+}
 
-  // Pack edge-padded tiles so tiles are adjacent (no transparent gap).
-  const padded = images.map(padTile);
-  const { canvas, atlasWidth, atlasHeight, rects } = packTiles(padded);
+async function loadBlockTextures() {
+  const names = Block.collectTextureNames();
+  const { canvas, atlasWidth, atlasHeight, rects } = packTiles(await loadTiles(names));
+  const textureIndex = new Map();
 
   // Per-tile normalized content rects in `textureIndex` order (inset by the
   // self-edge border).
   const pixels = canvas.getContext("2d").getImageData(0, 0, atlasWidth, atlasHeight).data;
   const rgba = new Uint8Array(pixels.buffer);
   const rectByIndex = [];
-  for (let i = 0; i < images.length; i += 1) {
+  for (let i = 0; i < names.length; i += 1) {
+    const name = names[i];
+    textureIndex.set(name, i);
     const r = rects[i];
-    const name = texture_names[i];
-    const first = (r.y + ATLAS_PAD) * atlasWidth + r.x + ATLAS_PAD;
-    window.mcSetHeldSprite(name, rgba, first, atlasWidth, images[i].width, images[i].height, i);
+    const x = r.x + ATLAS_PAD;
+    const y = r.y + ATLAS_PAD;
+    const w = r.w - ATLAS_PAD * 2;
+    const h = r.h - ATLAS_PAD * 2;
+    const first = y * atlasWidth + x;
+    window.mcSetHeldSprite(name, rgba, first, atlasWidth, w, h, i);
     if (!name.startsWith("item/")) {
-      window.mcSetDebrisPalette(name, rgba, first, atlasWidth, images[i].width, images[i].height);
+      window.mcSetDebrisPalette(name, rgba, first, atlasWidth, w, h);
     }
     rectByIndex.push({
-      u0: (r.x + ATLAS_PAD) / atlasWidth,
-      v0: (r.y + ATLAS_PAD) / atlasHeight,
-      u1: (r.x + r.w - ATLAS_PAD) / atlasWidth,
-      v1: (r.y + r.h - ATLAS_PAD) / atlasHeight,
+      x, y, w, h,
+      u0: x / atlasWidth,
+      v0: y / atlasHeight,
+      u1: (x + w) / atlasWidth,
+      v1: (y + h) / atlasHeight,
     });
   }
 
-  const result = {
-    images,
-    textureIndex,
-    atlas: canvas,
-    rectByIndex,
-  };
-  return result;
+  return { textureIndex, atlas: canvas, rectByIndex };
 }
 
-function padTile(img) {
+async function loadPaddedTile(name) {
+  const img = await loadImage(resolveTextureUrl(name));
   const w = img.width;
   const h = img.height;
   const canvas = document.createElement("canvas");
@@ -115,6 +121,7 @@ function packTiles(images) {
   const ctx = canvas.getContext("2d");
   for (const t of tiles) {
     ctx.drawImage(t.img, rects[t.index].x, rects[t.index].y);
+    t.img.width = 0; // Release the padded scratch canvas after copying it.
   }
 
   return { canvas, atlasWidth, atlasHeight, rects };
