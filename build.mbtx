@@ -1,13 +1,16 @@
 ----
 import {
-  "moonbitlang/core/async",
   "moonbitlang/core/async/fs",
   "moonbitlang/core/async/process",
+  "moonbitlang/core/crypto/sha256",
+  "moonbitlang/core/encoding/hex",
   "moonbitlang/core/env",
+  "moonbitlang/core/json",
 }
 ----
 
 let dist = "browser/.dist"
+let asset_manifest = "_build/browser-assets.json"
 
 async fn main {
   guard @fs.exists("moon.work") && @fs.exists("browser/web") else {
@@ -20,7 +23,7 @@ async fn main {
   // Stay on the same filesystem as the live site so publication uses renames.
   let staging = "\{dist}-\{@env.now()}"
   @fs.mkdir(staging)
-  errdefer @fs.remove(staging, recursive=true)
+  defer @fs.remove(staging, recursive=true)
   for path in ["index.html", "favicon.ico", "js", "assets"] {
     copy("browser/web/\{path}", "\{staging}/\{path}")
   }
@@ -68,48 +71,79 @@ async fn copy(source : String, target : String) -> Unit {
   }
 }
 
-async fn publish(staging : String) -> Unit {
-  if !@fs.exists(dist) {
-    return @fs.rename(staging, dist, replace=false)
-  }
-  let previous = "\{staging}.previous"
-  @fs.rename(dist, previous, replace=false)
-  let keep = {
-    errdefer @async.protect_from_cancel(() => @fs.rename(previous, dist, replace=false))
-    let keep = merge(previous, staging, "")
-    @fs.rename(staging, dist, replace=false)
-    keep
-  }
-  if keep {
-    eprintln("Replaced assets or unpublished files retained in \{previous}")
-  } else {
-    @fs.remove(previous, recursive=true) catch {
-      err => eprintln("Published but could not remove \{previous}: \{err}")
-    }
-  }
+fn digest(bytes : Bytes) -> String {
+  @hex.encode(@sha256.sum256(bytes))
 }
 
-// Only assets/ accepts uploads. Keep the backup if any old content would be lost.
-async fn merge(previous : String, staging : String, path : String) -> Bool {
-  let old = previous + path
-  let next = staging + path
-  let asset = path.has_prefix("/assets/")
-  if !@fs.exists(next) {
-    if asset {
-      copy(old, next)
-    }
-    return !asset
+async fn publish(staging : String) -> Unit {
+  let previous : Map[String, String] = if @fs.exists(asset_manifest) {
+    @json.from_json(@json.parse(@fs.read_text(asset_manifest)))
+  } else {
+    Map([])
   }
-  match (@fs.kind(old, follow_symlink=false), @fs.kind(next)) {
-    (Directory, Directory) => {
-      for name in @fs.readdir(old); keep = false {
-        let conflict = merge(previous, staging, "\{path}/\{name}")
-        continue keep || conflict
-      } nobreak {
-        keep
+  let assets : Map[String, String] = Map([])
+  let changes : Array[(String, Bool)] = []
+  // Walk only staged outputs. Files added to the live tree are never moved.
+  async fn prepare(path : String) -> Unit {
+    let source = staging + path
+    let target = dist + path
+    let exists = @fs.exists(target)
+    if @fs.kind(source) is Directory {
+      if exists {
+        guard @fs.kind(target, follow_symlink=false) is Directory else {
+          fail("Not a site directory: \{target}")
+        }
+      } else {
+        @fs.mkdir(target)
+      }
+      for name in @fs.readdir(source) {
+        prepare("\{path}/\{name}")
+      }
+      return
+    }
+    let bytes = @fs.read_binary(source)
+    let asset = path.has_prefix("/assets/")
+    if asset {
+      assets[path] = digest(bytes)
+    }
+    if exists {
+      guard @fs.kind(target, follow_symlink=false) is Regular else {
+        fail("Not a site file: \{target}")
+      }
+      let current = @fs.read_binary(target)
+      if current == bytes {
+        return
+      }
+      // A matching pathname in the upload tree is not proof of ownership.
+      if asset && previous.get(path) != Some(digest(current)) {
+        fail("Unrecognized asset at \{target}; resolve the conflict before rebuilding")
       }
     }
-    (Regular, Regular) => asset && @fs.read_binary(old) != @fs.read_binary(next)
-    _ => true
+    changes.push((path, exists))
+  }
+  prepare("")
+  let manifest = "\{staging}/assets.json"
+  let update_manifest = assets != previous
+  if update_manifest {
+    @fs.write_text(manifest, @json.to_json(assets).stringify())
+  }
+  changes.sort_by_key(change => match change.0 {
+    "/index.html" => 3
+    "/js/app-main.js" => 2
+    path if assets.contains(path) => 0
+    _ => 1
+  })
+  for (path, replace) in changes {
+    let target = dist + path
+    if replace && assets.contains(path) {
+      guard @fs.kind(target, follow_symlink=false) is Regular &&
+        previous.get(path) == Some(digest(@fs.read_binary(target))) else {
+        fail("Asset changed during publication: \{target}")
+      }
+    }
+    @fs.rename(staging + path, target, replace~)
+  }
+  if update_manifest {
+    @fs.rename(manifest, asset_manifest)
   }
 }

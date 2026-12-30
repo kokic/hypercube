@@ -15,9 +15,11 @@ moonx build.mbtx
 ```
 
 The script runs `moon build --release` and stages the native ES modules, HTML
-and assets before replacing `browser/.dist/`. Rebuild after changing any of
-these inputs. Running `moon build --release` alone updates `_build/`, not the
-site.
+and assets outside `browser/.dist/`. It replaces changed files by rename, with
+`index.html` last, without moving the site root or pruning extra files. Static
+browsing can continue. Publication is per file, not a site-wide transaction;
+reload after the build finishes to avoid mixing module versions. Running
+`moon build --release` alone updates `_build/`, not the site.
 
 Serve only `browser/.dist/`, either at `/` or under a path such as `/mooncraft/`.
 Serve `.js` files with a JavaScript MIME type. Modules load separately and their
@@ -36,12 +38,16 @@ on your PATH, then run from the repository root and open `http://localhost:8089/
 npm --prefix browser run serve
 ```
 
-This command allows uploads under `assets/`. Stop the server and finish any
-uploads before rebuilding. The build carries forward extra assets, not old
-modules. If a project asset replaces different content or other files would
-be dropped, the script prints the path of a backup outside the site. Review
-that backup before removing it. For public deployment, build from a clean
-checkout so that local uploads are not included.
+This command allows image uploads under `assets/` without enabling overwrite.
+Keep `OVERWRITE_FILES` unset. Finish uploads before rebuilding and don't run
+concurrent writers or builds. The static server itself need not stop.
+
+The build records project asset hashes in `_build/browser-assets.json`. It
+replaces a differing asset only when the live file matches its last recorded
+hash. If the hash is missing or doesn't match, inspect the reported path and
+move the conflicting file outside the site before retrying.
+For public deployment, build from a clean checkout to exclude local uploads
+and obsolete files.
 
 ### World Type
 
