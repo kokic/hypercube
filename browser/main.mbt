@@ -83,17 +83,32 @@ pub fn launch_new_game(
 }
 
 ///|
+pub struct DecodedSave {
+  summary : @save.SaveSummary
+  try_launch : (UInt32, String, Int32) -> String
+}
+
+///|
+/// The launch callback keeps the parsed world private to MoonBit.
+#export_name("decodeSave")
+pub fn decode_save(text : String) -> DecodedSave? {
+  guard @save.decode_save_payload(text) is Some(save) else { None }
+  Some({
+    summary: save.summary(),
+    try_launch: (seed, kind, height) => try_launch_saved_game(save, seed, kind, height),
+  })
+}
+
+///|
 /// A saved ride needs resident terrain before we can publish the session.
-#export_name("tryLaunchSavedGame")
-pub fn try_launch_saved_game(
+fn try_launch_saved_game(
+  save : @save.SavePayload,
   expected_seed : UInt32,
   expected_type : String,
   expected_height : Int32,
-  text : String,
 ) -> String {
   @client.clear_save_api()
-  guard @save.decode_save_payload(text) is Some(save) &&
-    save.matches_world(expected_seed, expected_type, expected_height) else {
+  guard save.matches_world(expected_seed, expected_type, expected_height) else {
     "invalid-data"
   }
   let { seed, world_type, height, .. } = save.world
@@ -116,13 +131,6 @@ pub fn launch_designer() -> Unit {
   @client.clear_save_api()
   let world = @level.World::new(seed=0U, world_type=Design)
   try! launch_world(world, Design)
-}
-
-///|
-/// The menu reads summaries before a session exists.
-#export_name("decodeSaveSummary")
-pub fn decode_save_summary(text : String) -> @save.SaveSummary? {
-  @save.decode_save_summary(text)
 }
 
 ///|

@@ -6,19 +6,18 @@ import {
   initializeGlobalConstants,
   launchDesigner,
   launchNewGame,
-  tryLaunchSavedGame,
 } from "../mooncraft-browser/mooncraft-browser.js";
 
 initializeGlobalConstants();
 
-function launchPlaySession(slot) {
+function launchPlaySession({ slot, tryLaunch }) {
   if (slot.kind === "new" && slot.seed != null) {
     // Match the UInt32 bit representation used by MoonBit when reopening a save.
     return launchNewGame(slot.seed | 0, slot.worldType, slot.height, slot.gameMode);
   }
   if (slot.kind === "saved") {
     const { seed, world_type, height } = slot.summary;
-    const status = tryLaunchSavedGame(seed, world_type, height, slot.payload);
+    const status = tryLaunch(seed, world_type, height);
     if (status === "no-safe-position") {
       throw new Error(`Could not restore save "${slot.name}": no safe position nearby. The save was not changed.`);
     }
@@ -40,18 +39,19 @@ function loadBlockGltfModels() {
   });
 }
 
-async function bootstrap(slot) {
+async function bootstrap(opened) {
+  const { slot } = opened;
   const isDesigner = slot.kind === "design";
   if (isDesigner) {
     launchDesigner();
-  } else if (!launchPlaySession(slot)) {
+  } else if (!launchPlaySession(opened)) {
     throw new Error(`Could not restore save "${slot.name}": invalid or unsupported world data`);
   }
   const textures = await loadBlockTextures();
   window.mcTextures = textures;
   await loadBlockGltfModels();
   const chunkSize = window.mcChunkSize;
-  const saveWriter = isDesigner ? null : createSaveWriter(slot.id);
+  const saveWriter = isDesigner ? null : createSaveWriter(slot.record);
   let session = null;
   session = await renderTestChunk({
     blockRegistry: window.mcBlocks,
@@ -59,7 +59,9 @@ async function bootstrap(slot) {
     chunkSize,
     designer: isDesigner,
     onSaveAndQuit: async (payload) => {
-      if (saveWriter) await saveWriter.enqueue(payload);
+      if (saveWriter && !await saveWriter.enqueue(payload)) {
+        return "Not saved. This world changed or was deleted in another tab. Closing this tab will lose your unsaved changes.";
+      }
       await showSaveMenu(session);
     },
   });
@@ -67,9 +69,9 @@ async function bootstrap(slot) {
 
 async function showSaveMenu(session) {
   const menu = await createSaveMenu({
-    onOpen: async (slot) => {
+    onOpen: async (opened) => {
       try {
-        await bootstrap(slot);
+        await bootstrap(opened);
       } catch (error) {
         // Startup can fail after MoonBit publishes the encoder but before a
         // renderer exists to dispose it.

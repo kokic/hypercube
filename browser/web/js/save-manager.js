@@ -543,10 +543,10 @@ async function createSaveMenu({ onOpen }) {
 
   const message = document.createElement("p");
   message.setAttribute("role", "alert");
-  const launch = async (slot, onFailure) => {
+  const launch = async (opened, onFailure) => {
     root.remove();
     try {
-      await onOpen(slot);
+      await onOpen(opened);
     } catch (error) {
       document.body.appendChild(root);
       onFailure();
@@ -574,7 +574,7 @@ async function createSaveMenu({ onOpen }) {
     const ok = globalThis.confirm?.(`Delete "${selected.name}"?`) ?? true;
     if (!ok) return;
     void runAction(async () => {
-      await deleteSaveSlot(selected.id);
+      await deleteSaveSlot(selected.record);
       await render(index);
     });
   };
@@ -591,9 +591,9 @@ async function createSaveMenu({ onOpen }) {
     list.className = "mc-save-list";
     const restoreRow = (row) => restoreFocus(() => focusSave(row));
     const openSlot = (index) => runAction(async () => {
-      const slot = await openSaveSlot(slots[index]);
-      await launch(slot, () => {
-        slots[index] = slot;
+      const opened = await openSaveSlot(slots[index].record);
+      await launch(opened, () => {
+        slots[index] = opened.slot;
         renderList(index);
       });
     });
@@ -606,11 +606,11 @@ async function createSaveMenu({ onOpen }) {
     const { toolbarRight, resourceHint } = createWorldControls((world, create) => {
       void runAction(async () => {
         if (world.kind === "design") {
-          await launch(world, () => restoreFocus(() => create.focus()));
+          await launch({ slot: world }, () => restoreFocus(() => create.focus()));
           return;
         }
         const slot = await createSaveSlot(`World ${slots.length + 1}`, world);
-        await launch(slot, () => {
+        await launch({ slot }, () => {
           // Creation already committed: retry Open, not New Save.
           slots.unshift(slot);
           renderList(0);

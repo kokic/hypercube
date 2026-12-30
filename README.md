@@ -57,10 +57,15 @@ and inventory. Design worlds use the blueprint editor instead.
 
 In `browser/main.mbt`, `launchNewGame(seed, worldType, height, gameMode)` takes
 one of the names returned by `getStartingGameModes()` and returns a boolean.
-For an existing save, pass the world metadata from `decodeSaveSummary` and the
-original payload to `tryLaunchSavedGame(seed, worldType, height, saveText)`. It
-returns `"started"`, `"invalid-data"`, or `"no-safe-position"`. Only `"started"`
-allows the caller to attach a save writer.
+For an existing save, `decodeSave(saveText)` returns a summary and a launch
+callback, or no result for invalid data. Pass the seed, world type and height
+from `summary` to `try_launch(seed, worldType, height)` on the same result.
+Only `"started"` allows the caller to attach a save writer; `"invalid-data"`
+and `"no-safe-position"` leave the save untouched.
+
+**Open** reads the latest record. If another tab changes or deletes it during
+play, **Save and Quit** leaves the session open and does not overwrite or
+recreate the world. Unsaved changes in that tab are lost if it is closed.
 
 Supported play-world names:
 

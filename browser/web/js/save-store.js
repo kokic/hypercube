@@ -1,4 +1,4 @@
-import { decodeSaveSummary, getStartingGameModes } from "../mooncraft-browser/mooncraft-browser.js";
+import { decodeSave, getStartingGameModes } from "../mooncraft-browser/mooncraft-browser.js";
 import { isWorldTypeName, normalizeInfiniteWorldHeight } from "../mooncraft/level/level.js";
 
 const DATABASE_NAME = "mooncraft";
@@ -49,8 +49,8 @@ function openDatabase() {
   return databasePromise;
 }
 
-function readSummary(payload) {
-  return typeof payload === "string" && payload.length > 0 ? decodeSaveSummary(payload) : null;
+function readSave(payload) {
+  return typeof payload === "string" && payload.length > 0 ? decodeSave(payload) : null;
 }
 
 function parseNewWorld(record) {
@@ -76,7 +76,7 @@ function parseNewWorld(record) {
 function parseSlot(record) {
   if (typeof record?.id !== "string" || !record.id) return null;
   const slot = {
-    id: record.id,
+    record,
     name: typeof record.name === "string" && record.name ? record.name : "Untitled World",
     createdAt: Number.isFinite(record.createdAt) ? record.createdAt : 0,
   };
@@ -84,12 +84,17 @@ function parseSlot(record) {
   const payload = Object.hasOwn(record, "payload") ? record.payload : undefined;
   if (payload === null) {
     const world = parseNewWorld(record);
-    if (world) return { ...slot, ...world };
+    if (world) return { slot: { ...slot, ...world } };
   } else {
-    const summary = readSummary(payload);
-    if (summary) return { ...slot, kind: "saved", summary, payload };
+    const save = readSave(payload);
+    if (save) {
+      return {
+        slot: { ...slot, kind: "saved", summary: save.summary },
+        tryLaunch: save.try_launch,
+      };
+    }
   }
-  return { ...slot, kind: "unreadable" };
+  return { slot: { ...slot, kind: "unreadable" } };
 }
 
 function makeSaveId() {
@@ -116,8 +121,9 @@ async function runStoreRequest(mode, request) {
 async function listSaveSlots() {
   const records = await runStoreRequest("readonly", (store) => store.getAll());
   return records
-    .map(parseSlot)
-    .filter((slot) => slot !== null)
+    // Do not retain decoded worlds through their launch callbacks in the menu.
+    .map((record) => parseSlot(record)?.slot)
+    .filter((slot) => slot !== undefined)
     .sort((left, right) => slotActivityTime(right) - slotActivityTime(left));
 }
 
@@ -133,9 +139,10 @@ function resolveWorldSeed(seed) {
 
 async function createSaveSlot(name, world) {
   const seed = resolveWorldSeed(world.seed);
-  const slot = { id: makeSaveId(), name, createdAt: Date.now() };
   const record = {
-    ...slot,
+    id: makeSaveId(),
+    name,
+    createdAt: Date.now(),
     newWorldType: world.worldType,
     newWorldHeight: world.worldType === "Infinite" ? world.height : null,
     ...(world.gameMode === getStartingGameModes()[0] ? {} : { newGameMode: world.gameMode }),
@@ -143,11 +150,25 @@ async function createSaveSlot(name, world) {
     payload: null,
   };
   await runStoreRequest("readwrite", (store) => store.add(record));
-  return { ...slot, ...world, seed };
+  return { record, name, createdAt: record.createdAt, ...world, seed };
 }
 
-async function deleteSaveSlot(slotId) {
-  await runStoreRequest("readwrite", (store) => store.delete(slotId));
+// Slot fields are primitives, including the exact serialized world. Neither
+// menu defaults nor a timestamp alone identify the record we actually read.
+function sameRecord(current, expected) {
+  if (!current) return false;
+  const keys = Object.keys(expected);
+  return keys.length === Object.keys(current).length &&
+    keys.every((key) => Object.hasOwn(current, key) && Object.is(current[key], expected[key]));
+}
+
+function deleteSaveSlot(expected) {
+  return updateSaveSlot(expected.id, (store, current) => {
+    if (!sameRecord(current, expected)) {
+      throw new Error("This world changed or was deleted. Reload the save list before deleting.");
+    }
+    store.delete(expected.id);
+  });
 }
 
 async function updateSaveSlot(slotId, update) {
@@ -160,12 +181,8 @@ async function updateSaveSlot(slotId, update) {
     read.onerror = () => reject(read.error);
     read.onsuccess = () => {
       try {
-        const slot = parseSlot(read.result);
-        if (!slot || slot.kind === "unreadable") {
-          throw new Error(`Save slot ${slotId} is missing or unreadable`);
-        }
-        // Queue any put synchronously while this readwrite transaction is active.
-        resolve(update(store, slot, read.result));
+        // Queue any mutation synchronously while this readwrite transaction is active.
+        resolve(update(store, read.result));
       } catch (error) {
         reject(error);
         transaction.abort();
@@ -177,25 +194,33 @@ async function updateSaveSlot(slotId, update) {
 }
 
 function openSaveSlot(selected) {
-  if (selected.kind !== "new" || selected.seed !== null) return selected;
-  return updateSaveSlot(selected.id, (store, slot, record) => {
-    // A different tab may already have initialized or saved this world.
-    if (slot.kind !== "new" || slot.seed !== null) return slot;
+  return updateSaveSlot(selected.id, (store, record) => {
+    if (!record || !Object.is(record.createdAt, selected.createdAt)) {
+      throw new Error("This world was deleted or replaced. Reload the save list.");
+    }
+    const opened = parseSlot(record);
+    if (!opened || opened.slot.kind === "unreadable") {
+      throw new Error("Cannot open this world: invalid or unsupported save data.");
+    }
+    const { slot } = opened;
+    if (slot.kind !== "new" || slot.seed !== null) return opened;
     const seed = resolveWorldSeed(slot.seed);
-    store.put({ ...record, newWorldSeed: seed });
-    return { ...slot, seed };
+    const seeded = { ...record, newWorldSeed: seed };
+    store.put(seeded);
+    return { slot: { ...slot, record: seeded, seed } };
   });
 }
 
-async function writeSavePayload(slotId, payload) {
-  if (!readSummary(payload)) {
+async function writeSavePayload(expected, payload) {
+  if (!readSave(payload)) {
     throw new Error("Refusing to persist an invalid Mooncraft save payload");
   }
-  return updateSaveSlot(slotId, (store, slot) => {
+  return updateSaveSlot(expected.id, (store, current) => {
+    if (!sameRecord(current, expected)) return null;
     const updatedSlot = {
-      id: slot.id,
-      name: slot.name,
-      createdAt: slot.createdAt,
+      id: current.id,
+      name: current.name,
+      createdAt: current.createdAt,
       newWorldType: null,
       newWorldHeight: null,
       payload,
@@ -205,11 +230,16 @@ async function writeSavePayload(slotId, payload) {
   });
 }
 
-function createSaveWriter(slotId) {
+function createSaveWriter(expected) {
   let pending = Promise.resolve();
   return {
     enqueue(payload) {
-      const write = pending.then(() => writeSavePayload(slotId, payload));
+      const write = pending.then(async () => {
+        const committed = await writeSavePayload(expected, payload);
+        if (!committed) return false;
+        expected = committed;
+        return true;
+      });
       pending = write.catch(() => undefined);
       return write;
     },
