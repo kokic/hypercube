@@ -77,14 +77,42 @@ pub fn PlayerRuntime::drop_selected(self : PlayerRuntime) -> DroppedItem? {
 }
 
 ///|
-fn DroppedItem::within_reach(self : DroppedItem, player : PlayerRuntime) -> Bool {
-  let dx = self.x - player.position[0]
-  let dz = self.z - player.position[2]
+fn DroppedItem::within_reach(
+  self : DroppedItem,
+  player : PlayerRuntime,
+  collider : PlayerCollider,
+) -> Bool {
+  let dx = player.position[0] - self.x
+  let dz = player.position[2] - self.z
   let reach = player.entity_radius + 1.0
   let feet = player.position[1]
-  dx * dx + dz * dz <= reach * reach &&
-  self.y + DROP_SIZE >= feet - 0.5 &&
-  self.y <= feet + player.entity_height + 0.5
+  let head = feet + player.entity_height
+  guard dx * dx + dz * dz <= reach * reach &&
+    self.y + DROP_SIZE >= feet - 0.5 && self.y <= head + 0.5 else {
+    false
+  }
+  // Cross at the higher end so a supporting step is not an obstruction.
+  // Outside the player's height, the vertical leg must also clear the floor
+  // or ceiling. Sweep the drop itself, without sliding around corners.
+  fn clear(
+    pos : Array[Double],
+    axis : Int32,
+    delta : Double,
+    lateral : Double,
+  ) -> Bool {
+    let (_, hit) = collider.move_axis(pos, axis, delta, lateral~)
+    hit.map_or(true, contact => contact.time == 1.0)
+  }
+  if self.y < feet {
+    guard clear([self.x, self.y, self.z], 1, feet - self.y, 0.0) else {
+      return false
+    }
+  } else if self.y + DROP_SIZE > head {
+    let top = [player.position[0], head - DROP_SIZE, player.position[2]]
+    guard clear(top, 1, self.y - top[1], 0.0) else { return false }
+  }
+  let across = [self.x, self.y.max(feet), self.z]
+  clear(across, 0, dx, dz) && clear(across, 2, dz, dx)
 }
 
 ///|
@@ -264,7 +292,7 @@ pub fn DroppedItem::tick(
     velocity_y: if hit is Some(_) { 0.0 } else { vy },
     pickup_delay: (self.pickup_delay - delta).max(0.0),
   }
-  guard next.pickup_delay == 0.0 && next.within_reach(player) else {
+  guard next.pickup_delay == 0.0 && next.within_reach(player, collider) else {
     return Some(next)
   }
   guard player.pick_up(next.stack) is Some(stack) else { return None }
