@@ -19,6 +19,10 @@ pub fn register_survival_api(game : GameRuntime) -> Unit {
   })
   @ffi.cast_global_set("mcRespawnPlayer", () => {
     game.close_inventory()
-    game.player_runtime.respawn()
+    let result = game.chunk_runtime.respawn_player(game.player_runtime)
+    game.interaction_hint = Some(match result {
+      Ok(message) | Err(message) => message
+    })
+    game.player_runtime.snapshot()
   })
 }

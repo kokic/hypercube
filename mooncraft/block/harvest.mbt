@@ -63,7 +63,7 @@ fn mining_time(name : @schema.UniqueID, shape : Shape) -> MiningTime {
       match shape {
         Plant(_) | Torch | RedstoneTorch | RedstoneTorchClassic => Fixed(0.16)
         Cactus => Fixed(0.4)
-        Door(_) | FenceGate(_) => Wood
+        Door(_) | FenceGate(_) | CampCot => Wood
         _ => Fixed(1.2)
       }
   }

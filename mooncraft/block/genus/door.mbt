@@ -81,7 +81,7 @@ fn Door::parts(self : Door) -> Array[WoodPart] {
       min: [x0.min(x1), bottom / 16, z0.min(z1)],
       max: [x0.max(x1), top / 16, z0.max(z1)],
     }
-    parts.push({ box, shade, })
+    parts.push({ box, texture: PosX, shade, })
   }
 
   fn panel(start : Float, end : Float, bottom : Float, top : Float) -> Unit {

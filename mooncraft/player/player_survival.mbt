@@ -45,14 +45,13 @@ pub fn PlayerRuntime::kill(self : PlayerRuntime) -> PlayerSnapshot {
 }
 
 ///|
-/// Return to the spawn point with full health and food.
-pub fn PlayerRuntime::respawn(self : PlayerRuntime) -> PlayerSnapshot {
-  self.position = self.spawn_position.copy()
+/// Restore the player only after resolving a safe landing in resident terrain.
+pub fn PlayerRuntime::respawn(self : PlayerRuntime, site : SpawnLanding) -> Unit {
+  self.position = site.position
   self.velocity_y = 0.0
   self.fall_start_y = None
   self.on_ground = false
   self.flying = false
   self.vitals = Vitals::full()
   self.clear_input()
-  self.snapshot()
 }

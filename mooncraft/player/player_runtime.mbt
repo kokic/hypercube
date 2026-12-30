@@ -5,6 +5,7 @@ pub struct PlayerRuntime {
   world_min_y : Int32
   inventory : PlayerInventoryRuntime
   spawn_position : Array[Double]
+  priv mut camp_spawn : @schema.BlockPos?
   mut position : Array[Double]
   mut yaw : Double
   mut pitch : Double
@@ -50,6 +51,7 @@ pub fn PlayerRuntime::new(
     world_min_y,
     inventory,
     spawn_position: position.copy(),
+    camp_spawn: None,
     position,
     yaw,
     pitch: clamp_pitch(pitch),

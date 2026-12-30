@@ -132,6 +132,10 @@ fn GameRuntime::apply_use_action(
         }
         self.chunk_runtime.mark_block_changed(wx, wy, wz)
       }
+      if self.player_runtime.camp_spawn() == Some(pos) {
+        self.player_runtime.set_camp_spawn(None)
+        self.interaction_hint = Some("Cot removed. Respawn reset to world spawn")
+      }
       if drop is Some(stack) {
         self.spawn_drop(stack, wx, wy, wz)
       }
@@ -235,6 +239,26 @@ fn GameRuntime::interact(self : GameRuntime, secondary : Bool) -> Unit {
   let target = self.raycast(self.player_camera(), held=selected)
   if target is Some(hit) {
     let pos = hit.block
+    if inventory.game_mode == "survival" && @block.is_camp_cot(hit.internal_id) {
+      if self.world.world_type() is @level.WorldType::Design {
+        self.interaction_hint = Some("Blueprints can't set respawn points")
+        return
+      }
+      guard @chunk.can_stream_spawn(pos) &&
+        self.player_runtime.camp_landing(self.world, pos) is Some(_) else {
+        self.interaction_hint = Some("No safe space to respawn on this cot")
+        return
+      }
+      self.player_runtime.set_camp_spawn(Some(pos))
+      let rested = self.world.skip_night()
+      self.interaction_hint = if rested {
+        Some("Respawn set. Rested until dawn")
+      } else {
+        Some("Respawn set. Rest at night")
+      }
+      self.start_hand_action(Tool, inventory)
+      return
+    }
     match self.container_access(inventory, pos) {
       Accessible(_) => {
         self.open_container = Some(pos)

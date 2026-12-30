@@ -94,10 +94,7 @@ pub fn execute_command(
       ignore(player.kill())
       Ok("Killed player")
     }
-    Some(Respawn) if tokens.length() == 1 => {
-      ignore(player.respawn())
-      Ok("Respawned")
-    }
+    Some(Respawn) if tokens.length() == 1 => chunk.respawn_player(player)
     Some(Kill | Respawn) | None =>
       Err(Show::to_string(CommandError::UnknownCommand(cmd.to_owned())))
   }

@@ -242,6 +242,12 @@ pub let blocks : Array[Block] = [
     ],
     facing=Horizontal,
   ),
+  ..create_facing_group(
+    "camp_cot",
+    ["cyan_wool", "white_wool", "classic/oak_planks"],
+    facing=Horizontal,
+    shape=CampCot,
+  ),
 
   // glTF model block (demo): geometry is baked from ./assets/models/zombie.gltf
   // into the chunk mesh. "zombie" packs at its native 64x32 resolution in the
@@ -317,8 +323,12 @@ fn create_facing(
   shape~ : Shape = Shape::Cube,
   category~ : @item.Category = @item.Block,
 ) -> Block {
+  let full_cube = shape is Cube
   Block::unsafe_create_with_specified_id(
     variant_name(base, facing, state),
+    occlusion_cull=full_cube,
+    same_block_cull=full_cube,
+    opacity=if full_cube { 15 } else { 0 },
     state~,
     facing~,
     shape~,

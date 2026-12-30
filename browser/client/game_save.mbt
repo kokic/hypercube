@@ -12,6 +12,7 @@ fn GameRuntime::save_snapshot(self : GameRuntime, saved_at : Double) -> String {
     self.player_runtime.pitch(),
     self.player_runtime.velocity_y(),
     self.player_runtime.vitals(),
+    self.player_runtime.camp_spawn(),
     self.player_runtime.inventory_snapshot(),
     self.chunk_runtime.block_deltas(),
     self.mob_runtime.save_entities(),
@@ -35,6 +36,7 @@ fn GameRuntime::load_save(
     vitals=Some(saved_player.vitals()),
     velocity_y=saved_player.velocity_y(),
   )
+  self.player_runtime.set_camp_spawn(saved_player.camp_spawn())
   for delta in payload.block_deltas() {
     self.chunk_runtime.load_block_delta(delta.x, delta.y, delta.z, delta.id)
   }

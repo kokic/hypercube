@@ -1,4 +1,6 @@
 import {
+  "kokic/cubical/core/schema",
+  "kokic/mooncraft/chunk",
   "kokic/mooncraft/level",
   "moonbitlang/core/json",
   "moonbitlang/core/int",

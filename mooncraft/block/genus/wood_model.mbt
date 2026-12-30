@@ -1,6 +1,7 @@
 ///|
 priv struct WoodPart {
   box : @shape.Box
+  texture : @shape.FaceName
   shade : Float
 }
 
@@ -23,12 +24,12 @@ fn wood_uv(box : @shape.Box, face : @shape.FaceName) -> @shape.UvRect {
 fn wood_model(variants : Array[Array[WoodPart]]) -> @shape.Model {
   fn each_face(
     state : UInt32,
-    visit : (@shape.Box, @shape.FaceGeom, Float) -> Unit,
+    visit : (WoodPart, @shape.FaceGeom, Float) -> Unit,
   ) -> Unit {
     for part in variants[state.reinterpret_as_int()] {
       for face in @shape.faces {
         let (nx, ny, nz) = face.normal
-        visit(part.box, face, part.shade * @util.face_shade_scale(nx, ny, nz))
+        visit(part, face, part.shade * @util.face_shade_scale(nx, ny, nz))
       }
     }
   }
@@ -36,8 +37,9 @@ fn wood_model(variants : Array[Array[WoodPart]]) -> @shape.Model {
   {
     ..default_model,
     emit_mesh: fn(info, bx, by, bz, push_face, _push_face_rev) {
-      let layer = Float::from_int(info.faces.pos_x)
-      each_face(info.state, (box, face, shade) => {
+      each_face(info.state, (part, face, shade) => {
+        let layer = Float::from_int(face_layer_default(info, part.texture))
+        let box = part.box
         let lo = box.min
         let hi = box.max
         let (a, b, c, d) = face.corners_at(

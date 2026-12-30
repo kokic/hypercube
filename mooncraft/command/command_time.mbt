@@ -13,7 +13,7 @@ let time_presets : Map[String, Int32] = {
   "day": @level.DAY_TICKS / 24,
   "noon": @level.DAY_TICKS / 4,
   "sunset": @level.DAY_TICKS / 2,
-  "night": @level.DAY_TICKS * 13 / 24,
+  "night": @level.NIGHT_START,
   "midnight": @level.DAY_TICKS * 3 / 4,
 }
 

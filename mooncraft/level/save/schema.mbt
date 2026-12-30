@@ -31,12 +31,21 @@ pub extend SaveWorld with FromJson::{from_json}
 
 ///|
 #derive(Debug, ToJson, FromJson)
+priv struct SavedCampSpawn {
+  x : Int32
+  y : Int32
+  z : Int32
+}
+
+///|
+#derive(Debug, ToJson, FromJson)
 pub struct SavePlayer {
   position : Array[Double]
   yaw : Double
   pitch : Double
   velocity_y : Double
   vitals : @player.Vitals
+  priv camp_spawn : SavedCampSpawn?
 }
 
 ///|
@@ -84,6 +93,7 @@ pub fn SavePayload::new(
   pitch : Double,
   velocity_y : Double,
   vitals : @player.Vitals,
+  camp_spawn : @schema.BlockPos?,
   inventory : @player.PlayerInventorySnapshot,
   block_deltas : Array[@level.BlockDelta],
   entities : Array[@entity.EntitySave],
@@ -103,11 +113,14 @@ pub fn SavePayload::new(
   } else {
     [0.0, 0.0, 0.0]
   }
+  let camp_spawn = camp_spawn.map(pos => SavedCampSpawn::{
+    x: pos.x, y: pos.y, z: pos.z,
+  })
   {
     version: SAVE_SCHEMA_VERSION,
     saved_at,
     world: { seed, world_type, height, day_ticks, },
-    player: { position, yaw, pitch, velocity_y, vitals, },
+    player: { position, yaw, pitch, velocity_y, vitals, camp_spawn, },
     inventory,
     block_deltas,
     entities,
@@ -166,6 +179,11 @@ pub fn SavePlayer::velocity_y(self : SavePlayer) -> Double {
 ///|
 pub fn SavePlayer::vitals(self : SavePlayer) -> @player.Vitals {
   self.vitals
+}
+
+///|
+pub fn SavePlayer::camp_spawn(self : SavePlayer) -> @schema.BlockPos? {
+  self.camp_spawn.map(pos => @schema.BlockPos(pos.x, pos.y, pos.z))
 }
 
 ///|

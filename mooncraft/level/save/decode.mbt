@@ -19,6 +19,12 @@ pub fn decode_save_payload(text : String) -> SavePayload? {
       None
     }
     guard payload.player.position.length() == 3 else { None }
+    if payload.player.camp_spawn() is Some(pos) {
+      guard @chunk.can_stream_spawn(pos) &&
+        world.world_type.can_edit_block(pos.x, pos.y, pos.z, height=world.height) else {
+        return None
+      }
+    }
     fn block_key(x : Int32, y : Int32, z : Int32) -> String {
       "\{x},\{y},\{z}"
     }

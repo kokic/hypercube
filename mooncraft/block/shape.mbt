@@ -8,6 +8,7 @@ pub enum Shape {
   VerticalSlab
   FenceGate(@genus.FenceGate)
   Door(@genus.Door)
+  CampCot
   Liquid
   Cactus
   Torch
@@ -46,6 +47,11 @@ pub(all) struct BlockProfile {
 ///|
 fn Block::profile(block : Block) -> BlockProfile {
   profile_by_block(block)
+}
+
+///|
+pub fn is_camp_cot(id : @schema.InternalID) -> Bool {
+  lookup_by_internal_id(id) is Some({ shape: CampCot, .. })
 }
 
 ///|
