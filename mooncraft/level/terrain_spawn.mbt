@@ -10,18 +10,13 @@ pub fn World::spawn_chunk_xz(self : World) -> (Int32, Int32) {
 }
 
 ///|
-/// Search rings of chunk offsets for a land column whose height is moderate for
-/// this world. The same canonical field lines drive both world types.
+/// Screen the preliminary field first, then check the actual carved top
+/// against world-space landing limits.
 fn World::search_spawn_chunk(
   self : World,
   radius : Int32,
   chunk_step : Int32,
 ) -> (Int32, Int32) {
-  let surface_min = self
-    .terrain_wy_at_field_y((SEA_LEVEL + 3).to_double())
-    .round()
-    .to_int()
-  let surface_max = self.terrain_wy_at_field_y(120.0).round().to_int()
   let top_min = self
     .terrain_wy_at_field_y((SEA_LEVEL + 2).to_double())
     .round()
@@ -43,7 +38,8 @@ fn World::search_spawn_chunk(
           column.surface_biome is @biome.Desert else {
           continue
         }
-        guard column.surface >= surface_min && column.surface < surface_max else {
+        guard column.surface_field_y >= SEA_LEVEL + 3 &&
+          column.surface_field_y < 120 else {
           continue
         }
         let top = carved_surface_y(self, column)

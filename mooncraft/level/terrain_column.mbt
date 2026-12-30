@@ -1,11 +1,10 @@
 ///|
-pub(all) struct TerrainColumn {
+priv struct TerrainColumn {
   wx : Int32
   wz : Int32
   sample : @biome.BiomeSample
-  biome : @biome.Biome
   surface_biome : @biome.Biome
-  plain : Int32
+  surface_field_y : Int32
   surface : Int32
 }
 
@@ -30,11 +29,16 @@ pub fn World::climate_sample(
 fn terrain_column(world : World, wx : Int32, wz : Int32) -> TerrainColumn {
   let sample = world.climate_sample(wx, wz)
   let shape = TerrainShape::from_climate(sample)
-  let surface = preliminary_surface_height(shape, world)
-  let biome = terrain_surface_biome(world, sample, surface)
-  let surface_biome = biome
-  let plain = surface
-  TerrainColumn::{ wx, wz, sample, biome, surface_biome, plain, surface, }
+  let field_y = preliminary_surface_field_y(shape, world)
+  let surface_field_y = field_y.round().to_int()
+  {
+    wx,
+    wz,
+    sample,
+    surface_biome: terrain_surface_biome(sample, surface_field_y),
+    surface_field_y,
+    surface: world.terrain_wy_at_field_y(field_y).round().to_int(),
+  }
 }
 
 ///|

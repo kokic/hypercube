@@ -32,44 +32,32 @@ fn river_channel_weight(sample : @biome.BiomeSample) -> Double {
 }
 
 ///|
-fn preliminary_surface_height(shape : TerrainShape, world : World) -> Int32 {
-  world
-  .terrain_wy_at_field_y(128.0 + shape.offset * 128.0)
-  .round()
-  .to_int()
-  .max(world.min_y() + 5)
-  .min(world.max_y() - 16)
+/// Keep the floor and ceiling margins in world blocks, including in short
+/// Infinite worlds. Round only after choosing field or voxel coordinates.
+fn preliminary_surface_field_y(shape : TerrainShape, world : World) -> Double {
+  (128.0 + shape.offset * 128.0)
+  .max(world.terrain_field_y(world.min_y() + 5))
+  .min(world.terrain_field_y(world.max_y() - 16))
 }
 
 ///|
-/// Classify the climate and preliminary terrain, not the final waterline.
-/// Height thresholds are derived from the canonical field lines so Finite keeps
-/// the same biome layout as Infinite.
+/// Classify the preliminary field, not the carved ground or its waterline.
 fn terrain_surface_biome(
-  world : World,
   sample : @biome.BiomeSample,
-  height : Int32,
+  field_y : Int32,
 ) -> @biome.Biome {
-  let mountain_line = world.terrain_wy_at_field_y(140.0).round().to_int()
-  let windswept_line = world.terrain_wy_at_field_y(95.0).round().to_int()
-  let beach_line = world
-    .terrain_wy_at_field_y((SEA_LEVEL + 3).to_double())
-    .round()
-    .to_int()
-  let sea = world.sea_level()
   match () {
     _ if sample.continental < -0.455 => @biome.DeepOcean
     _ if sample.continental < -0.19 => @biome.Ocean
-    _ if sample.river < 0.045 && height < sea =>
+    _ if sample.river < 0.045 && field_y < SEA_LEVEL =>
       if freezes_surface_water(sample) {
         @biome.FrozenRiver
       } else {
         @biome.River
       }
-    _ if sample.continental < -0.11 && height <= beach_line => @biome.Beach
-    _ if height >= mountain_line => @biome.Mountains
-    _ if height >= windswept_line && sample.erosion < -0.35 =>
-      @biome.WindsweptHills
+    _ if sample.continental < -0.11 && field_y <= SEA_LEVEL + 3 => @biome.Beach
+    _ if field_y >= 140 => @biome.Mountains
+    _ if field_y >= 95 && sample.erosion < -0.35 => @biome.WindsweptHills
     _ if sample.temperature > 0.2 && sample.humidity < 0.1 => @biome.Desert
     _ if sample.humidity > 0.0 => @biome.Forest
     _ => @biome.Plains
