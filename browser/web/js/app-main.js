@@ -6,7 +6,7 @@ import {
   initializeGlobalConstants,
   launchDesigner,
   launchNewGame,
-  launchSavedGame,
+  tryLaunchSavedGame,
 } from "../mooncraft-browser/mooncraft-browser.js";
 
 initializeGlobalConstants();
@@ -26,7 +26,11 @@ function launchPlaySession(slot) {
   }
   if (slot.kind === "saved") {
     const { seed, world_type, height } = slot.summary;
-    return launchSavedGame(seed, world_type, height, slot.payload);
+    const status = tryLaunchSavedGame(seed, world_type, height, slot.payload);
+    if (status === "no-safe-position") {
+      throw new Error(`Could not restore save "${slot.name}": no safe position nearby. The save was not changed.`);
+    }
+    return status === "started";
   }
   return false;
 }

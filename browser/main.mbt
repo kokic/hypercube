@@ -66,30 +66,35 @@ pub fn launch_new_game(
     Some(Infinite as kind) if kind.resolve_height(height) != height => false
     Some(world_type) => {
       let world = @level.World::new(seed~, world_type~, height~)
-      launch_world(world, NewGame(mode))
+      try! launch_world(world, NewGame(mode))
+      true
     }
   }
 }
 
 ///|
 /// A saved ride needs resident terrain before we can publish the session.
-#export_name("launchSavedGame")
-pub fn launch_saved_game(
+#export_name("tryLaunchSavedGame")
+pub fn try_launch_saved_game(
   expected_seed : UInt32,
   expected_type : String,
   expected_height : Int32,
   text : String,
-) -> Bool {
+) -> String {
   @client.clear_save_api()
-  guard @save.decode_save_payload(text) is Some(save) else { false }
-  guard save.matches_world(expected_seed, expected_type, expected_height) else {
-    false
+  guard @save.decode_save_payload(text) is Some(save) &&
+    save.matches_world(expected_seed, expected_type, expected_height) else {
+    "invalid-data"
   }
   let { seed, world_type, height, .. } = save.world
   let world = @level.World::new(
     seed~, world_type~, height~, trace_structures=save.player().is_boating(),
   )
-  launch_world(world, Resume(save))
+  launch_world(world, Resume(save)) catch {
+    InvalidBerth => return "invalid-data"
+    NoSafePosition => return "no-safe-position"
+  }
+  "started"
 }
 
 ///|
@@ -99,7 +104,7 @@ pub fn launch_saved_game(
 pub fn launch_designer() -> Unit {
   @client.clear_save_api()
   let world = @level.World::new(seed=0U, world_type=Design)
-  ignore(launch_world(world, Design))
+  try! launch_world(world, Design)
 }
 
 ///|
@@ -110,7 +115,11 @@ pub fn decode_save_summary(text : String) -> @save.SaveSummary? {
 }
 
 ///|
-fn launch_world(world : @level.World, mode : @client.LaunchMode) -> Bool {
+/// Only Resume restores a player and can raise RestoreError.
+fn launch_world(
+  world : @level.World,
+  mode : @client.LaunchMode,
+) -> Unit raise @player.RestoreError {
   let initial_chunk = world.generate_chunk(0, 0, 0)
   @client.register_runtime_api(world, initial_chunk.tile_map, mode)
 }

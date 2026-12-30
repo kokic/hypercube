@@ -120,6 +120,12 @@ pub fn PlayerRuntime::add_look_intent(
 }
 
 ///|
+pub suberror RestoreError {
+  InvalidBerth
+  NoSafePosition
+}
+
+///|
 pub fn PlayerRuntime::restore(
   self : PlayerRuntime,
   world : @level.World,
@@ -131,7 +137,7 @@ pub fn PlayerRuntime::restore(
   boating~ : Bool,
   filled_air~ : (Int32, Int32, Int32) -> Bool,
   prepare~ : (@schema.BlockPos) -> Bool,
-) -> Bool {
+) -> Unit raise RestoreError {
   self.position = position
   self.yaw = yaw
   self.pitch = clamp_pitch(pitch)
@@ -143,30 +149,27 @@ pub fn PlayerRuntime::restore(
   self.vitals = vitals
   if boating {
     match self.saved_berth(filled_air~) {
-      Invalid => return false
-      Clear => {
-        self.sit_in_skiff()
-        return true
-      }
+      Invalid => raise RestoreError::InvalidBerth
+      Clear => return self.sit_in_skiff()
       BlockedByTerrain =>
         if self.nearby_berth(prepare) is Some(berth) {
           self.position = berth
-          self.sit_in_skiff()
-          return true
+          return self.sit_in_skiff()
         }
     }
   } else {
     self.refresh_posture()
     if vitals.dead || self.inventory.snapshot.game_mode == "spectator" ||
       !self.interaction(world).embedded() {
-      return true
+      return
     }
   }
-  guard self.nearby_landing(world, prepare) is Some(site) else { return false }
+  guard self.nearby_landing(world, prepare) is Some(site) else {
+    raise RestoreError::NoSafePosition
+  }
   self.position = site.position
   self.velocity_y = 0.0
   self.refresh_posture()
-  true
 }
 
 ///|

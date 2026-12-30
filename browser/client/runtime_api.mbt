@@ -11,8 +11,8 @@ pub fn register_runtime_api(
   world : @level.World,
   chunk_data : Array[UInt32],
   mode : LaunchMode,
-) -> Bool {
-  guard GameRuntime::new(world, chunk_data, mode) is Some(game) else { false }
+) -> Unit raise @player.RestoreError {
+  let game = GameRuntime::new(world, chunk_data, mode)
   register_gameplay_api(game)
   register_render_api(game)
   register_world_api(game)
@@ -25,7 +25,6 @@ pub fn register_runtime_api(
   }
   register_command_api(game)
   register_designer_api(game, mode)
-  true
 }
 
 ///|

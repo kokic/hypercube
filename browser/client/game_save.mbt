@@ -23,7 +23,7 @@ fn GameRuntime::save_snapshot(self : GameRuntime, saved_at : Double) -> String? 
 fn GameRuntime::load_save(
   self : GameRuntime,
   payload : @save.SavePayload,
-) -> Bool {
+) -> Unit raise @player.RestoreError {
   self.world.restore_clock(payload.world.clock)
   for delta in payload.block_deltas() {
     self.chunk_runtime.load_block_delta(delta)
@@ -42,7 +42,7 @@ fn GameRuntime::load_save(
   }
   self.chunk_runtime.prepare_collision_columns(pos[0], pos[2], radius)
   let structure_air = self.world.take_structure_air()
-  guard self.player_runtime.restore(
+  self.player_runtime.restore(
     self.world,
     pos,
     saved.yaw(),
@@ -53,9 +53,8 @@ fn GameRuntime::load_save(
     filled_air=(x, y, z) =>
       structure_air(x, y, z) && !self.chunk_runtime.has_block_edit(x, y, z),
     prepare=site => self.chunk_runtime.prepare_landing(self.player_runtime, site),
-  ) else { return false }
+  )
   self.player_runtime.set_camp_spawn(saved.camp_spawn())
   self.mob_runtime.restore_entities(payload.entities())
   self.dropped_items = payload.dropped_items()
-  true
 }

@@ -56,10 +56,11 @@ Choose a terrain type and **Creative** (default) or **Survival** before clicking
 and inventory. Design worlds use the blueprint editor instead.
 
 In `browser/main.mbt`, `launchNewGame(seed, worldType, height, gameMode)` takes
-one of the names returned by `getStartingGameModes()`. For an existing save,
-pass the world metadata from `decodeSaveSummary` and the original payload to
-`launchSavedGame(seed, worldType, height, saveText)`. Both return `false` if
-the session cannot be started.
+one of the names returned by `getStartingGameModes()` and returns a boolean.
+For an existing save, pass the world metadata from `decodeSaveSummary` and the
+original payload to `tryLaunchSavedGame(seed, worldType, height, saveText)`. It
+returns `"started"`, `"invalid-data"`, or `"no-safe-position"`. Only `"started"`
+allows the caller to attach a save writer.
 
 Supported play-world names:
 
