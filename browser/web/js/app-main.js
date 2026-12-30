@@ -11,20 +11,10 @@ import {
 
 initializeGlobalConstants();
 
-function randomWorldSeed() {
-  if (typeof globalThis.crypto?.getRandomValues === "function") {
-    const value = new Uint32Array(1);
-    globalThis.crypto.getRandomValues(value);
-    return value[0];
-  }
-  return Date.now() >>> 0;
-}
-
 function launchPlaySession(slot) {
-  if (slot.kind === "new") {
-    const seed = slot.seed === null ? randomWorldSeed() : slot.seed;
+  if (slot.kind === "new" && slot.seed != null) {
     // Match the UInt32 bit representation used by MoonBit when reopening a save.
-    return launchNewGame(seed | 0, slot.worldType, slot.height, slot.gameMode);
+    return launchNewGame(slot.seed | 0, slot.worldType, slot.height, slot.gameMode);
   }
   if (slot.kind === "saved") {
     const { seed, world_type, height } = slot.summary;

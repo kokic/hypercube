@@ -2,6 +2,7 @@ import {
   createSaveSlot,
   deleteSaveSlot,
   listSaveSlots,
+  openSaveSlot,
   slotActivityTime,
 } from "./save-store.js";
 import { getStartingGameModes, parseWorldSeed } from "../mooncraft-browser/mooncraft-browser.js";
@@ -501,7 +502,7 @@ function renderSaveList(list, slots, onOpen, onDelete) {
     list.append(empty);
   }
   const rows = slots.map((slot, index) =>
-    createSaveRow(slot, () => onOpen(slot, rows[index]), () => onDelete(slot, index))
+    createSaveRow(slot, () => onOpen(index), () => onDelete(slot, index))
   );
   for (const [index, { row, open }] of rows.entries()) {
     open.addEventListener("keydown", (event) => navigateSaves(event, rows, index));
@@ -543,16 +544,13 @@ async function createSaveMenu({ onOpen }) {
   const message = document.createElement("p");
   message.setAttribute("role", "alert");
   const launch = async (slot, onFailure) => {
-    message.remove();
     root.remove();
     try {
       await onOpen(slot);
     } catch (error) {
-      console.error(error);
-      message.textContent = error instanceof Error ? error.message : String(error);
-      root.appendChild(message);
       document.body.appendChild(root);
       onFailure();
+      throw error;
     }
   };
 
@@ -560,10 +558,13 @@ async function createSaveMenu({ onOpen }) {
     if (!root.isConnected || root.inert) return;
     if (focusFrame !== null) cancelAnimationFrame(focusFrame);
     root.inert = true;
+    message.remove();
     try {
       await action();
     } catch (error) {
       console.error("[save-menu] save action failed", error);
+      message.textContent = error instanceof Error ? error.message : String(error);
+      root.appendChild(message);
     } finally {
       root.inert = false;
     }
@@ -589,7 +590,13 @@ async function createSaveMenu({ onOpen }) {
     const list = document.createElement("div");
     list.className = "mc-save-list";
     const restoreRow = (row) => restoreFocus(() => focusSave(row));
-    const openSlot = (slot, row) => runAction(() => launch(slot, () => restoreRow(row)));
+    const openSlot = (index) => runAction(async () => {
+      const slot = await openSaveSlot(slots[index]);
+      await launch(slot, () => {
+        slots[index] = slot;
+        renderList(index);
+      });
+    });
     const renderList = (index) => {
       count.textContent = `${slots.length} save${slots.length === 1 ? "" : "s"}`;
       const rows = renderSaveList(list, slots, openSlot, deleteSlot);

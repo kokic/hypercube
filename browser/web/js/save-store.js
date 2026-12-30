@@ -121,40 +121,78 @@ async function listSaveSlots() {
     .sort((left, right) => slotActivityTime(right) - slotActivityTime(left));
 }
 
+function resolveWorldSeed(seed) {
+  if (seed !== null) return seed;
+  if (typeof globalThis.crypto?.getRandomValues !== "function") {
+    throw new Error("Cannot generate a world seed: crypto.getRandomValues is unavailable.");
+  }
+  const value = new Uint32Array(1);
+  globalThis.crypto.getRandomValues(value);
+  return value[0];
+}
+
 async function createSaveSlot(name, world) {
+  const seed = resolveWorldSeed(world.seed);
   const slot = { id: makeSaveId(), name, createdAt: Date.now() };
   const record = {
     ...slot,
     newWorldType: world.worldType,
     newWorldHeight: world.worldType === "Infinite" ? world.height : null,
     ...(world.gameMode === getStartingGameModes()[0] ? {} : { newGameMode: world.gameMode }),
-    ...(world.seed === null ? {} : { newWorldSeed: world.seed }),
+    newWorldSeed: seed,
     payload: null,
   };
   await runStoreRequest("readwrite", (store) => store.add(record));
-  return { ...slot, ...world };
+  return { ...slot, ...world, seed };
 }
 
 async function deleteSaveSlot(slotId) {
   await runStoreRequest("readwrite", (store) => store.delete(slotId));
 }
 
+async function updateSaveSlot(slotId, update) {
+  const database = await openDatabase();
+  const transaction = database.transaction(SAVE_STORE_NAME, "readwrite");
+  const store = transaction.objectStore(SAVE_STORE_NAME);
+  const completed = transactionResult(transaction);
+  const result = new Promise((resolve, reject) => {
+    const read = store.get(slotId);
+    read.onerror = () => reject(read.error);
+    read.onsuccess = () => {
+      try {
+        const slot = parseSlot(read.result);
+        if (!slot || slot.kind === "unreadable") {
+          throw new Error(`Save slot ${slotId} is missing or unreadable`);
+        }
+        // Queue any put synchronously while this readwrite transaction is active.
+        resolve(update(store, slot, read.result));
+      } catch (error) {
+        reject(error);
+        transaction.abort();
+      }
+    };
+  });
+  const [value] = await Promise.all([result, completed]);
+  return value;
+}
+
+function openSaveSlot(selected) {
+  if (selected.kind !== "new" || selected.seed !== null) return selected;
+  return updateSaveSlot(selected.id, (store, slot, record) => {
+    // A different tab may already have initialized or saved this world.
+    if (slot.kind !== "new" || slot.seed !== null) return slot;
+    const seed = resolveWorldSeed(slot.seed);
+    store.put({ ...record, newWorldSeed: seed });
+    return { ...slot, seed };
+  });
+}
+
 async function writeSavePayload(slotId, payload) {
   if (!readSummary(payload)) {
     throw new Error("Refusing to persist an invalid Mooncraft save payload");
   }
-  const database = await openDatabase();
-  const transaction = database.transaction(SAVE_STORE_NAME, "readwrite");
-  const store = transaction.objectStore(SAVE_STORE_NAME);
-  let updatedSlot = null;
-  const completed = transactionResult(transaction);
-  const readRequest = store.get(slotId);
-  readRequest.onerror = () => transaction.abort();
-  readRequest.onsuccess = () => {
-    // The stored record may have changed since the menu opened.
-    const slot = parseSlot(readRequest.result);
-    if (!slot || slot.kind === "unreadable") return;
-    updatedSlot = {
+  return updateSaveSlot(slotId, (store, slot) => {
+    const updatedSlot = {
       id: slot.id,
       name: slot.name,
       createdAt: slot.createdAt,
@@ -163,12 +201,8 @@ async function writeSavePayload(slotId, payload) {
       payload,
     };
     store.put(updatedSlot);
-  };
-  await completed;
-  if (!updatedSlot) {
-    throw new Error(`Save slot ${slotId} is missing or unreadable`);
-  }
-  return updatedSlot;
+    return updatedSlot;
+  });
 }
 
 function createSaveWriter(slotId) {
@@ -187,5 +221,6 @@ export {
   createSaveWriter,
   deleteSaveSlot,
   listSaveSlots,
+  openSaveSlot,
   slotActivityTime,
 };
