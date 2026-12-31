@@ -54,7 +54,7 @@ fn GameRuntime::can_fish(self : GameRuntime, spot : FishingSpot) -> Bool {
     spot.y - eye[1],
     spot.z - eye[2],
   ]
-  line[1] < 0.0 &&
+  line[1] < 0.0 && self.can_target(eye, spot.block) &&
   @level.raycast_blocks(
     self.chunk_runtime.chunk_map(),
     self.chunk_runtime.chunk_size,
@@ -63,5 +63,6 @@ fn GameRuntime::can_fish(self : GameRuntime, spot : FishingSpot) -> Bool {
     INTERACTION_DISTANCE,
     @schema.AIR_ID,
     true,
-  ) is Some(hit) && hit.block == spot.block && self.fishing_surface(hit)
+    clip_to_loaded=self.world,
+  ) is Hit(hit) && hit.block == spot.block && self.fishing_surface(hit)
 }

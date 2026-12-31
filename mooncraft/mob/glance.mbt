@@ -112,7 +112,7 @@ fn HeadRig::target(
       @schema.AIR_ID,
       false,
     )
-    is None else {
+    is Clear else {
     return None
   }
   let side = -(m[0] * dx + m[2] * dz) / width

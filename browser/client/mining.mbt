@@ -48,8 +48,8 @@ fn GameRuntime::survival_primary(
   input : PrimaryInput,
 ) -> Mining {
   let eye = self.player_camera()
-  let block = self.raycast(eye)
-  if self.mob_runtime.melee_target(eye, block) is Some(target) {
+  let trace = self.aim(eye)
+  if self.mob_runtime.melee_target(eye, trace.obstruction()) is Some(target) {
     // A resident crossing an ongoing dig interrupts it, but only a new
     // press strikes. Holding after a kill must not mine the wall behind it.
     if input is Press {
@@ -59,7 +59,7 @@ fn GameRuntime::survival_primary(
     }
     return Released
   }
-  guard block is Some(hit) &&
+  guard trace is Hit(hit) &&
     @block.mining_seconds(hit.internal_id, inventory.held_item())
     is Some(seconds) else {
     Held(None)

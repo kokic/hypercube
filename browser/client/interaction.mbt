@@ -78,7 +78,8 @@ fn GameRuntime::refresh_inventory_access(
     return None
   }
   guard self.inventory_panel is Container(pos) else { None }
-  guard self.container_access(inventory, pos) is Accessible(contents) else {
+  guard self.can_target(self.player_eye(), pos) &&
+    self.container_access(inventory, pos) is Accessible(contents) else {
     self.close_inventory()
     return None
   }
@@ -168,8 +169,11 @@ fn GameRuntime::change_block(
 ) -> Bool {
   let { x, y, z } = pos
   let chunk = self.chunk_runtime
+  // An empty section needs no mesh. Replacing liquid or merging a slab
+  // next to the hit face, however, edits a second existing block.
   guard @level.get_block_id(chunk.chunk_map(), chunk.chunk_size, x, y, z) is Some(current) &&
-    current != id && !self.refuse_container_edit(x, y, z) else { false }
+    current != id && (current == @schema.AIR_ID || chunk.has_rendered_section(x, y, z)) &&
+    !self.refuse_container_edit(x, y, z) else { false }
   chunk.set_block(x, y, z, id)
 }
 
@@ -182,6 +186,7 @@ fn GameRuntime::apply_use_on_action(
 ) -> Unit {
   let interaction = self.player_runtime.interaction(self.world)
   let changes = interaction.apply_use_on_action(action, (pos, id) => {
+    guard self.in_render_range(self.player_eye(), pos) else { return false }
     if @block.door_pair(id) is Some(door) {
       return self.chunk_runtime.edit_door(pos, door, Install(interaction))
     }
@@ -327,7 +332,7 @@ fn GameRuntime::activate_support(
 fn GameRuntime::advance_placement(self : GameRuntime, delta : Double) -> Unit {
   guard self.player_runtime.repeat_placement(delta) is Some(name) else { return }
   let held = Some(@item.UseTarget::KnownBlock(name))
-  guard self.raycast(self.player_camera(), held~) is Some(hit) else { return }
+  guard self.aim(self.player_camera(), held~) is Hit(hit) else { return }
   let inventory = self.player_runtime.inventory_snapshot()
   if self.support_action(inventory, hit) is Some(_) {
     self.player_runtime.release_secondary()
@@ -366,7 +371,7 @@ fn GameRuntime::interact(self : GameRuntime, secondary : Bool) -> Unit {
   if !secondary {
     if inventory.game_mode == "survival" {
       self.mining = self.survival_primary(inventory, Press)
-    } else if self.raycast(self.player_camera()) is Some(hit) {
+    } else if self.aim(self.player_camera()) is Hit(hit) {
       self.break_target(hit, inventory)
     }
     return
@@ -379,7 +384,7 @@ fn GameRuntime::interact(self : GameRuntime, secondary : Bool) -> Unit {
     self.reel_in(inventory)
     return
   }
-  let target = self.raycast(self.player_camera(), held=selected)
+  let target = self.aim(self.player_camera(), held=selected).hit()
   if target is Some(hit) && self.support_action(inventory, hit) is Some(action) {
     self.activate_support(action, hit.block, inventory)
     return

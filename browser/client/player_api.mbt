@@ -20,8 +20,9 @@ fn storage_action(tag : String) -> @player.StorageAction? {
 fn GameRuntime::pick_block(self : GameRuntime) -> InventoryView? {
   guard !(self.world.world_type() is @level.WorldType::Design) else { None }
   let inventory = self.player_runtime.inventory_snapshot()
-  guard self.aimed_block(self.player_camera(), inventory, self.current_mining())
-    is Some(hit) else { None }
+  let eye = self.player_camera()
+  guard self.aimed_block(eye, inventory, self.current_mining(eye))
+    is Hit(hit) else { None }
   self.pick(WorldBlock(hit.internal_id))
 }
 

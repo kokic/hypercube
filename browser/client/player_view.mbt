@@ -11,12 +11,16 @@ pub struct MiningView {
 }
 
 ///|
-fn GameRuntime::current_mining(self : GameRuntime) -> MiningProgress? {
+fn GameRuntime::current_mining(
+  self : GameRuntime,
+  eye : @camera.Camera,
+) -> MiningProgress? {
   guard self.mining is Held(Some(work)) else { None }
   let chunks = self.chunk_runtime
   let { x, y, z } = work.hit.block
-  // Growth can replace this cell after the mining step in the same tick.
-  guard @level.get_block_id(chunks.chunk_map(), chunks.chunk_size, x, y, z) ==
+  // Growth and section eviction both run after the mining step.
+  guard self.can_target(eye.position, work.hit.block) &&
+    @level.get_block_id(chunks.chunk_map(), chunks.chunk_size, x, y, z) ==
     Some(work.hit.internal_id) else { None }
   Some(work)
 }
@@ -69,8 +73,7 @@ fn GameRuntime::player_camera(self : GameRuntime) -> @camera.Camera {
 fn GameRuntime::raycast(
   self : GameRuntime,
   camera : @camera.Camera,
-  distance~ : Double = INTERACTION_DISTANCE,
-  held~ : @item.UseTarget? = None,
+  distance~ : Double,
 ) -> @level.RaycastResult? {
   @level.raycast_blocks(
     self.chunk_runtime.chunk_map(),
@@ -79,8 +82,55 @@ fn GameRuntime::raycast(
     camera.direction,
     distance,
     @schema.AIR_ID,
+    false,
+  ).hit()
+}
+
+///|
+/// A held action runs after movement, before streaming retires the old meshes.
+fn GameRuntime::in_render_range(
+  self : GameRuntime,
+  eye : FixedArray[Double],
+  pos : @schema.BlockPos,
+) -> Bool {
+  let size = self.chunk_runtime.chunk_size.to_double()
+  let radius = self.chunk_runtime.render_distance()
+  let column = @level.ChunkBlockPos::from_block_pos(pos)
+  (column.x - (eye[0] / size).floor().to_int()).abs() <= radius &&
+  (column.z - (eye[2] / size).floor().to_int()).abs() <= radius
+}
+
+///|
+fn GameRuntime::can_target(
+  self : GameRuntime,
+  eye : FixedArray[Double],
+  pos : @schema.BlockPos,
+) -> Bool {
+  self.in_render_range(eye, pos) &&
+  self.chunk_runtime.has_rendered_section(pos.x, pos.y, pos.z)
+}
+
+///|
+fn GameRuntime::aim(
+  self : GameRuntime,
+  eye : @camera.Camera,
+  held~ : @item.UseTarget? = None,
+) -> @level.BlockTrace {
+  let trace = @level.raycast_blocks(
+    self.chunk_runtime.chunk_map(),
+    self.chunk_runtime.chunk_size,
+    eye.position,
+    eye.direction,
+    INTERACTION_DISTANCE,
+    @schema.AIR_ID,
     held.map_or(false, @item.UseTarget::includes_liquid),
+    clip_to_loaded=self.world,
   )
+  // Keep the first physical contact even when it can't receive an action.
+  match trace {
+    Hit(hit) if !self.can_target(eye.position, hit.block) => Obstructed(hit.distance)
+    _ => trace
+  }
 }
 
 ///|
@@ -345,14 +395,14 @@ fn GameRuntime::aimed_block(
   eye : @camera.Camera,
   inventory : @player.PlayerInventorySnapshot,
   mining : MiningProgress?,
-) -> @level.RaycastResult? {
+) -> @level.BlockTrace {
   // While steering, use packs the skiff rather than targeting a block.
   if self.player_runtime.is_boating() {
-    None
+    Clear
   } else if mining is Some(work) {
-    Some(work.hit)
+    Hit(work.hit)
   } else {
-    self.raycast(eye, held=inventory.held_item())
+    self.aim(eye, held=inventory.held_item())
   }
 }
 
@@ -365,15 +415,16 @@ fn GameRuntime::player_view(
 ) -> PlayerView {
   let eye = self.player_camera()
   let inventory = self.player_runtime.inventory_snapshot()
-  let mining = self.current_mining()
-  let target = self.aimed_block(eye, inventory, mining)
+  let mining = self.current_mining(eye)
+  let trace = self.aimed_block(eye, inventory, mining)
+  let target = trace.hit()
   let (camera, show_local_player) = if inventory.game_mode == "spectator" {
     (eye, false)
   } else {
     // An active dig already resolved melee priority before the mobs moved.
     let distance = if mining is None && self.perspective is RearView(_) &&
       inventory.game_mode == "survival" && !self.player_runtime.is_boating() &&
-      self.mob_runtime.melee_target(eye, target) is Some(body) {
+      self.mob_runtime.melee_target(eye, trace.obstruction()) is Some(body) {
       Some(body.distance)
     } else {
       target.map(hit => hit.distance)

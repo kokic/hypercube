@@ -75,11 +75,9 @@ fn MobRuntime::combat_target(
 pub fn MobRuntime::melee_target(
   self : MobRuntime,
   eye : @camera.Camera,
-  block : @level.RaycastResult?,
+  obstruction : Double?,
 ) -> CombatTarget? {
-  self.combat_target(
-    eye.position, eye.direction, MELEE_REACH, 0.0, block.map(hit => hit.distance),
-  )
+  self.combat_target(eye.position, eye.direction, MELEE_REACH, 0.0, obstruction)
 }
 
 ///|

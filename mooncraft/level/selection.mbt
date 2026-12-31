@@ -14,14 +14,28 @@ pub struct RaycastResult {
 }
 
 ///|
-fn get_block_at(
-  chunk_map : @hashmap.HashMap[String, Array[UInt32]],
-  size : Int32,
-  wx : Int32,
-  wy : Int32,
-  wz : Int32,
-) -> UInt32? {
-  get_block_id(chunk_map, size, wx, wy, wz)
+/// An obstruction limits nearer contacts (e.g. melee) but isn't a target.
+pub(all) enum BlockTrace {
+  Clear
+  Hit(RaycastResult)
+  Obstructed(Double)
+}
+
+///|
+pub fn BlockTrace::hit(self : BlockTrace) -> RaycastResult? {
+  match self {
+    Hit(hit) => Some(hit)
+    _ => None
+  }
+}
+
+///|
+pub fn BlockTrace::obstruction(self : BlockTrace) -> Double? {
+  match self {
+    Clear => None
+    Hit(hit) => Some(hit.distance)
+    Obstructed(distance) => Some(distance)
+  }
 }
 
 ///|
@@ -72,13 +86,14 @@ pub fn raycast_blocks(
   max_dist : Double,
   air_id : UInt32,
   include_liquid_hit : Bool,
-) -> RaycastResult? {
+  clip_to_loaded? : World,
+) -> BlockTrace {
   guard origin.length() >= 3 && dir.length() >= 3 && max_dist >= 0.0 else {
-    None
+    Clear
   }
   let length = (dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]).sqrt()
   let eps = 0.00000001
-  guard length >= eps else { None }
+  guard length >= eps else { Clear }
   let dx = dir[0] / length
   let dy = dir[1] / length
   let dz = dir[2] / length
@@ -116,7 +131,14 @@ pub fn raycast_blocks(
   let t_delta_z = if sz == 0 { inf } else { 1.0 / dz.abs() }
   let mut traveled = 0.0
   while traveled <= max_dist {
-    if get_block_at(chunk_map, size, bx, by, bz) is Some(id) &&
+    let cell = get_block_id(chunk_map, size, bx, by, bz)
+    // A diagonal column may be ready before the one crossed to reach it.
+    // As with box hits, touching only a grid corner doesn't enter a cell.
+    if cell is None && clip_to_loaded is Some(world) && world.contains_y(by) &&
+      traveled < t_max_x && traveled < t_max_y && traveled < t_max_z {
+      return Obstructed(traveled)
+    }
+    if cell is Some(id) &&
       id != air_id &&
       @block.lookup_by_internal_id(id) is Some(block) &&
       bounds_at(block, chunk_map, size, bx, by, bz).raycast_hit(
@@ -134,7 +156,7 @@ pub fn raycast_blocks(
         clamp_click_offset(origin[1] + dy * hit.distance - by.to_double()),
         clamp_click_offset(origin[2] + dz * hit.distance - bz.to_double()),
       )
-      return Some({
+      return Hit({
         block: @schema.BlockPos(bx, by, bz),
         internal_id: id,
         distance: hit.distance,
@@ -156,5 +178,5 @@ pub fn raycast_blocks(
       t_max_z = t_max_z + t_delta_z
     }
   }
-  None
+  Clear
 }

@@ -25,5 +25,5 @@ pub fn crosshair_block(
     raycast_max_distance,
     @schema.AIR_ID,
     false,
-  ).map(hit => hit.block)
+  ).hit().map(hit => hit.block)
 }
