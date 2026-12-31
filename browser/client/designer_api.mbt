@@ -75,27 +75,33 @@ fn export_design_world(chunk : @chunk.ChunkRuntime, name : String) -> String {
 
 ///|
 /// Resolve the entire placement before changing any block or discarding edits.
-fn GameRuntime::load_blueprint_into_world(
+fn GameRuntime::open_blueprint(
   self : GameRuntime,
   text : String,
-  wx : Int32,
-  wy : Int32,
-  wz : Int32,
-  rotation~ : Int32 = 0,
-  mirror~ : Bool = false,
-) -> Result[Unit, String] {
+  transform : @designer.BlueprintTransform,
+) -> Result[String, String] {
+  guard self.raycast(
+      self.player_camera(),
+      distance=BLUEPRINT_PLACEMENT_DISTANCE,
+    )
+    is Some(hit) else {
+    Err("No block in sight for placement")
+  }
+  let target = hit.face.neighbor(hit.block)
+  guard @designer.Blueprint::decode(text) is Some(bp) else {
+    Err("invalid blueprint JSON")
+  }
   let writes : Array[@chunk.BlockWrite] = []
-  let placement = @designer.place_blueprint_text(
+  let placement = @designer.place_blueprint(
+    bp,
     (x, y, z, id) => writes.push({ x, y, z, id, }),
-    text,
-    wx,
-    wy,
-    wz,
-    rotation~,
-    mirror~,
+    target.x,
+    target.y,
+    target.z,
+    transform,
   )
-  if placement is Err(_) {
-    return placement
+  if placement is Err(message) {
+    return Err(message)
   }
   guard !writes.is_empty() else { Err("Blueprint is empty") }
   let chunk = self.chunk_runtime
@@ -104,7 +110,7 @@ fn GameRuntime::load_blueprint_into_world(
     return Err("Invalid blueprint air block")
   }
   match chunk.apply_block_writes(writes, self.player_runtime, replace_canvas=design) {
-    Ok(_) => Ok(())
+    Ok(_) => Ok("Opened blueprint")
     Err(Obstructed(shape)) => Err(match shape {
       Lantern => "Move out of the lantern's way first"
       Ladder(_) => "Move out of the ladder's way first"
@@ -125,55 +131,24 @@ fn GameRuntime::load_blueprint_into_world(
 }
 
 ///|
-/// Only a design session owns the whole canvas that /save writes back.
-fn blueprint_exporter(
-  mode : LaunchMode,
-  chunk : @chunk.ChunkRuntime,
-) -> ((String) -> String)? {
-  match (mode, chunk.world.world_type()) {
-    (LaunchMode::Design, @level.WorldType::Design) =>
-      Some(name => export_design_world(chunk, name))
+pub fn register_designer_api(game : GameRuntime, mode : LaunchMode) -> Unit {
+  // Only a design session owns the whole canvas that /save writes back.
+  let canvas = match (mode, game.chunk_runtime.world.world_type()) {
+    (LaunchMode::Design, @level.WorldType::Design) => Some(game.chunk_runtime)
     _ => None
   }
-}
-
-///|
-pub fn register_designer_api(game : GameRuntime, mode : LaunchMode) -> Unit {
-  @ffi.cast_global_set(
-    "mcParseBlueprintCommand", @designer.parse_blueprint_command,
-  )
-  @ffi.cast_global_set(
-    "mcExportBlueprint",
-    blueprint_exporter(mode, game.chunk_runtime),
-  )
-  @ffi.cast_global_set("mcOpenBlueprint", (
+  @ffi.cast_global_set("mcDispatchBlueprintCommand", (
     text : String,
-    rotation : Int32,
-    mirror : Bool,
-  ) => FlattenResult::from(game.open_blueprint(text, rotation, mirror)))
-}
-
-///|
-fn GameRuntime::open_blueprint(
-  self : GameRuntime,
-  text : String,
-  rotation : Int32,
-  mirror : Bool,
-) -> Result[String, String] {
-  guard self.raycast(
-      self.player_camera(),
-      distance=BLUEPRINT_PLACEMENT_DISTANCE,
-    )
-    is Some(hit) else {
-    Err("No block in sight for placement")
-  }
-  let target = hit.face.neighbor(hit.block)
-  self.load_blueprint_into_world(
-    text,
-    target.x,
-    target.y,
-    target.z,
-    rotation~,
-    mirror~,
-  ).map(_ => "Opened blueprint")
+    open : (String, (String) -> FlattenResult) -> @ffi.JsValue,
+    save : (String, (() -> String)?) -> @ffi.JsValue,
+  ) => {
+    match @designer.parse_blueprint_command(text) {
+      Some(Open(name, transform)) =>
+        open(name, data =>
+          FlattenResult::from(game.open_blueprint(data, transform)))
+      Some(Save(name)) =>
+        save(name, canvas.map(chunk => () => export_design_world(chunk, name)))
+      None => @ffi.JsValue::null()
+    }
+  })
 }

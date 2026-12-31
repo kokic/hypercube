@@ -9,7 +9,7 @@ function createBlueprintFs() {
   let fileHandle = null;
   let busy = false;
 
-  async function openBlueprint({ name, rotation, mirror }) {
+  async function openBlueprint(name, place) {
     let handle = null;
     let file;
     if (typeof globalThis.showOpenFilePicker === "function") {
@@ -24,7 +24,7 @@ function createBlueprintFs() {
       file = await pickBlueprintFile(`${extension},${mimeType}`);
       if (!file) return { success: false, message: "Open cancelled" };
     }
-    const result = globalThis.mcOpenBlueprint(await file.text(), rotation, mirror);
+    const result = place(await file.text());
     if (!result.success) return result;
     // An input File cannot be written back. Never reuse a previous canvas's handle.
     fileHandle = handle;
@@ -34,11 +34,11 @@ function createBlueprintFs() {
     };
   }
 
-  async function saveBlueprint(name) {
-    if (typeof globalThis.mcExportBlueprint !== "function") {
+  async function saveBlueprint(name, capture) {
+    if (typeof capture !== "function") {
       return { success: false, message: "Blueprint export is unavailable" };
     }
-    const text = globalThis.mcExportBlueprint(name);
+    const text = capture();
     if (typeof text !== "string" || text.length === 0) {
       return { success: false, message: "Design canvas is empty" };
     }
@@ -63,27 +63,26 @@ function createBlueprintFs() {
     return { success: true, message: `Saved ${handle.name}` };
   }
 
+  // Closing chat does not cancel file I/O. A late save must never rebind
+  // an old handle after another blueprint has replaced the canvas.
+  function exclusive(operation) {
+    return async (name, action) => {
+      if (busy) {
+        return { success: false, message: "A blueprint file operation is in progress" };
+      }
+      busy = true;
+      try {
+        return await operation(name, action);
+      } finally {
+        busy = false;
+      }
+    };
+  }
+
+  const open = exclusive(openBlueprint);
+  const save = exclusive(saveBlueprint);
   function handleCommand(text) {
-    // Command parsing is owned by MoonBit (`parseBlueprintCommand`); this layer
-    // only performs the browser file-system side effect.
-    const parse = globalThis.mcParseBlueprintCommand;
-    if (typeof parse !== "function") {
-      return null;
-    }
-    const command = parse(text);
-    if (!command) {
-      return null;
-    }
-    // Closing chat does not cancel file I/O. A late save must never rebind
-    // an old handle after another blueprint has replaced the canvas.
-    if (busy) {
-      return Promise.resolve({ success: false, message: "A blueprint file operation is in progress" });
-    }
-    busy = true;
-    const operation = command.kind === "open"
-      ? openBlueprint(command)
-      : saveBlueprint(command.name);
-    return operation.finally(() => { busy = false; });
+    return globalThis.mcDispatchBlueprintCommand(text, open, save);
   }
 
   return { handleCommand };
