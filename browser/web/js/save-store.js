@@ -26,10 +26,11 @@ function openDatabase() {
   if (typeof globalThis.indexedDB === "undefined") {
     return Promise.reject(new Error("IndexedDB is unavailable"));
   }
-  databasePromise = new Promise((resolve, reject) => {
+  const opening = new Promise((resolve, reject) => {
     const schemaVersion = globalThis.mcSaveSchemaVersion;
     if (typeof schemaVersion !== "number") {
       reject(new Error("publishMooncraftConfig must run before IndexedDB access"));
+      return;
     }
     const request = globalThis.indexedDB.open(DATABASE_NAME, schemaVersion);
     request.onupgradeneeded = () => {
@@ -39,14 +40,26 @@ function openDatabase() {
         database.createObjectStore(SAVE_STORE_NAME, { keyPath: "id" });
       }
     };
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      const database = request.result;
+      // A blocked request can still succeed after its caller has already retried.
+      if (databasePromise !== opening) {
+        database.close();
+        return;
+      }
+      database.onclose = () => {
+        if (databasePromise === opening) databasePromise = null;
+      };
+      resolve(database);
+    };
     request.onerror = () => reject(request.error ?? new Error("Failed to open IndexedDB"));
     request.onblocked = () => reject(new Error("IndexedDB upgrade is blocked by another tab"));
   }).catch((error) => {
     databasePromise = null;
     throw error;
   });
-  return databasePromise;
+  databasePromise = opening;
+  return opening;
 }
 
 function readSave(payload) {
@@ -137,6 +150,10 @@ function resolveWorldSeed(seed) {
   return value[0];
 }
 
+function addSaveRecord(record) {
+  return runStoreRequest("readwrite", (store) => store.add(record));
+}
+
 async function createSaveSlot(name, world) {
   const seed = resolveWorldSeed(world.seed);
   const record = {
@@ -149,7 +166,7 @@ async function createSaveSlot(name, world) {
     newWorldSeed: seed,
     payload: null,
   };
-  await runStoreRequest("readwrite", (store) => store.add(record));
+  await addSaveRecord(record);
   return { record, name, createdAt: record.createdAt, ...world, seed };
 }
 
@@ -211,37 +228,64 @@ function openSaveSlot(selected) {
   });
 }
 
-async function writeSavePayload(expected, payload) {
-  if (!readSave(payload)) {
-    throw new Error("Refusing to persist an invalid Mooncraft save payload");
-  }
+function savedRecord({ id, name, createdAt }, payload) {
+  return { id, name, createdAt, newWorldType: null, newWorldHeight: null, payload };
+}
+
+/**
+ * @typedef {{kind: "conflict", reason: "changed" | "deleted"}} SaveConflict
+ * @typedef {{kind: "slot", record: object} | SaveConflict} SaveTarget
+ */
+
+function writeSavePayload(expected, payload) {
   return updateSaveSlot(expected.id, (store, current) => {
-    if (!sameRecord(current, expected)) return null;
-    const updatedSlot = {
-      id: current.id,
-      name: current.name,
-      createdAt: current.createdAt,
-      newWorldType: null,
-      newWorldHeight: null,
-      payload,
-    };
-    store.put(updatedSlot);
-    return updatedSlot;
+    if (!sameRecord(current, expected)) {
+      return { kind: "conflict", reason: current === undefined ? "deleted" : "changed" };
+    }
+    const record = savedRecord(current, payload);
+    store.put(record);
+    return { kind: "slot", record };
   });
 }
 
-function createSaveWriter(expected) {
+function createSaveWriter({ record, name }) {
+  // A committed copy becomes the session's slot even if reloading the menu fails.
+  // add() protects existing keys, but cannot protect a deleted source key.
+  const sessionIds = new Set([record.id]);
+  /** @type {SaveTarget} */
+  let target = { kind: "slot", record };
   let pending = Promise.resolve();
+
+  /** @returns {Promise<{kind: "saved"} | SaveConflict>} */
+  const write = async (action, payload) => {
+    if (!readSave(payload)) {
+      throw new Error("Refusing to persist an invalid Mooncraft save payload");
+    }
+    if (action === "save") {
+      if (target.kind === "conflict") return target;
+      target = await writeSavePayload(target.record, payload);
+    } else if (action === "copy" && target.kind === "conflict") {
+      const id = makeSaveId();
+      if (sessionIds.has(id)) throw new Error("Save copy ID collision");
+      const copy = savedRecord({
+        id,
+        name: `${name} (Copy ${id.slice(-6)})`,
+        createdAt: Date.now(),
+      }, payload);
+      await addSaveRecord(copy);
+      sessionIds.add(id);
+      target = { kind: "slot", record: copy };
+    } else {
+      throw new Error("Invalid save action for this session");
+    }
+    return target.kind === "conflict" ? target : { kind: "saved" };
+  };
+
   return {
-    enqueue(payload) {
-      const write = pending.then(async () => {
-        const committed = await writeSavePayload(expected, payload);
-        if (!committed) return false;
-        expected = committed;
-        return true;
-      });
-      pending = write.catch(() => undefined);
-      return write;
+    enqueue(action, payload) {
+      const result = pending.then(() => write(action, payload));
+      pending = result.catch(() => undefined);
+      return result;
     },
   };
 }

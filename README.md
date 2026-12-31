@@ -65,7 +65,9 @@ and `"no-safe-position"` leave the save untouched.
 
 **Open** reads the latest record. If another tab changes or deletes it during
 play, **Save and Quit** leaves the session open and does not overwrite or
-recreate the world. Unsaved changes in that tab are lost if it is closed.
+recreate the world. Choose **Save a Copy and Quit** to keep your current
+progress in a separate world, or **Resume Game** to keep playing before
+saving a copy. Closing the tab without saving loses your changes.
 
 Supported play-world names:
 

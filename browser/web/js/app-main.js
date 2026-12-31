@@ -51,18 +51,30 @@ async function bootstrap(opened) {
   window.mcTextures = textures;
   await loadBlockGltfModels();
   const chunkSize = window.mcChunkSize;
-  const saveWriter = isDesigner ? null : createSaveWriter(slot.record);
+  const saveWriter = isDesigner ? null : createSaveWriter(slot);
   let session = null;
   session = await renderTestChunk({
     blockRegistry: window.mcBlocks,
     textures,
     chunkSize,
     designer: isDesigner,
-    onSaveAndQuit: async (payload) => {
-      if (saveWriter && !await saveWriter.enqueue(payload)) {
-        return "Not saved. This world changed or was deleted in another tab. Closing this tab will lose your unsaved changes.";
+    onSaveAndQuit: async (action, payload) => {
+      if (saveWriter) {
+        const result = await saveWriter.enqueue(action, payload);
+        if (result.kind === "conflict") return result;
       }
-      await showSaveMenu(session);
+      try {
+        await showSaveMenu(session);
+        return { kind: "quit" };
+      } catch (error) {
+        console.error("[save-menu] failed to return to save list", error);
+        return {
+          kind: "menu-error",
+          message: isDesigner ? "Unable to load the save list. Try exiting again."
+            : action === "copy" ? "Copy saved. The save list could not load. Save and Quit will now update the copy."
+            : "Saved, but the save list could not load. Try Save and Quit again.",
+        };
+      }
     },
   });
 }

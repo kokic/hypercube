@@ -343,9 +343,9 @@ async function renderTestChunk({
       renderPlayer();
       syncMenu();
     },
-    onSaveAndQuit: () => {
+    onSaveAndQuit: (action) => {
       if (designer) {
-        return onSaveAndQuit();
+        return onSaveAndQuit(action);
       }
       const encodeSave = window.mcEncodeGameSave;
       if (typeof encodeSave !== "function") {
@@ -354,9 +354,12 @@ async function renderTestChunk({
       player.applyIntent(false);
       const payload = encodeSave(Date.now());
       if (payload == null) {
-        return "The skiff is blocked. Resume play and get to safety before saving.";
+        return {
+          kind: "blocked",
+          message: "The skiff is blocked. Resume play and get to safety before saving.",
+        };
       }
-      return onSaveAndQuit(payload);
+      return onSaveAndQuit(action, payload);
     },
   });
   const projMatrix = new Float32Array(16);

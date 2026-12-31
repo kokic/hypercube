@@ -9,6 +9,7 @@ function ensurePauseMenuStyles() {
       z-index: 50;
       display: grid;
       place-items: center;
+      overflow-y: auto;
       padding: 20px;
       background: rgba(8, 12, 16, 0.55);
       font-family: system-ui, sans-serif;
@@ -78,6 +79,10 @@ function ensurePauseMenuStyles() {
       background: #7f3f37;
     }
     .mc-pause-save-quit:hover { background: #975047; }
+    .mc-pause-copy {
+      width: 100%;
+      margin-top: 14px;
+    }
     .mc-pause-action:disabled {
       cursor: wait;
       opacity: 0.65;
@@ -152,12 +157,18 @@ function createPauseMenu({
   const status = document.createElement("p");
   status.className = "mc-pause-status";
   status.setAttribute("aria-live", "polite");
-  panel.appendChild(status);
+  // Keep the new action below the warning, away from a second click on Save and Quit.
+  const copyButton = document.createElement("button");
+  copyButton.className = "mc-pause-action mc-pause-save-quit mc-pause-copy";
+  copyButton.type = "button";
+  panel.append(status, copyButton);
   host.appendChild(panel);
   parent.appendChild(host);
 
   let open = false;
   let saving = false;
+  let conflict = null;
+  let message = "";
 
   const render = () => {
     const player = getPlayer();
@@ -170,57 +181,84 @@ function createPauseMenu({
     resumeButton.textContent = open ? "Resume Game" : "Respawn";
     soundRow.hidden = !open;
     volume.disabled = saving;
-    saveQuitButton.hidden = !open;
+    saveQuitButton.hidden = !open || conflict !== null;
+    copyButton.hidden = !open || conflict === null;
     status.hidden = !open;
     resumeButton.disabled = saving;
     saveQuitButton.disabled = saving;
+    copyButton.disabled = saving;
+    copyButton.textContent = saving ? "Saving..." : "Save a Copy and Quit";
     saveQuitButton.textContent = saving
       ? "Saving..."
       : designer
         ? "Exit Designer"
         : "Save and Quit";
+    const warning = conflict === null ? ""
+      : conflict === "deleted" ? "This save was deleted in another tab."
+      : "This save changed in another tab.";
+    status.textContent = warning
+      ? `${warning} Your changes are not saved. Closing this tab will lose them. ${message}`.trimEnd()
+      : message;
     if (!saving && !host.inert && document.hasFocus()) resumeButton.focus();
   };
 
   const setOpen = (next) => {
     if (saving || open === next) return;
     open = next;
+    if (!open) message = "";
     render();
     onToggle();
   };
 
-  const saveAndQuit = async () => {
-    if (saving || typeof onSaveAndQuit !== "function") return;
+  const saveAndQuit = async (action) => {
+    if (!open || saving || typeof onSaveAndQuit !== "function") return;
     saving = true;
-    status.textContent = "";
+    message = "";
     render();
     try {
-      const blocked = await onSaveAndQuit();
-      if (!blocked) return;
-      status.textContent = blocked;
+      const result = await onSaveAndQuit(action);
+      switch (result.kind) {
+        case "quit":
+          return;
+        case "conflict":
+          conflict = result.reason;
+          break;
+        case "blocked":
+          message = result.message;
+          break;
+        case "menu-error":
+          conflict = null;
+          message = result.message;
+          break;
+      }
     } catch (error) {
       console.error("[save] failed to save and quit", error);
-      status.textContent = "Unable to save the world.";
+      message = "Unable to save the world.";
     }
     saving = false;
     render();
   };
 
   const onKeyDown = (event) => {
-    if (event.code !== "Escape" || event.repeat) return;
+    if (event.code !== "Escape") return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    setOpen(!open);
+    if (!event.repeat) setOpen(!open);
   };
 
-  resumeButton.addEventListener("keydown", (event) => {
+  panel.addEventListener("keydown", (event) => {
     if (event.repeat && (event.key === "Enter" || event.code === "Space")) event.preventDefault();
   });
   resumeButton.addEventListener("click", () => {
     if (open) setOpen(false);
     else if (getPlayer().dead) onRespawn();
   });
-  saveQuitButton.addEventListener("click", () => { void saveAndQuit(); });
+  saveQuitButton.addEventListener("click", (event) => {
+    if (event.detail <= 1 && conflict === null) void saveAndQuit("save");
+  });
+  copyButton.addEventListener("click", (event) => {
+    if (event.detail <= 1 && conflict !== null) void saveAndQuit("copy");
+  });
   window.addEventListener("keydown", onKeyDown, { capture: true });
 
   return {
