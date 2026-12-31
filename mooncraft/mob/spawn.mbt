@@ -87,15 +87,16 @@ pub fn MobRuntime::restore_entities(
     guard entity.kind is Mob(kind) else { continue }
     let spec = mob_spec(kind)
     let scale = spec.default_scale(entity.id)
-    let animation = if riding && entity.id == DEMO_RIDER_ID {
-      RIDING_ANIMATION
-    } else {
+    let is_rider = riding && entity.id == DEMO_RIDER_ID
+    if !is_rider {
       self.commandable[entity.id] = spec.orders(kind, scale[1])
-      if self.entity_runtime.is_moving(entity.id) {
-        spec.walk_animation
-      } else {
-        spec.idle_animation
-      }
+    }
+    let animation = if is_rider {
+      RIDING_ANIMATION
+    } else if self.entity_runtime.is_moving(entity.id) {
+      spec.walk_animation
+    } else {
+      spec.idle_animation
     }
     let config = spec.render_config(
       entity.id,
