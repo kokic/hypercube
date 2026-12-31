@@ -7,6 +7,7 @@ fn register_command_api(game : GameRuntime) -> Unit {
       game.world,
       game.mob_runtime,
       input,
+      crosshair=() => game.aim(game.player_camera()).hit().map(hit => hit.block),
     )
     ignore(game.refresh_fishing())
     ignore(game.refresh_inventory_access())

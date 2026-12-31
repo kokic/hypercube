@@ -49,7 +49,13 @@ pub fn execute_command(
   world : @level.World,
   mob_runtime : @mob.MobRuntime,
   input : String,
+  crosshair~ : () -> @schema.BlockPos?,
 ) -> Result[String, String] {
+  fn anchor() -> @schema.BlockPos raise CommandError {
+    guard crosshair() is Some(pos) else { raise CommandError::NoBlockInSight }
+    pos
+  }
+
   let tokens = command_tokens(input.trim())
   guard tokens is [cmd, ..] else {
     return Err(Show::to_string(CommandError::EmptyCommand))
@@ -65,23 +71,17 @@ pub fn execute_command(
         "Usage: \{cmd} <distance: \{@chunk.MIN_RENDER_DISTANCE}..\{@chunk.MAX_RENDER_DISTANCE}>",
         s => rd_command(chunk, s),
       )
-    Some(Summon) => {
-      let position = player.crosshair_block(
-        chunk_size=chunk.chunk_size,
-        chunk_map=chunk.chunk_map(),
-      )
-      summon_command(mob_runtime, tokens, position~, yaw=player.yaw())
-    }
+    Some(Summon) => summon_command(mob_runtime, tokens, anchor, yaw=player.yaw())
     Some(Animate) => animate_command(mob_runtime, tokens)
     Some(Build) =>
       parse(tokens, "Usage: \{cmd} <\{build_types.keys().join(" | ")}>", s => {
-        build_command(player, chunk, world, s)
+        build_command(player, chunk, world, s, anchor)
       })
     Some(Craft) => craft_command(player, tokens)
     Some(Region) =>
       parse(tokens, region_usage(cmd), s => region_command(player, chunk, s))
     Some(Noise) =>
-      parse(tokens, noise_usage(cmd), s => noise_command(player, chunk, s))
+      parse(tokens, noise_usage(cmd), s => noise_command(player, chunk, s, anchor))
     Some(Heal) =>
       parse(tokens, "Usage: \{cmd} [amount]", s => heal_command(player, s))
     Some(Damage) =>
@@ -163,15 +163,12 @@ fn build_command(
   chunk : @chunk.ChunkRuntime,
   world : @level.World,
   s : ParseScope,
+  anchor : () -> @schema.BlockPos raise CommandError,
 ) -> String raise CommandError {
   guard BuildType::from_name(s.take_string()) is Some(build_type) else {
     raise CommandError::InvalidBuildingType
   }
-  let position = player.crosshair_block(
-    chunk_size=chunk.chunk_size,
-    chunk_map=chunk.chunk_map(),
-  )
-  guard position is Some(hit) else { raise CommandError::NoBlockInSight }
+  let hit = anchor()
   let position = match build_type {
     FallenOak => surface_edit_origin(world, hit)
     Oak | Cactus | NetherSpire => hit
@@ -192,6 +189,7 @@ fn noise_command(
   player : @player.PlayerRuntime,
   chunk : @chunk.ChunkRuntime,
   s : ParseScope,
+  anchor : () -> @schema.BlockPos raise CommandError,
 ) -> String raise CommandError {
   let seed = s.take_uint(default=Some(@env.now().to_uint()))
   let size = s.take_int(
@@ -219,18 +217,15 @@ fn noise_command(
     max=Some(NOISE_MAX_SOIL_DEPTH),
     default=Some(NOISE_DEFAULT_SOIL_DEPTH),
   )
-  let target = player
-    .crosshair_block(chunk_size=chunk.chunk_size, chunk_map=chunk.chunk_map())
-    .map(hit => NoiseTarget::{
-      position: surface_edit_origin(chunk.world, hit),
-      seed,
-      size,
-      frequency,
-      octaves,
-      amplitude,
-      soil_depth,
-    })
-  guard target is Some(target) else { raise CommandError::NoBlockInSight }
+  let target = NoiseTarget::{
+    position: surface_edit_origin(chunk.world, anchor()),
+    seed,
+    size,
+    frequency,
+    octaves,
+    amplitude,
+    soil_depth,
+  }
   let writes = noise_writes(chunk, target)
   guard !writes.is_empty() else { return "Changed 0 blocks" }
   apply_writes(player, chunk, writes, CommandError::UnloadedTerrain)

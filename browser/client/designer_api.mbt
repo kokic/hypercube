@@ -80,11 +80,8 @@ fn GameRuntime::open_blueprint(
   text : String,
   transform : @designer.BlueprintTransform,
 ) -> Result[String, String] {
-  guard self.raycast(
-      self.player_camera(),
-      distance=BLUEPRINT_PLACEMENT_DISTANCE,
-    )
-    is Some(hit) else {
+  guard self.aim(self.player_camera(), distance=BLUEPRINT_PLACEMENT_DISTANCE)
+    is Hit(hit) else {
     Err("No block in sight for placement")
   }
   let target = hit.face.neighbor(hit.block)

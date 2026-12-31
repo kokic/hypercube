@@ -2,7 +2,7 @@
 fn summon_command(
   mob_runtime : @mob.MobRuntime,
   tokens : Array[StringView],
-  position~ : @schema.BlockPos?,
+  anchor : () -> @schema.BlockPos raise CommandError,
   yaw~ : Double,
 ) -> Result[String, String] {
   let usage = "Usage: \{tokens[0]} <entity_type> [animation] [sx] [sy] [sz]"
@@ -23,7 +23,7 @@ fn summon_command(
       s.take_double(default=Some(1)), // scale Z
     ]
 
-    guard position is Some(p) else { raise CommandError::NoBlockInSight }
+    let p = anchor()
     let request = @mob.MobSpawnRequest::new(
       @env.now().to_string(),
       kind,

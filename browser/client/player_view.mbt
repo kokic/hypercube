@@ -115,13 +115,14 @@ fn GameRuntime::aim(
   self : GameRuntime,
   eye : @camera.Camera,
   held~ : @item.UseTarget? = None,
+  distance~ : Double = INTERACTION_DISTANCE,
 ) -> @level.BlockTrace {
   let trace = @level.raycast_blocks(
     self.chunk_runtime.chunk_map(),
     self.chunk_runtime.chunk_size,
     eye.position,
     eye.direction,
-    INTERACTION_DISTANCE,
+    distance,
     @schema.AIR_ID,
     held.map_or(false, @item.UseTarget::includes_liquid),
     clip_to_loaded=self.world,
