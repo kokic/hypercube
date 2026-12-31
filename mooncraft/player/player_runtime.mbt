@@ -2,6 +2,7 @@
 priv enum HeldUse {
   Inactive
   Guarding
+  DrawingBow(ArrowSource, Double)
   Building(Double)
   Boating(Skiff)
 }
@@ -248,16 +249,24 @@ fn PlayerRuntime::advance_motion(
 }
 
 ///|
-pub fn PlayerRuntime::tick(self : PlayerRuntime, delta : Double) -> Unit {
+pub fn PlayerRuntime::apply_look_intent(self : PlayerRuntime) -> Unit {
   self.yaw = self.yaw + self.yaw_intent
   self.pitch = clamp_pitch(self.pitch + self.pitch_intent)
   self.yaw_intent = 0.0
   self.pitch_intent = 0.0
+}
+
+///|
+pub fn PlayerRuntime::tick(self : PlayerRuntime, delta : Double) -> Unit {
+  self.apply_look_intent()
   // A dead player stops moving until respawn.
   if self.vitals.dead {
     self.set_move_intent(idle_move_input())
     self.velocity_y = 0.0
     return
+  }
+  if self.held_use is DrawingBow(source, charge) && charge < 1.0 {
+    self.held_use = DrawingBow(source, (charge + delta).clamp(min=0.0, max=1.0))
   }
   let game_mode = self.inventory.snapshot().game_mode
   let start = self.position

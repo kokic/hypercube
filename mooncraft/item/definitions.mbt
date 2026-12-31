@@ -49,6 +49,8 @@ pub let items : Array[Item] = [
   }),
   Item::create(ROCKSHELL_PLATE, "item/" + ROCKSHELL_PLATE, stackable=true),
   Item::create(ROCKSHELL_SHIELD, "item/" + ROCKSHELL_SHIELD),
+  Item::create(SHORTBOW, "item/" + SHORTBOW),
+  Item::create(ARROW, "item/" + ARROW, stackable=true),
 ]
 
 ///|

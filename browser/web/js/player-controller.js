@@ -8,10 +8,12 @@ function createPlayerController({
   const setMoveIntent = window.mcSetPlayerMoveIntent;
   const addLookIntent = window.mcAddPlayerLookIntent;
   const stopMining = window.mcStopMining;
+  const cancelSecondary = window.mcCancelSecondary;
   const releaseSecondary = window.mcReleaseSecondary;
   if (typeof setMoveIntent !== "function" ||
     typeof addLookIntent !== "function" ||
     typeof stopMining !== "function" ||
+    typeof cancelSecondary !== "function" ||
     typeof releaseSecondary !== "function") {
     throw new Error("MoonBit player runtime is unavailable");
   }
@@ -78,7 +80,15 @@ function createPlayerController({
 
   const onMouseUp = (event) => {
     if (event.button === 0) stopMining();
-    if (event.button === 2) releaseSecondary();
+    if (event.button !== 2) return;
+    if (document.pointerLockElement !== canvas || !canControl() ||
+      document.hidden || !document.hasFocus()) {
+      cancelSecondary();
+      return;
+    }
+    // A changed crouch key can move the eye before the next physics tick.
+    applyIntent();
+    releaseSecondary();
   };
 
   const onClick = () => {
@@ -88,7 +98,7 @@ function createPlayerController({
   const applyIntent = (active = true) => {
     if (!active) {
       stopMining();
-      releaseSecondary();
+      cancelSecondary();
       keys.clear();
       isRun = false;
       lastWUpTime = -Infinity;

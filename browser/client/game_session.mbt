@@ -48,6 +48,8 @@ fn GameRuntime::new(
     chunk_runtime,
     player_runtime,
     dropped_items: [],
+    // The shot spends ammunition on release. Only actual drops survive a reload.
+    arrows: [],
     gait: PlayerGait::standing(),
     swim: None,
     hand_action: None,

@@ -23,6 +23,7 @@ pub struct GameRuntime {
   chunk_runtime : @chunk.ChunkRuntime
   player_runtime : @player.PlayerRuntime
   priv mut dropped_items : Array[@player.DroppedItem]
+  priv mut arrows : Array[FlyingArrow]
   priv mut gait : PlayerGait
   priv mut swim : SwimStroke?
   priv mut hand_action : HandAction?

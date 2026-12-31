@@ -70,6 +70,14 @@ let craft_recipes : Map[String, @player.CraftRecipe] = {
     @player.InventoryStack::new(@item.IRON_SWORD, @item.Item),
   )
   add(
+    [AnyPlanks(2), AnyLeaves(3)],
+    @player.InventoryStack::new(@item.SHORTBOW, @item.Item),
+  )
+  add(
+    [AnyPlanks(1), ingredient("stone", 1)],
+    @player.InventoryStack::new(@item.ARROW, @item.Item, count=8),
+  )
+  add(
     [
       Exact(@player.InventoryStack::new(@item.ROCKSHELL_PLATE, @item.Item)),
       AnyPlanks(1),

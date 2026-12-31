@@ -372,6 +372,7 @@ fn GameRuntime::interact(self : GameRuntime, secondary : Bool) -> Unit {
     return
   }
   self.mining = Released
+  self.player_runtime.apply_look_intent()
   let selected = inventory.held_item()
   let rod = selected is Some(item) && item.is_fishing_rod()
   if rod && self.fishing is Some(_) {
@@ -385,6 +386,13 @@ fn GameRuntime::interact(self : GameRuntime, secondary : Bool) -> Unit {
   }
   if selected is Some(item) && item.is_field_map() {
     self.open_field_map()
+    return
+  }
+  if self.player_runtime.draw_bow() is Some(draw) {
+    match draw {
+      Started => self.hand_action = None
+      NoArrows => self.interaction_hint = Some("Out of arrows")
+    }
     return
   }
   if self.player_runtime.start_guard() {

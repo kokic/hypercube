@@ -21,7 +21,7 @@ fn RockshellBrain::new(home : PathNode) -> RockshellBrain {
 }
 
 ///|
-pub enum MeleeHit {
+pub enum CombatHit {
   Wounded
   Defeated(@player.DroppedItem)
 }
@@ -29,9 +29,9 @@ pub enum MeleeHit {
 ///|
 pub fn MobRuntime::strike(
   self : MobRuntime,
-  target : MeleeTarget,
+  target : CombatTarget,
   damage~ : Int32,
-) -> MeleeHit? {
+) -> CombatHit? {
   let id = target.id
   guard self.rockshells.residents.get(id) is Some(brain) else { return None }
   let step = match brain.action {

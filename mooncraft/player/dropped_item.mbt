@@ -22,7 +22,7 @@ pub extend DroppedItem with ToJson::{to_json}
 pub extend DroppedItem with FromJson::{from_json}
 
 ///|
-const DROP_SIZE : Double = 0.25
+pub const DROP_SIZE : Double = 0.25
 
 ///|
 const DROP_INITIAL_VELOCITY_Y : Double = 2.4

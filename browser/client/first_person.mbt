@@ -131,6 +131,11 @@ let raised_shield : @ffi.Float32Array = right_hand_display(
 )
 
 ///|
+let lowered_shortbow : @ffi.Float32Array = right_hand_display(
+  211.0, -17.0, (0.5, 2.4, -1.6), 0.9,
+)
+
+///|
 fn GameRuntime::first_person_pose(
   self : GameRuntime,
   model : @ffi.Float32Array,
@@ -212,6 +217,23 @@ fn FirstPersonRenderer::frame(
       }
       return Some(() => draw_arm(arm, projection, light))
     }
+    Some(target) if target.is_shortbow() => {
+      let charge = player.bow_charge()
+      let bow = match charge {
+        None => game.first_person_pose(lowered_shortbow)
+        Some(t) =>
+          right_hand_display(
+            205.0 - 10.0 * t,
+            -11.0 + 8.0 * t,
+            (-2.8 - 1.9 * t, 3.8 + 0.9 * t, -1.0 + 1.5 * t),
+            0.94,
+          )
+      }
+      let mvp = @camera.mat4_mul(projection, projection, bow)
+      return Some(() => {
+        draw_shortbow(mvp, charge, (item, matrix) => draw_item(item, matrix, light))
+      })
+    }
     Some(target) => {
       let held = self.item_mesh(target, held_by=game)
       let display = if target.is_camp_compass() || target.is_field_map() {
@@ -220,7 +242,8 @@ fn FirstPersonRenderer::frame(
         rod_display
       } else if target.is_shield() {
         if player.is_guarding() { raised_shield } else { lowered_shield }
-      } else if target is KnownItem({ name: @item.IRON_SWORD, .. }) {
+      } else if target is KnownItem(item) &&
+        item.name is (@item.IRON_SWORD | @item.ARROW) {
         sword_display
       } else {
         held.model.first_person_transform()

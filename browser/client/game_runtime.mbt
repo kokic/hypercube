@@ -40,6 +40,8 @@ fn GameRuntime::tick(
   let fall_speed = -self.player_runtime.velocity_y()
   let was_boating = self.player_runtime.is_boating()
   self.player_runtime.tick(delta)
+  // Sweep against the last rendered bodies before the next lunge or bite.
+  self.advance_arrows(delta)
   self.mob_runtime.tick_encounters(
     self.chunk_runtime,
     self.player_runtime,

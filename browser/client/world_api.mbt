@@ -28,7 +28,12 @@ fn register_world_api(game : GameRuntime) -> Unit {
   @ffi.cast_global_set("mcStopMining", () => {
     game.mining = Released
   })
-  @ffi.cast_global_set("mcReleaseSecondary", () => game.player_runtime.release_secondary())
+  @ffi.cast_global_set("mcCancelSecondary", () => game.player_runtime.release_secondary())
+  @ffi.cast_global_set("mcReleaseSecondary", () => {
+    game.player_runtime.finish_secondary((charge, recoverable) => {
+      game.launch_arrow(charge, recoverable)
+    })
+  })
   @ffi.cast_global_set("mcDropSelected", () => {
     game.player_runtime.release_secondary()
     if game.player_runtime.drop_selected() is Some(drop) {

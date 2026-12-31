@@ -29,6 +29,19 @@ fn GameRuntime::advance_mining(self : GameRuntime, delta : Double) -> Mining {
 }
 
 ///|
+fn GameRuntime::strike_target(
+  self : GameRuntime,
+  target : @mob.CombatTarget,
+  damage : Int32,
+) -> Unit {
+  guard self.mob_runtime.strike(target, damage~) is Some(hit) else { return }
+  self.sounds.push(melee_hit_sound)
+  if hit is Defeated(drop) {
+    self.dropped_items.push(drop)
+  }
+}
+
+///|
 fn GameRuntime::survival_primary(
   self : GameRuntime,
   inventory : @player.PlayerInventorySnapshot,
@@ -42,12 +55,7 @@ fn GameRuntime::survival_primary(
     if input is Press {
       let damage = @item.melee_damage(inventory.held_item())
       self.start_hand_action(Strike, inventory)
-      if self.mob_runtime.strike(target, damage~) is Some(hit) {
-        self.sounds.push(melee_hit_sound)
-        if hit is Defeated(drop) {
-          self.dropped_items.push(drop)
-        }
-      }
+      self.strike_target(target, damage)
     }
     return Released
   }

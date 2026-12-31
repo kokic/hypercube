@@ -166,6 +166,15 @@ fn item_mount(
 }
 
 ///|
+const BOW_INSET : Double = 2.0
+
+///|
+const BOW_REACH : Double = 8.75
+
+///|
+const BOW_HEIGHT : Double = 2.5
+
+///|
 /// Include the half-pixel outer skin on the eight-pixel head.
 fn player_head_half(player : @player.PlayerRuntime) -> Double {
   4.5 * player.entity_height / 32.0
@@ -230,7 +239,9 @@ fn SceneRenderer::prepare_player(
   }
   // Skin front is +Z. The head cancels the torso's lateral turn so its
   // forward axis remains the same as the player's +X-based aim ray.
-  let yaw = @math.PI * 0.5 - player.yaw() - gait.turn
+  let charge = player.bow_charge()
+  let body_turn = if charge is Some(_) { 0.0 } else { gait.turn }
+  let yaw = @math.PI * 0.5 - player.yaw() - body_turn
   let root = @camera.mat4_from_trs(
     @camera.mat4_create(),
     player.position(),
@@ -266,12 +277,7 @@ fn SceneRenderer::prepare_player(
       part(mesh.right_leg.straight, -2.0, 0.0, -2.0, -1.29, 0.0),
     ]
   }
-  fn draw_equipment(
-    item : HeldMesh,
-    joint : @gltf.CutoutPrimitive,
-    mount : @ffi.Float32Array,
-  ) -> Unit {
-    let model = @camera.mat4_mul(mount, joint.model, mount)
+  fn draw_equipment(item : HeldMesh, model : @ffi.Float32Array) -> Unit {
     let m = model.values()
     let light = self.entities.sample_light.map_or(1.0F, sample => {
       sample(m[12], m[13], m[14])
@@ -285,12 +291,29 @@ fn SceneRenderer::prepare_player(
     // The rim touches the left rear waist, inboard of the swinging arm and
     // above the rotating leg. The shield is carried on the right.
     let mount = item_mount([2.1, 3.2, -3.48], 0.0, 0.0, 4.4)
-    draw_equipment(hand.item_mesh(lantern.stack.target), torso, mount)
+    draw_equipment(
+      hand.item_mesh(lantern.stack.target),
+      @camera.mat4_mul(mount, torso.model, mount),
+    )
   }
   let target = game.displayed_item()
-  let left = swim.map_or(ArmPose::{ pitch: -0.8 * swing, turn: 0.0 }, stroke => {
-    stroke.paddle(1.0)
-  })
+  let left = if charge is Some(t) {
+    // Aim the other arm from the left shoulder at the nock, not the grip.
+    let reach = BOW_REACH - bow_draw_length(t)
+    let up = @math.sin(player.pitch())
+    let forward = @math.cos(player.pitch())
+    let x = -12.0 + BOW_INSET + BOW_REST_X
+    let y = BOW_HEIGHT * forward + reach * up
+    let z = reach * forward - BOW_HEIGHT * up
+    ArmPose::{
+      pitch: -@math.PI * 0.5 - @math.atan2(y, (x * x + z * z).sqrt()),
+      turn: @math.atan2(x, z),
+    }
+  } else {
+    swim.map_or(ArmPose::{ pitch: -0.8 * swing, turn: 0.0 }, stroke => {
+      stroke.paddle(1.0)
+    })
+  }
   let right = swim.map_or(ArmPose::{ pitch: 0.8 * swing, turn: 0.0 }, stroke => {
     stroke.paddle(-1.0)
   })
@@ -300,7 +323,9 @@ fn SceneRenderer::prepare_player(
     right
   }
   let guarding = player.is_guarding()
-  let { pitch, turn } = if guarding {
+  let { pitch, turn } = if charge is Some(_) {
+    ArmPose::{ pitch: -@math.PI * 0.5 - player.pitch(), turn: 0.0 }
+  } else if guarding {
     ArmPose::{ pitch: -1.42, turn: 0.46 }
   } else {
     third_person_arm(game.hand_action, rest, player.pitch())
@@ -308,7 +333,14 @@ fn SceneRenderer::prepare_player(
   let shoulder_y = 10.0 * @math.cos(lean)
   let shoulder_z = -2.0 * @math.sin(lean)
   let arm = part(mesh.right_arm, -6.0, shoulder_y, shoulder_z, pitch, turn)
-  if target is Some(target) {
+  if target is Some(bow) && bow.is_shortbow() {
+    let grip = if charge is Some(_) {
+      item_mount([BOW_INSET, -BOW_REACH, BOW_HEIGHT], 0.0, @math.PI * 0.5, 16.0)
+    } else {
+      item_mount([-1.8, -7.0, 2.0], 1.0, 0.0, 16.0)
+    }
+    draw_shortbow(@camera.mat4_mul(grip, arm.model, grip), charge, draw_equipment)
+  } else if target is Some(target) {
     let item = hand.item_mesh(target, held_by=game)
     let grip = if guarding {
       // Cancel the raised arm's pitch to keep the shield upright past the fist.
@@ -323,11 +355,11 @@ fn SceneRenderer::prepare_player(
         BlockModel | Orientable => item_mount([0.0, -8.0, 4.5], @math.PI, 0.0, 5.5)
       }
     }
-    draw_equipment(item, arm, grip)
+    draw_equipment(item, @camera.mat4_mul(grip, arm.model, grip))
   }
   let parts = [
     torso,
-    part(mesh.head, 0.0, neck + 4.0, 0.0, -player.pitch(), gait.turn),
+    part(mesh.head, 0.0, neck + 4.0, 0.0, -player.pitch(), body_turn),
     part(mesh.left_arm, 6.0, shoulder_y, shoulder_z, left.pitch, left.turn),
     arm,
   ]
